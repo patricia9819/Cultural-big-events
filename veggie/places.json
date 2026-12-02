@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-02T02:26:31+00:00",
+ "updated": "2026-12-02T02:47:32+00:00",
  "demo": false,
  "errors": [],
  "places": [
@@ -16,7 +16,7 @@
     "大阪素食"
    ],
    "category": "複合大樓",
-   "details_at": 1796178385
+   "details_at": 1796179649
   },
   {
    "id": "6924387106382718213",
@@ -4022,7 +4022,7 @@
    ],
    "website": "https://kobe-shashinkan.jp/cenotaph/chuou/chuou19.html",
    "category": "文化地標",
-   "details_at": 1796178385
+   "details_at": 1796179649
   },
   {
    "id": "6924440485097646101",
