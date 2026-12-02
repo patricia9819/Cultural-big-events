@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-01T05:52:33+00:00",
+ "updated": "2026-12-02T02:26:31+00:00",
  "demo": false,
  "errors": [],
  "places": [
@@ -16,7 +16,7 @@
     "大阪素食"
    ],
    "category": "複合大樓",
-   "details_at": 1796104350
+   "details_at": 1796178385
   },
   {
    "id": "6924387106382718213",
@@ -364,6 +364,64 @@
     "photos/6917819854179822321-2.jpg"
    ],
    "details_at": 1795744584
+  },
+  {
+   "id": "6924436138205193373",
+   "name": "Green Asia Tokyo",
+   "note": "台場，葷素可去五辛",
+   "address": "日本〒135-0064 Tokyo, Minato City, Daiba, 1 Chome−7−1 アクアシティお台場 ６階",
+   "lat": 35.627725999999996,
+   "lng": 139.77312139999998,
+   "fid": "0x601889faff99249d:0x2a251785183cb10c",
+   "gmaps": "https://www.google.com/maps/search/Green%20Asia%20Tokyo/@35.627725999999996,139.77312139999998,18z",
+   "lists": [
+    "東京素食"
+   ],
+   "hours": [
+    {
+     "day": 1,
+     "name": "星期一",
+     "text": "11:00–23:00"
+    },
+    {
+     "day": 2,
+     "name": "星期二",
+     "text": "11:00–23:00"
+    },
+    {
+     "day": 3,
+     "name": "星期三",
+     "text": "11:00–23:00"
+    },
+    {
+     "day": 4,
+     "name": "星期四",
+     "text": "11:00–23:00"
+    },
+    {
+     "day": 5,
+     "name": "星期五",
+     "text": "11:00–23:00"
+    },
+    {
+     "day": 6,
+     "name": "星期六",
+     "text": "11:00–23:00"
+    },
+    {
+     "day": 7,
+     "name": "星期日",
+     "text": "11:00–23:00"
+    }
+   ],
+   "phone": "+81 3-6426-0633",
+   "website": "https://greenasia-tokyo.apage.jp/",
+   "category": "印尼餐廳",
+   "photos": [
+    "photos/6924436138205193373-1.jpg",
+    "photos/6924436138205193373-2.jpg"
+   ],
+   "details_at": 1796178385
   },
   {
    "id": "6917783136727670661",
@@ -3603,6 +3661,64 @@
    "details_at": 1795744671
   },
   {
+   "id": "6924441480887873883",
+   "name": "宙寅屋 Tokyo Solamachi",
+   "note": "晴空塔裡，葷素可去五辛（只有）素食拉麵",
+   "address": "日本〒131-0045 Tokyo, Sumida City, Oshiage, 1 Chome−1−2 東京スカイツリータウンソラマチ １F",
+   "lat": 35.7101756,
+   "lng": 139.81197219999999,
+   "fid": "0x60188ed6f04d315b:0x7525dacb207a4cc5",
+   "gmaps": "https://www.google.com/maps/search/%E5%AE%99%E5%AF%85%E5%B1%8B%20Tokyo%20Solamachi/@35.7101756,139.81197219999999,18z",
+   "lists": [
+    "東京素食"
+   ],
+   "hours": [
+    {
+     "day": 1,
+     "name": "星期一",
+     "text": "10:00–22:00"
+    },
+    {
+     "day": 2,
+     "name": "星期二",
+     "text": "10:00–22:00"
+    },
+    {
+     "day": 3,
+     "name": "星期三",
+     "text": "10:00–22:00"
+    },
+    {
+     "day": 4,
+     "name": "星期四",
+     "text": "10:00–22:00"
+    },
+    {
+     "day": 5,
+     "name": "星期五",
+     "text": "10:00–22:00"
+    },
+    {
+     "day": 6,
+     "name": "星期六",
+     "text": "10:00–22:00"
+    },
+    {
+     "day": 7,
+     "name": "星期日",
+     "text": "10:00–22:00"
+    }
+   ],
+   "phone": "+81 3-6658-4030",
+   "website": "https://kiwa-group.co.jp/soratoraya/",
+   "category": "拉麵店",
+   "photos": [
+    "photos/6924441480887873883-1.jpg",
+    "photos/6924441480887873883-2.jpg"
+   ],
+   "details_at": 1796178385
+  },
+  {
    "id": "6917997416427552767",
    "name": "嵯峨豆腐 稻 北店",
    "note": "嵐山",
@@ -3906,7 +4022,7 @@
    ],
    "website": "https://kobe-shashinkan.jp/cenotaph/chuou/chuou19.html",
    "category": "文化地標",
-   "details_at": 1796104350
+   "details_at": 1796178385
   },
   {
    "id": "6924440485097646101",
