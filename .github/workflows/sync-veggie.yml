@@ -2,13 +2,14 @@ name: 同步 Google 地圖素食清單
 
 on:
   schedule:
-    - cron: "17 */3 * * *"   # 每 3 小時自動同步一次
+    - cron: "41 * * * *"     # 每小時自動同步一次（GitHub 忙的時候可能延遲或跳過）
   workflow_dispatch:          # 可在 GitHub → Actions 手動按「Run workflow」立即同步
   push:
     branches: [main]
     paths:
       - veggie/lists.json
       - scripts/sync_google_lists.py
+      - veggie/sync-request.json   # 網頁上按「🔄 立即同步」時會更新這個檔案
 
 permissions:
   contents: write
