@@ -658,12 +658,12 @@
   // ----- 匯入行程檔 -----
   function importSheet(t) {
     const day = t.days[ui.dayIdx[t.id]] || t.days[0];
-    let parsed = null;
+    let parsed = null, stopJob = null;
     openSheet({
       title: '匯入行程檔案', cls: 'sheet-lg',
       body: `<div class="drop" id="drop">
-          ${icon('upload', 'big')}<b>選擇或拖曳檔案</b><small>支援 Excel / CSV / Word / PDF / TXT / Markdown / JSON</small>
-          <input type="file" id="imp-file" accept=".txt,.md,.csv,.tsv,.json,.xlsx,.xls,.ods,.docx,.pdf,text/*">
+          ${icon('upload', 'big')}<b>選擇或拖曳檔案</b><small>支援 Excel / CSV / Word / PDF / TXT / Markdown / JSON<br>行程 App 匯出的圖片型 PDF、截圖也能用文字辨識（OCR）讀取</small>
+          <input type="file" id="imp-file" multiple accept=".txt,.md,.csv,.tsv,.json,.xlsx,.xls,.ods,.docx,.pdf,text/*,image/*">
         </div>
         <details class="tip"><summary>檔案怎麼寫最好辨識？</summary><pre>Day 1 1/17 東京
 12:35 搭機 CI104 前往成田
@@ -680,7 +680,9 @@ Day 2 1/18
         <div class="paste"><span>或直接貼上文字</span><textarea id="imp-text" rows="4" placeholder="把聊天紀錄、筆記裡的行程貼在這裡"></textarea><button class="btn ghost" data-parse-text>解析文字</button></div>
         <div id="imp-preview"></div>`,
       foot: `<button class="btn ghost" data-mode="replace" disabled>取代同日行程</button><button class="btn primary" data-mode="append" disabled>加入行程</button>`,
+      onClose: () => { if (stopJob) stopJob(); },
       onMount: (el, close) => {
+        stopJob = () => { if (job) job.cancelled = true; };
         const pv = el.querySelector('#imp-preview');
         const show = (days) => {
           parsed = days;
@@ -690,15 +692,32 @@ Day 2 1/18
             ${days.map((d, i) => `<div class="imp-day"><h6>${d.date ? U.fmtMD(d.date) + `（${U.weekday(d.date)}）` : d.index ? 'DAY ' + d.index : `第 ${i + 1} 段`} ${esc(d.location || '')}</h6><ul>${d.items.map((it) => `<li><b>${esc(it.time || '--:--')}</b> ${esc(it.title)} ${it.mustGo ? '<span class="must-badge sm">必去</span>' : ''}${it.costs.map((c) => `<span class="cost sm">${money(c)}</span>`).join('')}${it.booking.need ? '<span class="cost sm">需預約</span>' : ''}</li>`).join('')}</ul></div>`).join('')}`;
           $$('[data-mode]', el).forEach((b) => (b.disabled = false));
         };
-        const handle = async (file) => {
-          pv.innerHTML = '<p class="muted">讀取中…</p>';
-          try { show(await Importer.readFile(file, t)); } catch (e) { pv.innerHTML = `<p class="warn">讀取失敗：${esc(e.message)}</p>`; }
+        let job = null;
+        const handle = async (files) => {
+          files = [...files];
+          if (!files.length) return;
+          if (job) job.cancelled = true;
+          const signal = (job = { cancelled: false });
+          const imgs = files.filter((f) => /^image\//.test(f.type));
+          const input = imgs.length > 1 ? imgs : files[0];
+          pv.innerHTML = `<div class="ocr-prog"><p class="muted" id="imp-msg">讀取中…</p><div class="prog"><i style="--p:0%"></i></div><button class="btn ghost sm" data-stop>停止辨識</button></div>`;
+          pv.querySelector('[data-stop]').onclick = () => { signal.cancelled = true; pv.querySelector('#imp-msg').textContent = '停止中，整理已辨識的頁面…'; };
+          const onProgress = (msg, r) => {
+            if (signal !== job || !pv.querySelector('#imp-msg')) return;
+            pv.querySelector('#imp-msg').textContent = msg;
+            if (r != null) pv.querySelector('.prog i').style.setProperty('--p', Math.round(r * 100) + '%');
+          };
+          try {
+            const days = await Importer.readFile(input, t, { onProgress, signal });
+            if (signal === job) show(days);
+          } catch (e) { if (signal === job) pv.innerHTML = `<p class="warn">讀取失敗：${esc(e.message)}</p>`; }
+          if (signal === job) job = null;
         };
-        el.querySelector('#imp-file').onchange = (e) => e.target.files[0] && handle(e.target.files[0]);
+        el.querySelector('#imp-file').onchange = (e) => handle(e.target.files);
         const drop = el.querySelector('#drop');
         drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
         drop.ondragleave = () => drop.classList.remove('over');
-        drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) handle(e.dataTransfer.files[0]); };
+        drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); handle(e.dataTransfer.files); };
         el.querySelector('[data-parse-text]').onclick = () => show(Importer.parseText(el.querySelector('#imp-text').value, t));
         $$('[data-mode]', el).forEach((b) => (b.onclick = () => {
           if (!parsed) return;

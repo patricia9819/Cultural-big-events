@@ -229,7 +229,253 @@
     return days;
   }
 
-  async function readFile(file, trip) {
+  // ---------- 圖片型 PDF / 截圖：OCR + 版面分析 ----------
+  const CJK_RE = /[⺀-鿿豈-﫿＀-￯　-〿]/;
+  function joinWords(ws) {
+    let s = '';
+    ws.forEach((w) => {
+      const t = w.text.trim(); if (!t) return;
+      if (s && !(CJK_RE.test(s[s.length - 1]) || CJK_RE.test(t[0]))) s += ' ';
+      s += t;
+    });
+    return s;
+  }
+  // 字詞 → 行（依 y 分組，行內依 x 排序）
+  function toLines(words) {
+    const sorted = words.slice().sort((a, b) => (a.y0 + a.y1) - (b.y0 + b.y1));
+    const lines = [];
+    sorted.forEach((w) => {
+      const yc = (w.y0 + w.y1) / 2, h = w.y1 - w.y0;
+      const ln = lines.find((l) => Math.abs(l.yc - yc) < Math.max(h, l.h) * 0.55);
+      if (ln) { ln.words.push(w); ln.y0 = Math.min(ln.y0, w.y0); ln.y1 = Math.max(ln.y1, w.y1); ln.h = Math.max(ln.h, h); }
+      else lines.push({ yc, h, y0: w.y0, y1: w.y1, words: [w] });
+    });
+    lines.forEach((l) => { l.words.sort((a, b) => a.x0 - b.x0); l.x0 = l.words[0].x0; l.x1 = Math.max(...l.words.map((w) => w.x1)); l.text = normalize(joinWords(l.words)); });
+    return lines.sort((a, b) => a.y0 - b.y0);
+  }
+  // 找出整頁從上到下都沒有字的直條空隙 → 切成多欄
+  function splitColumns(words, W) {
+    const B = 4, bins = new Uint8Array(Math.ceil(W / B) + 2);
+    words.forEach((w) => { for (let x = Math.floor(w.x0 / B); x <= Math.floor(w.x1 / B); x++) bins[x] = 1; });
+    const first = bins.indexOf(1), last = bins.lastIndexOf(1);
+    const minGap = Math.max(3, Math.round((W * 0.022) / B));
+    const cuts = []; let run = 0;
+    for (let i = first; i <= last; i++) { if (!bins[i]) run++; else { if (run >= minGap) cuts.push((i - run / 2) * B); run = 0; } }
+    const cols = cuts.map(() => []).concat([[]]);
+    words.forEach((w) => { const xc = (w.x0 + w.x1) / 2; let k = 0; while (k < cuts.length && xc > cuts[k]) k++; cols[k].push(w); });
+    return cols.filter((c) => c.length);
+  }
+  // 低信心的字通常是雜訊，但緊貼在高信心字左邊的（例如名稱開頭的「橫濱」「鎌」）要留下
+  const cleanWords = (ws) => {
+    ws = ws.filter((w) => w.text.trim() && !/^[^\p{L}\p{N}]+$/u.test(w.text.trim()));
+    const ok = new Set(ws.filter((w) => w.conf >= 30 || /\d{1,2}:\d{2}/.test(w.text)));
+    for (let pass = 0; pass < 2; pass++) {
+      ws.forEach((w) => {
+        if (ok.has(w) || w.text.trim().length > 3 || !/^[\p{Script=Han}A-Za-z]+$/u.test(w.text.trim())) return;
+        const h = w.y1 - w.y0, cy = (w.y0 + w.y1) / 2;
+        const n = [...ok].find((n) => Math.abs((n.y0 + n.y1) / 2 - cy) < h * 0.5 && n.x0 > w.x0 && (n.x0 - w.x1 <= h * 1.2 && n.x0 - w.x1 >= -2 || n.x0 - w.x0 <= w.text.trim().length * h * 1.3 + h * 1.2));
+        if (n) { ok.add(w); if (w.x1 > n.x0) w.x1 = n.x0; } // 有時候外框會整行拉長
+      });
+    }
+    return ws.filter((w) => ok.has(w));
+  };
+  const TIME_RE = /(\d{1,2})\s*[:：]\s*(\d{2})/;
+  const DAYN_RE = /第\s*(\d{1,2})\s*天/;
+  const MD_RE = /(?:^|[^\d/])(\d{1,2})\s*\/\s*(\d{1,2})\s*星期/;
+  const YMD_RE = /(20\d{2})\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})/;
+  const LOOSE_TIME_RE = /(\d{1,2})\s*[:：.]\s*(\d{2})/;
+  const DUR_RE = /(\d{1,2})\s*時\s*(\d{1,2})\s*分/;
+  const PLACEHOLDER_RE = /點擊輸入|新增路線截圖|新增備註/;
+  const ARRIVE_RE = /抵達|抵达|到達|停留|離開/;
+  const cleanTitle = (s) => s.replace(/[（(]?\s*自\s*訂\s*[)）]?/g, '').replace(/^[^\p{L}\p{N}#（(「]+/u, '').replace(/\s+/g, ' ').trim();
+  const addMin = (t, m) => { const [h, mi] = t.split(':').map(Number); const x = h * 60 + mi + m; return x >= 1440 ? '23:59' : `${U.pad(Math.floor(x / 60))}:${U.pad(x % 60)}`; };
+  const bigrams = (s) => { const a = new Set(); s = s.replace(/\s/g, ''); for (let i = 0; i < s.length - 1; i++) a.add(s.slice(i, i + 2)); return a; };
+  const similar = (a, b) => { const A = bigrams(a), Bg = bigrams(b); if (!A.size || !Bg.size) return 0; let n = 0; A.forEach((x) => { if (Bg.has(x)) n++; }); return (2 * n) / (A.size + Bg.size); };
+
+  function parseOcrPages(pages, trip) {
+    const days = {}; let curDay = null; let year = null;
+    const getDay = (n) => (days[n] = days[n] || { index: n, md: null, items: [], detail: [], places: [] });
+    let sawStructure = false;
+    const fallbackText = [];
+
+    pages.forEach((pg) => {
+      const W = pg.width, words = cleanWords(pg.words);
+      if (!words.length) return;
+      const lines = toLines(words);
+      const all = lines.map((l) => l.text).join('\n');
+      const ymd = all.match(YMD_RE); if (ymd) year = +ymd[1];
+      const headerDay = lines.find((l) => l.y0 < pg.height * 0.1 && DAYN_RE.test(l.text));
+
+      if (/行程預覽|行程预览|行程總覽/.test(all) || (lines.filter((l) => TIME_RE.test(l.text) && !/抵達/.test(l.text)).length >= 3 && DAYN_RE.test(all))) {
+        // 行程預覽：多欄，欄內由上到下，欄與欄由左到右，天數會延續到下一欄、下一頁
+        sawStructure = true;
+        splitColumns(words, W).sort((a, b) => Math.min(...a.map((w) => w.x0)) - Math.min(...b.map((w) => w.x0))).forEach((col) => {
+          let item = null;
+          toLines(col).forEach((l) => {
+            const t = l.text;
+            if (/行程預覽|行程预览|行程總覽/.test(t)) return;
+            const dn = t.match(DAYN_RE); if (dn) { curDay = getDay(+dn[1]); item = null; const md0 = t.match(MD_RE); if (md0) curDay.md = [+md0[1], +md0[2]]; return; }
+            const md = t.match(MD_RE); if (md && curDay) { curDay.md = [+md[1], +md[2]]; return; }
+            const tm = t.match(TIME_RE);
+            if (tm && +tm[1] < 24) { if (!curDay) curDay = getDay(1); item = newItem({ time: `${U.pad(+tm[1])}:${tm[2]}`, title: cleanTitle(t.slice(tm.index + tm[0].length)) }); curDay.items.push(item); return; }
+            if (item && item.title.length < 60) { const c = cleanTitle(t); if (c) item.title += (item.title && !CJK_RE.test(item.title.slice(-1)) && !CJK_RE.test(c[0]) ? ' ' : '') + c; }
+          });
+        });
+        return;
+      }
+      if (headerDay) curDay = getDay(+headerDay.text.match(DAYN_RE)[1]);
+
+      const isArrive = (t) => (TIME_RE.test(t) && (ARRIVE_RE.test(t) || DUR_RE.test(t))) || (LOOSE_TIME_RE.test(t) && DUR_RE.test(t) && ARRIVE_RE.test(t));
+      const arrive = lines.filter((l) => isArrive(l.text));
+      if (arrive.length) {
+        // 景點卡片頁：「10:00 抵達・停留 01 時 00 分」，上面是名稱，下面是筆記，卡片之間是交通時間
+        sawStructure = true;
+        let pendingMove = null;
+        lines.forEach((l, li) => {
+          const t = l.text;
+          if (isArrive(t)) {
+            const tm = t.match(TIME_RE) || t.match(LOOSE_TIME_RE), time = `${U.pad(+tm[1])}:${tm[2]}`;
+            const tw = l.words.find((w) => TIME_RE.test(w.text)) || l.words[0];
+            const above = lines.slice(0, li).reverse().find((x) => l.y0 - x.y1 < l.h * 3 && !TIME_RE.test(x.text));
+            const title = above ? cleanTitle(joinWords(above.words.filter((w) => w.x0 >= tw.x0 - W * 0.08))) : '';
+            const rest = t.slice(tm.index + tm[0].length);
+            let end = '';
+            const leave = rest.match(/(\d{1,2})\s*時\s*(\d{1,2})\s*分\s*離開/); const stay = rest.match(/停留\s*(\d{1,2})\s*時\s*(\d{1,2})\s*分/);
+            if (leave) { const lt = `${U.pad(+leave[1])}:${U.pad(+leave[2])}`; if (lt > time) end = lt; }
+            else if (stay && (+stay[1] || +stay[2])) end = addMin(time, +stay[1] * 60 + +stay[2]);
+            const card = { time, title, end, notes: [], move: pendingMove, y: l.y1, page: pg };
+            pendingMove = null;
+            if (curDay) curDay.detail.push(card);
+            return;
+          }
+          const mv = t.match(DUR_RE);
+          if (mv && t.replace(DUR_RE, '').replace(/[^\p{L}\p{N}]/gu, '').length <= 3) { pendingMove = +mv[1] * 60 + +mv[2]; return; }
+          const card = curDay && curDay.detail[curDay.detail.length - 1];
+          const next = arrive.find((a) => a.y0 > l.y0);
+          if (next && l.y1 > next.y0 - W * 0.14) return; // 下一張卡片的照片與標題區
+          if (/\d\s*時|\d{2}\s*分|^\W*\d{1,2}\s*[:：.]\s*\d{2}/.test(t) && t.replace(/[\d\s:：.時分()（）]/g, '').length < 6) return; // 讀壞的時間 / 交通時間
+          if (card && card.page === pg && l.y0 > card.y + W * 0.06 && l.x0 < W * 0.2 && !PLACEHOLDER_RE.test(t) && t.length >= 4) card.notes.push(t);
+        });
+        return;
+      }
+      const memoLine = lines.findIndex((l) => /新增備註|行程筆記/.test(l.text));
+      const dateLine = lines.findIndex((l) => YMD_RE.test(l.text));
+      if (dateLine >= 0 && memoLine >= 0 && curDay) {
+        // 單一景點頁：大標題 + 日期 + 備註
+        sawStructure = true;
+        const m = lines[dateLine].text.match(YMD_RE);
+        curDay.date = `${m[1]}-${U.pad(+m[2])}-${U.pad(+m[3])}`;
+        const cands = lines.slice(0, dateLine).filter((l) => !DAYN_RE.test(l.text) && /[\p{L}]{2,}/u.test(l.text));
+        const title = cands.length ? cleanTitle(cands.reduce((a, b) => (b.h > a.h ? b : a)).text) : '';
+        const note = lines.slice(memoLine + 1).map((l) => l.text).filter((t) => !PLACEHOLDER_RE.test(t) && t.length >= 2).join('');
+        if (title && note) curDay.places.push({ title, note });
+        return;
+      }
+      if (/新增路線截圖/.test(all)) return; // 路線圖頁，資訊和預覽重複
+      // 其他截圖：照欄位順序組回文字，交給一般文字解析
+      splitColumns(words, W).forEach((col) => toLines(col).forEach((l) => fallbackText.push(l.text)));
+    });
+
+    if (!sawStructure) return parseText(fallbackText.join('\n'), trip);
+
+    // 組合：以行程預覽為主，再把卡片頁的結束時間、筆記、交通時間補進去
+    const sy = trip && trip.start ? +trip.start.slice(0, 4) : new Date().getFullYear();
+    const sm = trip && trip.start ? +trip.start.slice(5, 7) : 1;
+    return Object.values(days).sort((a, b) => a.index - b.index).map((d) => {
+      if (!d.date && d.md) { const y = year || (d.md[0] < sm - 6 ? sy + 1 : sy); d.date = `${y}-${U.pad(d.md[0])}-${U.pad(d.md[1])}`; }
+      const items = d.items.length ? d.items : d.detail.map((c) => newItem({ time: c.time, title: c.title }));
+      const used = new Set();
+      d.detail.forEach((c) => {
+        let it = items.find((x) => !used.has(x) && x.time === c.time);
+        if (!it && c.title) it = items.filter((x) => !used.has(x)).sort((a, b) => similar(b.title, c.title) - similar(a.title, c.title))[0];
+        if (!it) return; used.add(it);
+        if (c.end && !it.endTime && (!it.time || c.end > it.time)) it.endTime = c.end;
+        if ((!it.title || it.title.length < 2) && c.title) it.title = c.title;
+        const note = c.notes.filter((n) => !items.some((x) => similar(x.title, n) > 0.45)).join('');
+        if (note) { if (note.length > 60) it.desc = (it.desc ? it.desc + '\n' : '') + note; else it.note = (it.note ? it.note + '\n' : '') + note; }
+        if (c.move) it.note = `交通約 ${c.move >= 60 ? Math.floor(c.move / 60) + ' 小時 ' : ''}${c.move % 60} 分鐘` + (it.note ? '\n' + it.note : '');
+      });
+      d.places.forEach((p) => {
+        const it = items.slice().sort((a, b) => similar(b.title, p.title) - similar(a.title, p.title))[0];
+        if (!it || similar(it.title, p.title) < 0.3 || (it.note + it.desc).includes(p.note)) return;
+        if (p.note.length > 60) it.desc = (it.desc ? it.desc + '\n' : '') + p.note; else it.note = (it.note ? it.note + '\n' : '') + p.note;
+      });
+      items.forEach(finishItem);
+      return { index: d.index, date: d.date || null, location: '', items };
+    }).filter((d) => d.items.length);
+  }
+
+  // Tesseract 有時會把相鄰兩欄的字黏成一個詞 → 依字元間距拆開
+  function wordsFromOcr(data) {
+    const out = [];
+    (data.blocks || []).forEach((b) => b.paragraphs.forEach((p) => p.lines.forEach((l) => l.words.forEach((w) => {
+      const sy = (w.symbols || []).filter((x) => x.text && x.text.trim());
+      if (sy.length < 2) { out.push({ text: w.text, conf: w.confidence, x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1 }); return; }
+      const h = w.bbox.y1 - w.bbox.y0;
+      let cur = null;
+      sy.forEach((c) => {
+        if (cur && c.bbox.x0 - cur.x1 > h * 0.9) { out.push(cur); cur = null; }
+        if (!cur) cur = { text: '', conf: w.confidence, x0: c.bbox.x0, y0: w.bbox.y0, x1: c.bbox.x1, y1: w.bbox.y1 };
+        cur.text += c.text; cur.x1 = Math.max(cur.x1, c.bbox.x1);
+      });
+      if (cur) out.push(cur);
+    }))));
+    return out;
+  }
+
+  let ocrWorker = null;
+  async function getOcrWorker(onProgress) {
+    if (ocrWorker) return ocrWorker;
+    await loadScript(CDN.tesseract);
+    ocrWorker = await Tesseract.createWorker('chi_tra+eng', 1, {
+      logger: (m) => { if (onProgress && /loading|initializ/i.test(m.status)) onProgress(`下載文字辨識資料（第一次較久）… ${Math.round((m.progress || 0) * 100)}%`, 0); },
+    });
+    return ocrWorker;
+  }
+  async function ocrCanvas(worker, canvas) {
+    const { data } = await worker.recognize(canvas, {}, { blocks: true });
+    return { width: canvas.width, height: canvas.height, words: wordsFromOcr(data) };
+  }
+  function imageToCanvas(src, w, h) {
+    const scale = Math.min(1, 1400 / w);
+    const c = document.createElement('canvas'); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+  // opts: { onProgress(msg, ratio), signal: { cancelled } }
+  async function ocrPdf(pdf, trip, opts = {}) {
+    const worker = await getOcrWorker(opts.onProgress);
+    const pages = [];
+    for (let p = 1; p <= pdf.numPages; p++) {
+      if (opts.signal && opts.signal.cancelled) break;
+      opts.onProgress && opts.onProgress(`辨識第 ${p} / ${pdf.numPages} 頁…`, (p - 1) / pdf.numPages);
+      const page = await pdf.getPage(p);
+      const vp0 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: Math.min(2, 1300 / vp0.width) });
+      const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      pages.push(await ocrCanvas(worker, c));
+      page.cleanup();
+    }
+    opts.onProgress && opts.onProgress('整理行程中…', 1);
+    return parseOcrPages(pages, trip);
+  }
+  async function ocrImages(files, trip, opts = {}) {
+    const worker = await getOcrWorker(opts.onProgress);
+    const pages = [];
+    for (let i = 0; i < files.length; i++) {
+      if (opts.signal && opts.signal.cancelled) break;
+      opts.onProgress && opts.onProgress(`辨識圖片 ${i + 1} / ${files.length}…`, i / files.length);
+      const url = URL.createObjectURL(files[i]); const img = new Image(); img.src = url; await img.decode();
+      pages.push(await ocrCanvas(worker, imageToCanvas(img, img.naturalWidth, img.naturalHeight)));
+      URL.revokeObjectURL(url);
+    }
+    return parseOcrPages(pages, trip);
+  }
+
+  async function readFile(file, trip, opts = {}) {
+    if (Array.isArray(file)) return ocrImages(file, trip, opts);
     const name = file.name.toLowerCase();
     if (/\.(xlsx|xls|ods)$/.test(name)) {
       await loadScript(CDN.xlsx);
@@ -252,8 +498,12 @@
         const c = await (await pdf.getPage(p)).getTextContent();
         c.items.forEach((it) => { text += it.str + (it.hasEOL ? '\n' : ''); }); text += '\n';
       }
-      return parseText(text, trip);
+      // 手機截圖轉成的 PDF 沒有文字層 → 改用 OCR 辨識圖片
+      if (text.replace(/\s/g, '').length < pdf.numPages * 15) return ocrPdf(pdf, trip, opts);
+      const days = parseText(text, trip);
+      return days.length ? days : ocrPdf(pdf, trip, opts);
     }
+    if (/^image\//.test(file.type) || /\.(png|jpe?g|heic|webp)$/.test(name)) return ocrImages([file], trip, opts);
     const text = await file.text();
     if (/\.json$/.test(name)) return parseJSON(text);
     if (/\.(csv|tsv)$/.test(name)) return parseRows(parseCSV(text), trip);
@@ -382,5 +632,5 @@
     return Object.values(found).sort((a, b) => (a.date < b.date ? -1 : 1));
   }
 
-  window.Importer = { readFile, parseText, parseRows, mergeIntoTrip, extractCosts, detectTransport, parseFlightText, scanFlights, loadScript };
+  window.Importer = { readFile, parseText, parseRows, mergeIntoTrip, extractCosts, detectTransport, parseFlightText, scanFlights, loadScript, parseOcrPages, wordsFromOcr };
 })();
