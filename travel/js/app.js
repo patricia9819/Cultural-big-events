@@ -119,8 +119,12 @@
     if (c && Date.now() - c.t < 30 * 60000) return c.p;
     const p = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16`)
       .then((r) => { if (!r.ok) throw new Error('weather'); return r.json(); });
-    wxCache[k] = { t: Date.now(), p }; p.catch(() => delete wxCache[k]);
+    wxCache[k] = { t: Date.now(), p }; p.then((v) => { if (wxCache[k]) wxCache[k].v = v; }).catch(() => delete wxCache[k]);
     return p;
+  }
+  function weatherNow(lat, lon) {
+    const c = wxCache[`${(+lat).toFixed(2)},${(+lon).toFixed(2)}`];
+    return c && c.v && Date.now() - c.t < 30 * 60000 ? c.v : null;
   }
   async function geocode(q) {
     q = q.trim(); if (!q) return [];
@@ -142,9 +146,10 @@
     if (!loc || loc.lat == null) {
       el.innerHTML = `<button class="wx-empty" data-act="day-loc">${icon('pin')}設定這天的所在地，顯示當地天氣</button>`; return;
     }
-    el.innerHTML = `<div class="wx skeleton"><span></span><span></span></div>`;
+    const hit = weatherNow(loc.lat, loc.lon);
+    if (!hit) el.innerHTML = `<div class="wx skeleton"><span></span><span></span></div>`;
     try {
-      const w = await getWeather(loc.lat, loc.lon);
+      const w = hit || await getWeather(loc.lat, loc.lon);
       const [ci, ct] = WX(w.current.weather_code);
       const di = w.daily.time.indexOf(date);
       const dayHtml = di >= 0
@@ -401,7 +406,8 @@
           el.querySelectorAll('.mode-btn').forEach((x) => x.classList.toggle('on', x.dataset.mode === mode));
           if (mode) estimate(); else { token++; est.className = 'leg-est'; est.textContent = ''; }
         };
-        const done = (msg) => { Store.save(true); close(); fillDay(t, ui.dayIdx[t.id]); if (msg) toast(msg); };
+        const top0 = itemTop(it.id);
+        const done = (msg) => { Store.save(true); close(); fillDay(t, ui.dayIdx[t.id]); holdItem(it.id, top0); if (msg) toast(msg); };
         el.querySelector('[data-save]').onclick = () => {
           const oldTravel = it.travelMin || null;
           it.transport = mode || '';
@@ -601,6 +607,7 @@
   // ----- 行程點編輯 -----
   function itemEditor(t, day, it) {
     const isNew = !it;
+    const top0 = isNew ? null : itemTop(it.id); // 點進來前，這個行程在畫面上的位置
     it = it ? JSON.parse(JSON.stringify(it)) : { id: U.uid(), time: '', endTime: '', title: '', place: '', transport: '', mustGo: false, costs: [], note: '', desc: '', booking: { need: false, date: '', url: '', done: false } };
     it.booking = Object.assign({ need: false, date: '', url: '', done: false }, it.booking || {});
     const { toMin, toTime } = RouteEst;
@@ -686,7 +693,9 @@
           }
           Store.save(true); close();
           ui.dayIdx[t.id] = t.days.indexOf(target);
-          refreshTrip(t); flashItem(it.id);
+          refreshTrip(t);
+          if (old && old.day === target) { holdItem(it.id, top0); flashItem(it.id, false); } // 同一天：留在原本的位置
+          else flashItem(it.id, isNew ? 'nearest' : 'center'); // 新增或換到別天：捲過去看
           if (msg) setTimeout(() => toast(msg), 350);
         };
         el.querySelector('[data-save]').onclick = save; f.onsubmit = (e) => { e.preventDefault(); save(); };
@@ -706,8 +715,20 @@
     const i = day.items.findIndex((x) => x.time && x.time > it.time);
     if (i < 0) day.items.push(it); else day.items.splice(i, 0, it);
   }
-  function flashItem(id) {
-    setTimeout(() => { const li = $(`.tl-item[data-id="${id}"]`); if (li) { li.scrollIntoView({ behavior: 'smooth', block: 'center' }); li.classList.add('flash'); setTimeout(() => li.classList.remove('flash'), 1600); } }, 380);
+  // scroll：'center' 捲到中間、'nearest' 不在畫面上才捲、false 不捲（只閃一下）
+  function flashItem(id, scroll = 'center') {
+    setTimeout(() => { const li = $(`.tl-item[data-id="${id}"]`); if (li) { if (scroll) li.scrollIntoView({ behavior: 'smooth', block: scroll }); li.classList.add('flash'); setTimeout(() => li.classList.remove('flash'), 1600); } }, 380);
+  }
+  const itemTop = (id) => { const li = id && $(`.tl-item[data-id="${id}"]`); return li ? li.getBoundingClientRect().top : null; };
+  // 重畫後讓這個行程留在原本畫面上的高度；後面載入的內容（天氣、圖片）改變高度時也會再對齊一次，手指一碰畫面就停止
+  function holdItem(id, top) {
+    if (top == null) return;
+    let stop = false;
+    const cancel = () => { stop = true; };
+    ['touchstart', 'wheel', 'keydown'].forEach((n) => window.addEventListener(n, cancel, { once: true, passive: true }));
+    const fix = () => { if (stop) return; const now = itemTop(id); if (now != null && Math.abs(now - top) > 1) window.scrollBy(0, now - top); };
+    fix(); [60, 200, 450, 900, 1500].forEach((ms) => setTimeout(fix, ms));
+    setTimeout(() => ['touchstart', 'wheel', 'keydown'].forEach((n) => window.removeEventListener(n, cancel)), 1600);
   }
 
   // ----- 旅程編輯 -----
