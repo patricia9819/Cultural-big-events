@@ -118,13 +118,58 @@
     }
     return pts;
   }
+  // 世界地圖底圖：內建在 App 裡（js/world.js），不需要地圖服務的金鑰，也不怕服務停掉
+  let worldLoad = null, worldPolys = null;
+  function loadWorld() {
+    if (window.WORLD_MAP) return Promise.resolve();
+    if (!worldLoad) {
+      worldLoad = new Promise((res, rej) => {
+        const sc = document.createElement('script');
+        sc.src = 'js/world.js' + (window.APP_VERSION ? '?v=' + window.APP_VERSION : '');
+        sc.onload = res; sc.onerror = () => { worldLoad = null; rej(new Error('無法載入世界地圖')); };
+        document.head.appendChild(sc);
+      });
+    }
+    return worldLoad;
+  }
+  function decodeWorld() {
+    if (worldPolys) return worldPolys;
+    const W = window.WORLD_MAP, k = W.s;
+    worldPolys = W.p.map((rings) => rings.map((r) => {
+      const a = []; let x = 0, y = 0;
+      for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; a.push([y / k, x / k]); }
+      return a;
+    }));
+    return worldPolys;
+  }
+  const MAP_COLORS = {
+    light: { sea: '#e6edf0', land: '#fbf9f5', border: '#dcd4c6' },
+    dark: { sea: '#1d2024', land: '#34333a', border: '#47454d' },
+  };
+  function addWorld(map, el, dark) {
+    const c = MAP_COLORS[dark ? 'dark' : 'light'];
+    el.style.background = c.sea;
+    loadWorld().then(() => {
+      if (el._map !== map) return; // 地圖已經換掉了
+      if (!map.getPane('land')) map.createPane('land').style.zIndex = 250;
+      const renderer = L.canvas({ pane: 'land', padding: 0.5 });
+      const polys = decodeWorld();
+      // 左右各多畫一份，跨太平洋的航線也看得到陸地
+      [-360, 0, 360].forEach((off) => {
+        const ll = off ? polys.map((rings) => rings.map((r) => r.map(([la, lo]) => [la, lo + off]))) : polys;
+        L.polygon(ll, { renderer, pane: 'land', interactive: false, color: c.border, weight: 0.7, fillColor: c.land, fillOpacity: 1, smoothFactor: 1.2 }).addTo(map);
+      });
+    }).catch(() => {});
+  }
   function drawMap(el, flights, opts = {}) {
     if (!window.L || !el) return null;
     if (el._map) { el._map.remove(); el._map = null; }
     const dark = document.documentElement.dataset.theme === 'dark';
-    const map = L.map(el, { zoomControl: false, attributionControl: true, worldCopyJump: true, scrollWheelZoom: !!opts.scroll });
+    const map = L.map(el, { zoomControl: false, attributionControl: true, worldCopyJump: true, scrollWheelZoom: !!opts.scroll, minZoom: 1, maxZoom: 8 });
     el._map = map;
-    L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`, { attribution: '© OpenStreetMap © CARTO', subdomains: 'abcd', maxZoom: 12 }).addTo(map);
+    map.attributionControl.setPrefix(false);
+    map.attributionControl.addAttribution('地圖 © Natural Earth');
+    addWorld(map, el, dark);
     const bounds = []; const seen = {};
     flights.forEach((f) => {
       const A = Store.airport(f.from), B = Store.airport(f.to);

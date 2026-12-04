@@ -518,6 +518,7 @@ body[data-page="passport"] #view { max-width: 980px; }
 .lg.up { border-top: 3px dashed #e39e8c; }
 .pp-map { height: 300px; border-radius: 18px; overflow: hidden; z-index: 0; background: var(--surface); }
 .leaflet-container { font-family: var(--font); background: var(--surface); }
+.leaflet-container .leaflet-control-attribution { background: color-mix(in srgb, var(--card) 75%, transparent); color: var(--sub); font-size: 10.5px; border-radius: 8px 0 0 0; }
 .ap-tip { background: var(--ink); color: var(--bg); border: 0; border-radius: 8px; font-size: 11px; padding: 1px 6px; box-shadow: none; }
 .ap-tip::before { display: none; }
 .year-h { font-size: 26px; letter-spacing: .06em; margin: 16px 2px 10px; color: var(--ink2); }

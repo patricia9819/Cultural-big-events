@@ -69,7 +69,7 @@
 - 在「設定」也可以匯出和匯入備份檔。
 - 自動更新：每次打開或切回 App 都會檢查 `version.json`，有新版本就自動重新載入（主畫面書籤也會）。版本號顯示在「設定」最下面，也可以按「檢查更新」。
   - 發布新版時，把 `version.json` 和 `index.html` 裡的版本號一起改掉。
-- 天氣來自 [Open-Meteo](https://open-meteo.com/)（免金鑰）。地圖來自 © OpenStreetMap / CARTO。
+- 天氣來自 [Open-Meteo](https://open-meteo.com/)（免金鑰）。航線地圖的世界地圖來自 [Natural Earth](https://www.naturalearthdata.com/)（公有領域），內建在 App 裡，不需要地圖服務的金鑰。
 
 ## 檔案
 ```
@@ -78,6 +78,7 @@ travel/
 ├─ css/style.css
 └─ js/
    ├─ airports.js       機場與航空公司資料
+   ├─ world.js          航線地圖用的世界地圖（需要時才載入）
    ├─ store.js          資料儲存、日期/時區工具
    ├─ illustrations.js  SVG 插圖
    ├─ importer.js       行程檔案解析、錄影辨識

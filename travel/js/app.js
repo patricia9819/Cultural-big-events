@@ -1181,7 +1181,7 @@ Day 2 1/18
       </section>
       <section class="set-card about">
         ${Illust.render('tokyo', 'mini-wide')}
-        <p>旅帖 TABI NOTE・天氣來自 Open-Meteo，地圖 © OpenStreetMap / CARTO，路線使用 Google 地圖。</p>
+        <p>旅帖 TABI NOTE・天氣來自 Open-Meteo，航線地圖 © Natural Earth，路線使用 Google 地圖。</p>
         <p class="hint">在 iPhone Safari 按「分享 → 加入主畫面」，就能像 App 一樣全螢幕使用。</p>
         <p class="hint ver-line">版本 ${esc(window.APP_VERSION || '')}　<button class="link-btn" data-act="check-update">檢查更新</button></p>
       </section>`;
