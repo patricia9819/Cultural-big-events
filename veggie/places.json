@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04T08:08:25+00:00",
+ "updated": "2026-12-04T13:43:55+00:00",
  "demo": false,
  "errors": [],
  "places": [
@@ -16,7 +16,7 @@
     "大阪素食"
    ],
    "category": "複合大樓",
-   "details_at": 1796371702
+   "details_at": 1796391832
   },
   {
    "id": "6924387106382718213",
@@ -4159,7 +4159,7 @@
    ],
    "website": "https://kobe-shashinkan.jp/cenotaph/chuou/chuou19.html",
    "category": "文化地標",
-   "details_at": 1796371702
+   "details_at": 1796391832
   },
   {
    "id": "6924440485097646101",
@@ -4397,10 +4397,10 @@
    "name": "西山草堂",
    "note": "嵐山",
    "address": "63 Sagatenryuji Susukinobabacho, Ukyo Ward, Kyoto, 616-8385日本",
-   "lat": 35.0152777,
-   "lng": 135.6769425,
+   "lat": 35.0152778,
+   "lng": 135.6769444,
    "fid": "0x6001a9ff876e02e3:0x2a4d760f333eab35",
-   "gmaps": "https://www.google.com/maps/search/%E8%A5%BF%E5%B1%B1%E8%8D%89%E5%A0%82/@35.0152777,135.6769425,18z",
+   "gmaps": "https://www.google.com/maps/search/%E8%A5%BF%E5%B1%B1%E8%8D%89%E5%A0%82/@35.0152778,135.6769444,18z",
    "lists": [
     "京都素食"
    ],
