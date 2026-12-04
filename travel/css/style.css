@@ -229,7 +229,7 @@ sup { font-size: 10px; color: var(--accent); }
 .tl-transport { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .tag { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--surface); color: #3a3836; white-space: nowrap; }
 .t-walk { background: #d5e6c9; } .t-train { background: #cfe2f4; } .t-subway { background: #c9d3ec; } .t-bus { background: #f6e8b1; } .t-shinkansen { background: #e2d6f3; }
-.t-transit { background: #cfe2f4; } .t-taxi { background: #fbe0a8; } .t-car { background: #f2cfcb; } .t-ship { background: #c8e4ea; } .t-bike { background: #cdeae1; } .t-plane { background: #f8d5c7; } .t-none { background: var(--surface); color: var(--sub); }
+.t-transit { background: #cfe2f4; } .t-taxi { background: #fbe0a8; } .t-plane { background: #f8d5c7; } .t-car { background: #f2cfcb; } .t-ship { background: #c8e4ea; } .t-bike { background: #cdeae1; } .t-plane { background: #f8d5c7; } .t-none { background: var(--surface); color: var(--sub); }
 /* 卡片之間的交通方式 */
 .tl-leg { grid-column: 1 / -1; display: grid; grid-template-columns: var(--c1) var(--c2) 1fr; gap: 0 8px; align-items: center; position: relative; margin: -2px 0 12px; }
 .tl-leg::before { content: ''; position: absolute; top: -16px; bottom: -14px; left: calc(var(--c1) + 8px + var(--c2) / 2); width: 2px; margin-left: -1px; background: repeating-linear-gradient(var(--line2) 0 6px, transparent 6px 11px); }
@@ -581,13 +581,48 @@ body[data-page="passport"] #view { max-width: 980px; }
 .prog { height: 10px; border-radius: 5px; background: var(--surface); overflow: hidden; margin: 14px 0 4px; }
 .prog i { display: block; height: 100%; width: var(--p); background: linear-gradient(90deg, var(--mist), var(--accent)); transition: width .4s; }
 #scan-prog small { font-size: 12.5px; color: var(--sub); }
-.scan-table { display: flex; flex-direction: column; gap: 8px; }
-.scan-row { display: grid; grid-template-columns: 22px 1fr 1.3fr 0.7fr 0.7fr; gap: 6px; align-items: center; padding: 8px; border-radius: 14px; background: var(--surface); }
-.scan-row input { padding: 7px 8px !important; border-radius: 10px !important; font-size: 13.5px; background: var(--card) !important; }
-.scan-row input[type=checkbox] { width: 20px; height: 20px; accent-color: #8fbfae; }
-.scan-row input[type=time] { grid-column: span 1; }
-.scan-row [data-k=depTime] { grid-column: 2 / 3; } .scan-row [data-k=arrTime] { grid-column: 3 / 4; }
-.scan-row.off { opacity: .45; }
+/* 錄影／截圖辨識結果：像航班清單一樣 */
+.scan-note { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--ink2); background: color-mix(in srgb, var(--lav) 22%, var(--card)); border-radius: 14px; padding: 10px 12px; margin: 4px 0 12px; line-height: 1.6; }
+.scan-note .ico { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--primary); }
+.scan-list { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.scan-card { display: grid; grid-template-columns: 24px 44px 1fr; gap: 0 10px; align-items: start; padding: 10px 2px; border-bottom: 1px solid var(--line); transition: opacity .2s; }
+.scan-card.off { opacity: .45; }
+.sc-use { padding-top: 12px; } .sc-use input { width: 20px; height: 20px; accent-color: #8fbfae; }
+.sc-logo { padding-top: 4px; } .sc-logo .al-logo, .sc-logo .al-badge { width: 40px; height: 40px; }
+.sc-main { min-width: 0; display: grid; gap: 2px; }
+.sc-top, .sc-bottom { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.scan-card input:not([type=checkbox]) { border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 2px 6px; font: inherit; color: inherit; min-width: 0; }
+.scan-card input:not([type=checkbox]):focus, .scan-card input:not([type=checkbox]):hover { border-color: var(--line2); background: var(--surface); outline: none; }
+.sc-num { width: 82px; font-size: 15px; color: var(--sub) !important; letter-spacing: .03em; }
+.sc-ports { display: inline-flex; align-items: center; gap: 2px; color: var(--sub); }
+.sc-ports input { width: 52px; text-align: center; font-size: 15px; letter-spacing: .06em; color: var(--sub) !important; }
+.sc-ports .ico { width: 14px; height: 14px; }
+.sc-tag { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; background: var(--surface); color: var(--sub); }
+.sc-city { font-size: 18px; font-weight: 600; letter-spacing: .02em; padding-left: 6px; color: var(--ink); }
+.sc-city span { font-weight: 400; color: var(--sub); font-size: 15px; margin: 0 2px; }
+.sc-bottom input[type=date] { width: 136px; font-size: 13.5px; color: var(--ink2) !important; }
+.sc-times { display: inline-flex; align-items: center; gap: 4px; color: var(--sub); }
+.sc-times input { width: 88px; font-size: 13.5px; }
+.sc-times .ico { width: 14px; height: 14px; transform: rotate(90deg); }
+/* 航空公司 Logo */
+.al-logo { position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 8px; overflow: hidden; background: #fff; vertical-align: middle; }
+.al-logo img { width: 100%; height: 100%; object-fit: contain; }
+.al-logo > .al-badge { display: none; }
+.al-logo.nologo { background: transparent; } .al-logo.nologo > .al-badge { display: inline-grid; width: 100%; height: 100%; }
+/* 卡片之間的交通：可以點 */
+.tl-leg { cursor: pointer; }
+.tl-leg .leg-edit { display: inline-grid; color: var(--sub); opacity: .6; }
+.tl-leg .leg-edit .ico { width: 13px; height: 13px; }
+.tl-leg:hover .leg-edit { opacity: 1; }
+.leg-route { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 14px; color: var(--sub); margin-bottom: 14px; }
+.leg-route b { color: var(--ink); font-size: 15.5px; } .leg-route .ico { width: 14px; height: 14px; }
+.mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.mode-btn { display: grid; justify-items: center; gap: 6px; padding: 12px 4px 10px; border-radius: var(--r-lg); border: 2px solid var(--line); background: var(--card); color: var(--ink); font-size: 14px; letter-spacing: .06em; transition: transform .3s var(--bounce), border-color .2s; }
+.mode-btn .leg-badge { box-shadow: none; width: 44px; height: 44px; }
+.mode-btn .leg-badge .ico { width: 24px; height: 24px; }
+.mode-btn.on { border-color: var(--ink); transform: scale(1.05); }
+.mode-btn:hover { transform: translateY(-2px); }
+.mode-btn.on:hover { transform: scale(1.05); }
 
 /* 設定 */
 .set-card { background: var(--card); border: 1.5px solid var(--line); border-radius: var(--r-xl); padding: 20px; margin-bottom: 16px; box-shadow: var(--shadow); }

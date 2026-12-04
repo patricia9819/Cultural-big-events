@@ -460,7 +460,7 @@
     walk: { ar: 0.649, g: '000389850000001899981000000599961000000048300035003678752663376247048510410067000000000177610000000472671000003820057000047200028200472000017300' },
     car: { ar: 1.333, g: '069999970000080003462000340002418000520002404400876668867962833333333337700000000007702200002307747820028747981286682088262453344272017600005810' },
   };
-  const ICON_MODE = { walk: 'walk', transit: 'transit', car: 'car', pencil: '' };
+  const ICON_MODE = { walk: 'walk', transit: 'transit', car: 'taxi', pencil: '' };
   function iconFeature(img) {
     const { width: W, height: H, data } = img;
     const dark = new Uint8Array(W * H); let x0 = W, x1 = -1, y0 = H, y1 = -1, n = 0;
@@ -684,6 +684,58 @@
     return out;
   }
 
+  // ---------- 一列一班的清單（航班 App 的護照、訂位紀錄）----------
+  // 例：「OZ 713  ICN → TPE   Oct 20, 2025」下一行「Seoul to Taipei」
+  const TO_LETTER = { 0: 'O', 1: 'I', 2: 'Z', 4: 'A', 5: 'S', 6: 'G', 8: 'B', L: 'I', '|': 'I' };
+  const TO_DIGIT = { O: '0', D: '0', Q: '0', I: '1', L: '1', '|': '1', T: '1', J: '1', S: '5', B: '8', Z: '2', G: '6' };
+  // OCR 常把字母看成數字（0Z → OZ、C1 → CI），用航空公司／機場清單驗證
+  function fixCode(c, table) {
+    c = c.toUpperCase(); if (table[c]) return c;
+    const tries = [c.replace(/[0-9L|]/g, (d) => TO_LETTER[d] || d)];
+    [...c].forEach((ch, i) => { if (TO_LETTER[ch]) tries.push(c.slice(0, i) + TO_LETTER[ch] + c.slice(i + 1)); });
+    return tries.find((x) => table[x]) || null;
+  }
+  const fixNum = (n) => n.toUpperCase().replace(/[ODQILTJ|SBZG]/g, (ch) => TO_DIGIT[ch] || ch);
+  function parseFlightLines(text, defYear) {
+    const lines = normalize(text).split('\n').map((l) => l.trim()).filter(Boolean);
+    const out = []; let year = defYear;
+    lines.forEach((raw, li) => {
+      const L = raw.toUpperCase();
+      const yh = L.match(/^(20\d{2})\b(?:\s+\d+\s+FLIGHTS?)?\s*$/) || L.match(/^(20\d{2})\s+\d+\s+FLIGHTS?/); if (yh) { year = +yh[1]; return; }
+      const re = /(?:^|[^A-Z0-9])([A-Z0-9]{2})\s?([0-9][0-9OTILJ|SBZDQG]{0,3}|[OTILJ|][0-9]{1,3})(?=[^A-Z0-9]|$)/g; let m, fl = null;
+      while ((m = re.exec(L))) {
+        const code = fixCode(m[1], window.AIRLINES), num = fixNum(m[2]);
+        if (code && /^[1-9]\d{0,3}$/.test(num)) { fl = { code, num, end: m.index + m[0].length }; break; }
+      }
+      if (!fl) return;
+      const rest = L.slice(fl.end);
+      const near = [rest, ...lines.slice(li + 1, li + 3).map((x) => x.toUpperCase())];
+      // 機場：同一行的兩個三碼（中間可能是 → / -> / = / —）
+      const ports = []; const pr = /(?:^|[^A-Z0-9])([A-Z0-9]{3})(?=[^A-Z0-9]|$)/g;
+      while ((m = pr.exec(rest)) && ports.length < 2) { const c = fixCode(m[1], window.AIRPORTS); if (c && !ports.includes(c)) ports.push(c); }
+      let date = '';
+      for (const t of near) { const d = findDates(t, year); if (d.length) { date = d[0].date; break; } }
+      const times = []; near.forEach((t) => findTimes(t).forEach((x) => times.length < 2 && times.push(x.time)));
+      let fromCity = '', toCity = '';
+      const cl = lines.slice(li + 1, li + 3).find((x) => /\S\s*to\s+\S/i.test(x) && !/\d{1,2}:\d{2}/.test(x));
+      if (cl) { const c = cl.replace(/^[^A-Za-z]*(?:[A-Za-z]{1,2}[^A-Za-z]+)?/, '').match(/^(.+?)\s*\bto\s+(.+)$/i) || cl.match(/^.*?([A-Z][a-z]+(?:\s[A-Z][a-z]+)*)\s*to\s+(.+)$/); if (c) { fromCity = c[1].trim(); toCity = c[2].trim(); } }
+      if (!ports.length && !date && !times.length) return; // 只有像航班編號的字，不算
+      out.push({ number: `${fl.code} ${fl.num}`, airline: fl.code, date, from: ports[0] || '', to: ports[1] || '', depTime: times[0] || '', arrTime: times[1] || '', fromCity, toCity });
+    });
+    return out;
+  }
+  // 灰色小字在原圖上讀不到 → 轉成黑白（深色模式的截圖先反白）
+  function binarize(ctx, w, h) {
+    const img = ctx.getImageData(0, 0, w, h), d = img.data; let sum = 0;
+    for (let i = 0; i < d.length; i += 16) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const inv = sum / (d.length / 16) < 110;
+    for (let i = 0; i < d.length; i += 4) {
+      let v = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; if (inv) v = 255 - v;
+      d[i] = d[i + 1] = d[i + 2] = v < 215 ? 0 : 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
   // 錄影/截圖 → OCR → 航班候選清單
   async function scanFlights(files, onProgress) {
     onProgress && onProgress('載入文字辨識引擎…', 0);
@@ -695,28 +747,41 @@
     let lastSig = null;
     const sig = () => { tctx.drawImage(canvas, 0, 0, 24, 48); return tctx.getImageData(0, 0, 24, 48).data; };
     const changed = (a) => { if (!lastSig) return true; let d = 0; for (let i = 0; i < a.length; i += 4) d += Math.abs(a[i] - lastSig[i]); return d / (a.length / 4) > 6; };
-    async function ocr() {
+    const add = (list) => list.forEach((f) => {
+      const key = f.number.replace(/\s/g, '') + '|' + f.date;
+      const prev = found[key] || (!f.date && Object.values(found).find((x) => x.number === f.number));
+      if (!prev) { if (f.date || !Object.values(found).some((x) => x.number === f.number)) { f.seen = 1; found[key] = f; } }
+      else { prev.seen = (prev.seen || 1) + 1; }
+      if (prev) ['date', 'from', 'to', 'depTime', 'arrTime', 'fromCity', 'toCity'].forEach((k) => { if (!prev[k] && f[k]) prev[k] = f[k]; });
+    });
+    async function ocr(src, w, h) {
       const s = sig(); if (!changed(s)) return; lastSig = s;
+      binarize(ctx, canvas.width, canvas.height);
       const { data } = await worker.recognize(canvas);
-      parseFlightText(data.text, year).forEach((f) => {
-        const key = f.number.replace(/\s/g, '') + '|' + f.date;
-        const prev = found[key];
-        if (!prev) found[key] = f; else ['date', 'from', 'to', 'depTime', 'arrTime'].forEach((k) => { if (!prev[k] && f[k]) prev[k] = f[k]; });
-      });
+      let list = parseFlightLines(data.text, year);
+      if (!list.length) list = parseFlightText(data.text, year);
+      if (!list.length) { // 黑白化反而讀不到（例如彩色登機證）→ 用原圖再試一次
+        drawSource(src, w, h);
+        const r2 = await worker.recognize(canvas);
+        list = parseFlightLines(r2.data.text, year); if (!list.length) list = parseFlightText(r2.data.text, year);
+      }
+      add(list);
     }
     function drawSource(src, w, h) {
-      const scale = Math.min(1, 1400 / Math.max(w, h)) * (Math.max(w, h) < 900 ? 1.6 : 1);
+      // 寬度放大到約 1400px，小字比較讀得到
+      const scale = Math.min(2, 1400 / w, 2600 / h);
       canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
-      ctx.filter = 'grayscale(1) contrast(1.25)';
+      ctx.filter = 'grayscale(1)';
       ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+      ctx.filter = 'none';
     }
     for (let fi = 0; fi < files.length; fi++) {
       const file = files[fi]; const url = URL.createObjectURL(file);
       if (file.type.startsWith('image/')) {
         const img = new Image(); img.src = url; await img.decode();
         drawSource(img, img.naturalWidth, img.naturalHeight); lastSig = null;
-        onProgress && onProgress(`辨識圖片 ${fi + 1}/${files.length}`, (fi + 1) / files.length);
-        await ocr();
+        onProgress && onProgress(`辨識圖片 ${fi + 1}/${files.length}・已找到 ${Object.keys(found).length} 班`, fi / files.length);
+        await ocr(img, img.naturalWidth, img.naturalHeight);
       } else {
         const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
         await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('無法讀取影片')); });
@@ -727,14 +792,19 @@
           await new Promise((res) => { const h = () => { v.removeEventListener('seeked', h); res(); }; v.addEventListener('seeked', h); setTimeout(res, 1500); });
           drawSource(v, v.videoWidth, v.videoHeight);
           onProgress && onProgress(`辨識影片 ${fi + 1}/${files.length}：${Math.round(t)}/${Math.round(dur)} 秒・已找到 ${Object.keys(found).length} 班`, ((fi + t / dur) / files.length));
-          await ocr();
+          await ocr(v, v.videoWidth, v.videoHeight);
         }
       }
       URL.revokeObjectURL(url);
     }
     await worker.terminate();
-    return Object.values(found).sort((a, b) => (a.date < b.date ? -1 : 1));
+    // 錄影時同一班偶爾會有一格讀錯號碼（JX 306 → JX 3086）：同航空、同日期、同航線只留出現最多次的
+    const groups = {};
+    Object.values(found).forEach((f) => { const g = f.date && f.from && f.to ? `${f.airline}|${f.date}|${f.from}|${f.to}` : Math.random(); (groups[g] = groups[g] || []).push(f); });
+    const list = Object.values(groups).map((g) => g.sort((a, b) => (b.seen || 1) - (a.seen || 1) || a.number.length - b.number.length)[0]);
+    list.forEach((f) => delete f.seen);
+    return list.sort((a, b) => (a.date < b.date ? 1 : -1));
   }
 
-  window.Importer = { readFile, parseText, parseRows, mergeIntoTrip, extractCosts, detectTransport, parseFlightText, scanFlights, loadScript, parseOcrPages, wordsFromOcr };
+  window.Importer = { readFile, parseText, parseRows, mergeIntoTrip, extractCosts, detectTransport, parseFlightText, parseFlightLines, scanFlights, loadScript, parseOcrPages, wordsFromOcr };
 })();

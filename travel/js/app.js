@@ -45,10 +45,12 @@
   const icon = (n, c = '') => `<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 
   const TRANSPORT = {
-    walk: ['🚶', '步行', 'walking'], transit: ['🚏', '大眾運輸', 'transit'], train: ['🚃', '電車', 'transit'], subway: ['🚇', '地鐵', 'transit'], bus: ['🚌', '巴士', 'transit'],
-    shinkansen: ['🚄', '新幹線/高鐵', 'transit'], taxi: ['🚕', '計程車', 'driving'], car: ['🚗', '開車', 'driving'], ship: ['⛴️', '船', 'transit'],
+    walk: ['🚶', '走路', 'walking'], transit: ['🚏', '大眾運輸', 'transit'], train: ['🚃', '列車', 'transit'], subway: ['🚇', '地鐵', 'transit'], bus: ['🚌', '巴士', 'transit'],
+    shinkansen: ['🚄', '新幹線/高鐵', 'transit'], taxi: ['🚕', '計程車', 'driving'], car: ['🚗', '開車', 'driving'], ship: ['⛴️', '船', ''],
     bike: ['🚲', '單車', 'bicycling'], plane: ['✈️', '飛機', ''],
   };
+  // 卡片之間可以選的交通方式（舊資料裡的其他方式仍照樣顯示）
+  const LEG_MODES = ['walk', 'train', 'bus', 'taxi', 'plane', 'ship'];
   const CUR = { JPY: '¥', TWD: 'NT$', KRW: '₩', USD: 'US$', EUR: '€', HKD: 'HK$', THB: '฿', SGD: 'S$', GBP: '£', MYR: 'RM', VND: '₫', CNY: 'CN¥', AUD: 'A$' };
   const fmtTravel = (m) => (m >= 60 ? `${Math.floor(m / 60)} 小時${m % 60 ? ` ${m % 60} 分` : ''}` : `${m} 分鐘`);
   const money = (c) => `${CUR[c.currency] || c.currency + ' '}${Number(c.amount).toLocaleString('en-US')}`;
@@ -331,11 +333,11 @@
     const shops = t.shopping.filter((s) => s.link && s.link.itemId === it.id);
     const place = it.place || it.title;
     const b = it.booking || {};
-    const leg = (prev || tr || it.travelMin) ? `<div class="tl-leg ${tr ? '' : 'none'}">
+    const leg = (prev || tr || it.travelMin) ? `<div class="tl-leg ${tr ? '' : 'none'}" data-act="pick-leg" data-id="${it.id}" role="button" tabindex="0" aria-label="選擇交通方式">
         <span></span>
         <span class="leg-badge ${tr ? 't-' + it.transport : ''}" title="${tr ? tr[1] : '交通方式未設定'}">${icon(tr ? 'm_' + it.transport : 'route')}</span>
         <div class="leg-info">
-          <b>${tr ? tr[1] : '交通'}</b>${it.travelMin ? `<span>${fmtTravel(it.travelMin)}</span>` : ''}
+          <b>${tr ? tr[1] : '選擇交通方式'}</b>${it.travelMin ? `<span>${fmtTravel(it.travelMin)}</span>` : ''}<i class="leg-edit" aria-hidden="true">${icon('edit')}</i>
           <a class="leg-map" href="${gmapDir(prev ? prev.place || prev.title : '', place, it.transport, t)}" target="_blank" rel="noopener" title="Google 地圖路線${prev ? '：從 ' + esc(prev.title) : ''}">${icon('route')}路線</a>
         </div>
       </div>` : '';
@@ -360,6 +362,32 @@
     </li>`;
   }
 
+  function legPicker(t, d, it) {
+    const i = d.items.indexOf(it), prev = d.items[i - 1];
+    let mode = it.transport;
+    openSheet({
+      title: '怎麼到這裡？', cls: 'sheet-sm',
+      body: `<p class="leg-route">${prev ? `<span>${esc(prev.title)}</span>${icon('chev')}` : ''}<b>${esc(it.title)}</b></p>
+        <div class="mode-grid">${LEG_MODES.map((k) => `<button type="button" class="mode-btn ${mode === k ? 'on' : ''}" data-mode="${k}"><span class="leg-badge t-${k}">${icon('m_' + k)}</span>${TRANSPORT[k][1]}</button>`).join('')}</div>
+        <label class="inline-num">交通時間 <input type="number" name="min" min="0" max="1440" inputmode="numeric" value="${it.travelMin || ''}" placeholder="—"> 分鐘</label>`,
+      foot: `<button class="btn ghost" data-clear>清除</button><button class="btn primary" data-save>儲存</button>`,
+      onMount: (el, close) => {
+        el.querySelector('.mode-grid').onclick = (e) => {
+          const b = e.target.closest('[data-mode]'); if (!b) return;
+          mode = mode === b.dataset.mode ? '' : b.dataset.mode;
+          el.querySelectorAll('.mode-btn').forEach((x) => x.classList.toggle('on', x.dataset.mode === mode));
+        };
+        const done = () => { Store.save(true); close(); fillDay(t, ui.dayIdx[t.id]); };
+        el.querySelector('[data-save]').onclick = () => {
+          it.transport = mode || '';
+          const m = parseInt(el.querySelector('[name=min]').value, 10); if (m > 0) it.travelMin = m; else delete it.travelMin;
+          done();
+        };
+        el.querySelector('[data-clear]').onclick = () => { it.transport = ''; delete it.travelMin; done(); };
+      },
+    });
+  }
+
   let dragging = false;
   function initSortable(t, d) {
     const el = $('#timeline'); if (!el || !window.Sortable) return;
@@ -367,7 +395,7 @@
       animation: 280, easing: 'cubic-bezier(.34,1.36,.64,1)',
       delay: 220, delayOnTouchOnly: true, touchStartThreshold: 6,
       forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4,
-      filter: 'a, summary, .tl-desc div, .more-btn', preventOnFilter: false,
+      filter: 'a, summary, .tl-desc div, .more-btn, .tl-leg', preventOnFilter: false,
       fallbackClass: 'drag-lift', ghostClass: 'drag-ghost', chosenClass: 'drag-chosen',
       onStart: () => { dragging = true; if (navigator.vibrate) navigator.vibrate(12); },
       onEnd: () => {
@@ -551,7 +579,7 @@
         <label class="field"><span>行程名稱</span><input name="title" required value="${esc(it.title)}" placeholder="例如：淺草寺・雷門"></label>
         <div class="row2"><label class="field"><span>開始時間</span><input type="time" name="time" value="${esc(it.time)}"></label><label class="field"><span>結束時間</span><input type="time" name="endTime" value="${esc(it.endTime)}"></label></div>
         <label class="field"><span>地點／地址（用於 Google 地圖）</span><input name="place" value="${esc(it.place)}" placeholder="浅草寺 或 完整地址"></label>
-        <div class="field"><span>怎麼到這裡</span><div class="chips" id="tr-chips">${Object.entries(TRANSPORT).map(([k, v]) => `<button type="button" class="chip t-${k} ${it.transport === k ? 'on' : ''}" data-tr="${k}">${icon('m_' + k)} ${v[1]}</button>`).join('')}</div><small class="hint">不選的話，Google 地圖會自動推薦最方便的方式</small>
+        <div class="field"><span>怎麼到這裡</span><div class="chips" id="tr-chips">${Object.entries(TRANSPORT).filter(([k]) => LEG_MODES.includes(k) || it.transport === k).map(([k, v]) => `<button type="button" class="chip t-${k} ${it.transport === k ? 'on' : ''}" data-tr="${k}">${icon('m_' + k)} ${v[1]}</button>`).join('')}</div><small class="hint">不選的話，Google 地圖會自動推薦最方便的方式</small>
           <label class="inline-num">交通時間 <input type="number" name="travelMin" min="0" max="1440" inputmode="numeric" value="${it.travelMin || ''}" placeholder="—"> 分鐘</label></div>
         ${jelly('mustGo', it.mustGo, '⭐ 標記為「必去」')}
         <div class="field"><span>費用／門票</span><div id="cost-list">${(it.costs.length ? it.costs : []).map(costRow).join('')}</div><button type="button" class="link-btn" data-add-cost>${icon('plus')}新增一筆費用</button></div>
@@ -804,7 +832,12 @@ Day 2 1/18
   const fmtLong = (min) => { if (!min) return '0h'; const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = Math.round(min % 60); return d ? `${d}d ${h}h` : `${h}h ${m}m`; };
   const airlineName = (f) => f.airlineName || window.AIRLINES[f.airline] || f.airline || '';
   const cityOf = (code) => { const a = Store.airport(code); return a ? a.city : code || '—'; };
-  const alBadge = (code) => `<span class="al-badge al-${(code || 'xx').toLowerCase()}">${esc(code || '✈')}</span>`;
+  // 航空公司 Logo（Google 航班的圖），載入失敗就顯示代碼小方塊
+  const alBadge = (code) => {
+    const c = /^[A-Z0-9]{2}$/.test(code || '') ? code : '';
+    const badge = `<span class="al-badge al-${(c || 'xx').toLowerCase()}">${esc(c || '✈')}</span>`;
+    return c ? `<span class="al-logo" title="${esc((window.AIRLINES && window.AIRLINES[c]) || c)}"><img src="https://www.gstatic.com/flights/airline_logos/70px/${c}.png" alt="${c}" loading="lazy" onerror="this.parentNode.classList.add('nologo');this.remove()">${badge}</span>` : badge;
+  };
 
   function renderPassport() {
     const all = S().flights.slice().sort((a, b) => (a.date + a.depTime < b.date + b.depTime ? -1 : 1));
@@ -1052,34 +1085,40 @@ Day 2 1/18
         <label class="drop">${icon('video', 'big')}<b>選擇影片或截圖（可多選）</b><small>手機可直接錄影；所有辨識都在你的裝置上完成，不會上傳</small>
           <input type="file" id="scan-file" accept="video/*,image/*" multiple></label>
         <div id="scan-prog"></div><div id="scan-res"></div>`,
-      foot: `<label class="mini-check"><input type="checkbox" id="scan-lookup" ${S().settings.apiKey ? 'checked' : 'disabled'}> 匯入後自動查詢詳細資訊</label><button class="btn primary" data-import disabled>匯入</button>`,
+      foot: `<label class="mini-check"><input type="checkbox" id="scan-lookup" ${S().settings.apiKey ? 'checked' : 'disabled'}> 匯入時上網補上起降時間、航廈、機型</label><button class="btn primary" data-import disabled>匯入</button>`,
       onMount: (el, close) => {
         const prog = el.querySelector('#scan-prog'), res = el.querySelector('#scan-res'), btn = el.querySelector('[data-import]');
+        const city = (code, en) => { const a = Store.airport(code); return a ? a.city : en || ''; };
         const draw = () => {
+          const noTime = found.filter((f) => !f.depTime).length;
           res.innerHTML = found.length ? `<p class="imp-sum"><b>找到 ${found.length} 個航班</b><small>可以直接修改，取消勾選就不會匯入</small></p>
-            <div class="scan-table">${found.map((f, i) => `<div class="scan-row ${f.skip ? 'off' : ''}" data-i="${i}">
-              <input type="checkbox" data-k="use" ${f.skip ? '' : 'checked'}>
-              <input data-k="number" value="${esc(f.number)}" placeholder="航班">
-              <input data-k="date" type="date" value="${esc(f.date)}">
-              <input data-k="from" value="${esc(f.from)}" placeholder="出發" maxlength="3">
-              <input data-k="to" value="${esc(f.to)}" placeholder="抵達" maxlength="3">
-              <input data-k="depTime" type="time" value="${esc(f.depTime)}">
-              <input data-k="arrTime" type="time" value="${esc(f.arrTime)}">
+            ${noTime ? `<p class="scan-note">${icon('ticket')}<span>${noTime === found.length ? '截圖裡沒有起降時間' : `有 ${noTime} 班沒有起降時間`}。${S().settings.apiKey ? '勾選下方「上網補上起降時間」，匯入時會自動查詢。' : '到「設定 → 航班資訊查詢」加入免費金鑰，匯入時就能自動補上時間、航廈和機型；也可以在下面自己填。'}</span></p>` : ''}
+            <div class="scan-list">${found.map((f, i) => `<div class="scan-card ${f.skip ? 'off' : ''}" data-i="${i}">
+              <label class="sc-use"><input type="checkbox" data-k="use" ${f.skip ? '' : 'checked'}></label>
+              <div class="sc-logo">${alBadge((f.number || '').slice(0, 2))}</div>
+              <div class="sc-main">
+                <div class="sc-top"><input class="sc-num" data-k="number" value="${esc(f.number)}" placeholder="航班"><span class="sc-ports"><input data-k="from" value="${esc(f.from)}" placeholder="出發" maxlength="3">${icon('chev')}<input data-k="to" value="${esc(f.to)}" placeholder="抵達" maxlength="3"></span>${f.exists ? '<span class="sc-tag">已在護照</span>' : ''}</div>
+                <div class="sc-city">${esc(city(f.from, f.fromCity) || '出發城市')} <span>to</span> ${esc(city(f.to, f.toCity) || '抵達城市')}</div>
+                <div class="sc-bottom"><input data-k="date" type="date" value="${esc(f.date)}"><span class="sc-times"><input data-k="depTime" type="time" value="${esc(f.depTime)}" aria-label="起飛">${icon('plane')}<input data-k="arrTime" type="time" value="${esc(f.arrTime)}" aria-label="降落"></span></div>
+              </div>
             </div>`).join('')}</div>` : '';
           btn.disabled = !found.some((f) => !f.skip);
           btn.textContent = `匯入 ${found.filter((f) => !f.skip).length} 班`;
         };
         res.oninput = res.onchange = (e) => {
           const row = e.target.closest('[data-i]'); if (!row) return; const f = found[+row.dataset.i]; const k = e.target.dataset.k;
-          if (k === 'use') { f.skip = !e.target.checked; row.classList.toggle('off', f.skip); btn.disabled = !found.some((x) => !x.skip); btn.textContent = `匯入 ${found.filter((x) => !x.skip).length} 班`; }
-          else f[k] = k === 'from' || k === 'to' || k === 'number' ? e.target.value.toUpperCase() : e.target.value;
+          if (k === 'use') { if (e.type !== 'change') return; f.skip = !e.target.checked; row.classList.toggle('off', f.skip); btn.disabled = !found.some((x) => !x.skip); btn.textContent = `匯入 ${found.filter((x) => !x.skip).length} 班`; }
+          else {
+            f[k] = k === 'from' || k === 'to' || k === 'number' ? e.target.value.toUpperCase() : e.target.value;
+            if (e.type === 'change' && /^(from|to|number)$/.test(k)) draw(); // 更新城市名稱和 Logo
+          }
         };
         el.querySelector('#scan-file').onchange = async (e) => {
           const files = [...e.target.files]; if (!files.length) return;
           try {
             found = await Importer.scanFlights(files, (msg, p) => { prog.innerHTML = `<div class="prog"><i style="--p:${Math.round(p * 100)}%"></i></div><small>${esc(msg)}</small>`; });
             const exist = new Set(S().flights.map((f) => f.number.replace(/\s/g, '') + f.date));
-            found.forEach((f) => { if (exist.has(f.number.replace(/\s/g, '') + f.date)) f.skip = true; });
+            found.forEach((f) => { if (exist.has(f.number.replace(/\s/g, '') + f.date)) { f.skip = true; f.exists = true; } });
             prog.innerHTML = found.length ? '' : '<p class="warn">沒有辨識到航班編號。請讓畫面停留久一點、字體大一點再試一次。</p>';
             draw();
           } catch (err) { prog.innerHTML = `<p class="warn">辨識失敗：${esc(err.message)}</p>`; }
@@ -1254,6 +1293,10 @@ Day 2 1/18
       case 'day': goDay(t, +el.dataset.i); break;
       case 'day-loc': locPicker(t, t.days[ui.dayIdx[t.id]]); break;
       case 'add-item': itemEditor(t, t.days[ui.dayIdx[t.id]]); break;
+      case 'pick-leg': {
+        if (dragging || e.target.closest('a')) return;
+        const r = findItem(t, el.dataset.id); if (r) legPicker(t, r.day, r.item); break;
+      }
       case 'toggle-note': {
         const box = el.closest('.tl-note'); const open = box.classList.toggle('open');
         el.textContent = open ? '收合' : '展開全文'; break;
