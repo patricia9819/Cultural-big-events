@@ -1114,7 +1114,7 @@ Day 2 1/18
         <h3>資料備份</h3>
         <p class="hint">資料存在這個瀏覽器裡。換手機或在電腦上使用時，先匯出備份檔，再到另一台裝置匯入。</p>
         <div class="row-btns"><button class="btn ghost" data-act="backup">${icon('download')}匯出備份</button><label class="btn ghost">${icon('upload')}匯入備份<input type="file" accept=".json,application/json" data-act-change="restore" hidden></label></div>
-        <button class="link-btn danger-text" data-act="reset">清除所有資料並還原範例</button>
+        <button class="link-btn danger-text" data-act="reset">清除所有資料</button>
       </section>
       <section class="set-card about">
         ${Illust.render('tokyo', 'mini-wide')}
@@ -1198,7 +1198,7 @@ Day 2 1/18
         el.disabled = false; el.textContent = '測試查詢'; break;
       }
       case 'backup': download(`tabi-note-backup-${U.todayStr()}.json`, JSON.stringify(S(), null, 2), 'application/json'); break;
-      case 'reset': if (await confirmBox('清除所有旅程與航班，還原成範例資料？', '清除')) { Store.reset(); applyTheme(); route(); toast('已還原'); } break;
+      case 'reset': if (await confirmBox('清除所有旅程與航班？', '清除')) { Store.reset(); applyTheme(); route(); toast('已還原'); } break;
       default:
     }
   });

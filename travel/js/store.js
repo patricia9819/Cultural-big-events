@@ -90,46 +90,26 @@
       id: uid(), title: '東京冬日散策', destination: '東京', theme: 'tokyo', color: 'blue',
       start: '2027-01-17', end: '2027-01-23',
       city: { name: '東京', lat: 35.6762, lon: 139.6503, tz: 'Asia/Tokyo' },
-      days: [], shopping: [], todos: [], createdAt: Date.now(), demo: true,
+      days: [], shopping: [], todos: [], createdAt: Date.now(),
     };
     syncDays(t);
-    const it = (o) => Object.assign({ id: uid(), time: '', endTime: '', title: '', place: '', transport: '', mustGo: false, costs: [], note: '', desc: '', booking: { need: false, date: '', url: '', done: false } }, o);
-    t.days[0].items = [
-      it({ time: '16:35', title: '抵達成田機場', place: '成田國際機場 第2航廈', transport: 'plane', note: 'CI 104 · 領行李後先去 B1 買 Skyliner 票' }),
-      it({ time: '17:30', title: '京成 Skyliner 前往上野', place: '京成上野駅', transport: 'train', costs: [{ label: '車票', amount: 2580, currency: 'JPY' }], note: '約 41 分鐘，可用 Suica 進站' }),
-      it({ time: '19:00', title: '飯店 Check-in', place: '上野 御徒町 飯店', transport: 'walk' }),
-      it({ time: '20:00', title: '阿美橫町晚餐', place: 'アメ横商店街', transport: 'walk', note: '海鮮丼、烤串，現金比較方便' }),
-    ];
-    const asakusa = it({ time: '09:00', title: '淺草寺・雷門', place: '浅草寺', transport: 'subway', mustGo: true, note: '早點去人比較少，仲見世通買人形燒',
-      desc: '淺草寺是東京最古老的寺院，創建於西元 628 年。雷門上巨大的紅燈籠高約 3.9 公尺，是東京最具代表性的拍照點。穿過雷門後的仲見世通長約 250 公尺，兩側約有 90 家老店，販售人形燒、仙貝、和風雜貨。本堂供奉觀世音菩薩，可以抽籤（100 日圓），抽到凶籤綁在籤架上即可。' });
-    const skytree = it({ time: '11:30', title: '東京晴空塔', place: '東京スカイツリー', transport: 'walk', mustGo: true,
-      costs: [{ label: '天望甲板門票', amount: 2400, currency: 'JPY' }, { label: '天望迴廊加購', amount: 1000, currency: 'JPY' }],
-      booking: { need: true, date: '2027-01-10', url: 'https://www.tokyo-skytree.jp/', done: false },
-      desc: '高 634 公尺，是世界最高的自立式電波塔。350 公尺的天望甲板可以 360 度眺望東京，天氣好時能看到富士山；450 公尺的天望迴廊是螺旋坡道玻璃走廊。下方的東京晴空街道有超過 300 間店鋪，以及墨田水族館。' });
-    t.days[1].items = [
-      asakusa, skytree,
-      it({ time: '14:30', title: '合羽橋道具街', place: 'かっぱ橋道具街', transport: 'bus', note: '逛廚具、食物模型' }),
-      it({ time: '18:00', title: 'SHIBUYA SKY 看夜景', place: 'SHIBUYA SKY', transport: 'subway', mustGo: true,
-        costs: [{ label: '門票（網路預購）', amount: 2700, currency: 'JPY' }],
-        booking: { need: true, date: '2027-01-14', url: 'https://www.shibuya-scramble-square.com/sky/', done: false } }),
-    ];
-    t.days[2].items = [
-      it({ time: '10:00', title: '明治神宮', place: '明治神宮', transport: 'train', note: '從原宿站走過去' }),
-      it({ time: '12:30', title: '表參道午餐', place: '表参道', transport: 'walk', costs: [{ label: '午餐', amount: 2000, currency: 'JPY' }] }),
-    ];
-    t.shopping = [
-      { id: uid(), name: '人形燒', qty: '2 盒', price: '¥800', note: '木村家本舖', done: false, link: { date: '2027-01-18', itemId: asakusa.id } },
-      { id: uid(), name: '晴空塔限定小物', qty: '1', price: '', note: '', done: false, link: { date: '2027-01-18', itemId: skytree.id } },
-      { id: uid(), name: '合利他命 EX Plus', qty: '2', price: '', note: '藥妝店比價', done: false, link: null },
-    ];
-    t.todos = [
-      { id: uid(), text: '換日圓現金', done: false },
-      { id: uid(), text: '購買日本 eSIM 網卡', done: false },
-      { id: uid(), text: 'Visit Japan Web 填寫入境資料', done: false },
-    ];
     const f1 = { id: uid(), number: 'CI 104', airline: 'CI', date: '2027-01-17', from: 'TPE', to: 'NRT', depTime: '12:35', arrTime: '16:35', seat: '', cabin: '經濟艙', aircraft: '', tripId: t.id };
     const f2 = { id: uid(), number: 'CI 101', airline: 'CI', date: '2027-01-23', from: 'NRT', to: 'TPE', depTime: '14:35', arrTime: '17:45', seat: '', cabin: '經濟艙', aircraft: '', tripId: t.id };
     return { version: 1, trips: [t], flights: [f1, f2], airports: {}, settings: { theme: 'auto', apiKey: '', apiHost: 'aerodatabox.p.rapidapi.com' } };
+  }
+
+  // 舊版預設的範例行程（只刪範例本身，自己新增或匯入的不動）
+  const DEMO = {
+    items: ['16:35|抵達成田機場', '17:30|京成 Skyliner 前往上野', '19:00|飯店 Check-in', '20:00|阿美橫町晚餐', '09:00|淺草寺・雷門', '11:30|東京晴空塔', '14:30|合羽橋道具街', '18:00|SHIBUYA SKY 看夜景', '10:00|明治神宮', '12:30|表參道午餐'],
+    shop: ['人形燒', '晴空塔限定小物', '合利他命 EX Plus'],
+    todos: ['換日圓現金', '購買日本 eSIM 網卡', 'Visit Japan Web 填寫入境資料'],
+  };
+  function removeDemo(t) {
+    if (!t.demo) return;
+    t.days.forEach((d) => { d.items = (d.items || []).filter((x) => !DEMO.items.includes(`${x.time}|${x.title}`)); });
+    t.shopping = t.shopping.filter((x) => !DEMO.shop.includes(x.name));
+    t.todos = t.todos.filter((x) => !DEMO.todos.includes(x.text));
+    delete t.demo;
   }
 
   function load() {
@@ -140,6 +120,7 @@
     state.trips = state.trips || []; state.flights = state.flights || []; state.airports = state.airports || {};
     state.settings = Object.assign({ theme: 'auto', apiKey: '', apiHost: 'aerodatabox.p.rapidapi.com' }, state.settings || {});
     state.trips.forEach((t) => { t.shopping = t.shopping || []; t.todos = t.todos || []; syncDays(t); });
+    state.trips.forEach(removeDemo);
     save(true);
     return state;
   }
