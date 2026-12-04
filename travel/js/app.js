@@ -183,10 +183,11 @@
     for (const d of t.days) { const i = d.items.findIndex((x) => x.id === id); if (i >= 0) return { day: d, item: d.items[i], idx: i }; }
     return null;
   }
-  function gmapSearch(place, t) { return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place + (t && t.city && t.city.name && !place.includes(t.city.name) ? ' ' + t.city.name : ''))}`; }
+  const hasAddr = (p) => /(都|道|府|県|縣)\S*?(市|区|區|町|村)/.test(p);
+  function gmapSearch(place, t) { return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place + (t && t.city && t.city.name && !place.includes(t.city.name) && !hasAddr(place) ? ' ' + t.city.name : ''))}`; }
   function gmapDir(from, to, mode, t) {
     const city = t && t.city && t.city.name ? ' ' + t.city.name : '';
-    const q = (p) => encodeURIComponent(p + (p.includes(city.trim()) ? '' : city));
+    const q = (p) => encodeURIComponent(p + (p.includes(city.trim()) || hasAddr(p) ? '' : city));
     const m = mode && TRANSPORT[mode] ? TRANSPORT[mode][2] : '';
     return `https://www.google.com/maps/dir/?api=1${from ? `&origin=${q(from)}` : ''}&destination=${q(to)}${m ? `&travelmode=${m}` : ''}`;
   }
@@ -1861,9 +1862,38 @@ Day 2 1/18
   document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && !inMap(e)) e.preventDefault(); }, { passive: false });
   // 點兩下放大由 CSS 的 touch-action 擋掉，不攔 touchend，才不會吃掉連續快速點擊
 
+  // ---------- 一次性修正：匯入時地名是中文譯名，Google 地圖找不到 → 換成日文正式名稱和地址 ----------
+  const PLACE_FIX = {
+    '2027-01-20': [
+      [/FRESA|フレッサ|相[鐵鉄]/i, '相鉄フレッサイン 横浜駅東口 神奈川県横浜市'],
+      [/ART.*伍德|ラングウッド|LANDWOOD/i, 'アートホテル日暮里 ラングウッド 東京都荒川区東日暮里5-50-5'],
+      [/小網神社/, '小網神社 東京都中央区日本橋小網町16-23'],
+      [/真武/, '真武咲弥 渋谷店 東京都渋谷区'],
+      [/PARCO/i, '渋谷PARCO 東京都渋谷区宇田川町15-1'],
+      [/SHIBUYA\s*SKY|澀谷\s*SKY/i, 'SHIBUYA SKY 渋谷スクランブルスクエア 東京都渋谷区渋谷2-24-12'],
+      [/娜塔拉吉|ナタラジ|Nataraj/i, 'ミラン・ナタラジ 渋谷店 東京都渋谷区'],
+      [/C-?Pla/i, '#C-pla 渋谷センター街店 東京都渋谷区宇田川町'],
+      [/LOFT/i, '渋谷ロフト 東京都渋谷区宇田川町21-1'],
+    ],
+  };
+  function fixPlaces() {
+    let n = 0;
+    S().trips.forEach((t) => (t.days || []).forEach((d) => {
+      const rules = PLACE_FIX[d.date]; if (!rules) return;
+      (d.items || []).forEach((it) => {
+        const p = (it.place || '').trim();
+        if (p && p !== it.title.trim()) return; // 自己填過地點的不動
+        const r = rules.find(([re]) => re.test(it.title)); if (!r) return;
+        it.place = r[1]; delete it.geo; n++;
+      });
+    }));
+    if (n) Store.save(true);
+  }
+
   // ---------- 啟動 ----------
   function start() {
     Store.load();
+    if (!window.TABI_READONLY) fixPlaces();
     applyTheme();
     if (window.TABI_READONLY) setupReadonly();
     window.addEventListener('hashchange', route);
