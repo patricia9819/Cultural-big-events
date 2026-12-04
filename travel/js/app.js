@@ -377,34 +377,43 @@
         <div class="mode-grid">${LEG_MODES.map((k) => `<button type="button" class="mode-btn ${mode === k ? 'on' : ''}" data-mode="${k}"><span class="leg-badge t-${k}">${icon('m_' + k)}</span>${TRANSPORT[k][1]}</button>`).join('')}</div>
         <label class="inline-num">交通時間 <input type="number" name="min" min="0" max="1440" inputmode="numeric" value="${it.travelMin || ''}" placeholder="—"> 分鐘</label>
         <p class="leg-est" id="leg-est">${prev ? '選了交通方式，會自動估算時間。' : '這是當天第一個行程。'}</p>
+        ${prev ? `<a class="iv-link leg-gmap" id="leg-gmap" target="_blank" rel="noopener" href="${gmapDir(prev.place || prev.title, it.place || it.title, mode, t)}">${icon('map')}在 Google 地圖看路線和時間</a>` : ''}
         <label class="mini-check leg-reflow"><input type="checkbox" name="reflow" checked> 同時調整這一站和之後所有行程的時間</label>`,
       foot: `<button class="btn ghost" data-clear>清除</button><button class="btn primary" data-save>儲存</button>`,
       onMount: (el, close) => {
         const minIn = el.querySelector('[name=min]'), est = el.querySelector('#leg-est');
         let typed = false, token = 0;
         minIn.oninput = () => { typed = true; };
-        const MODE_NOTE = { walk: '步行路線', taxi: '開車路線' };
+        const MODE_NOTE = { walk: '步行路線', taxi: '開車路線', train: '大眾運輸', bus: '大眾運輸' };
+        const gl = el.querySelector('#leg-gmap');
+        const loc = tripLoc(t, d) || {};
+        // 只有這天設定了所在地才在地名後面加城市（沒設定時用旅程的城市可能會錯，例如橫濱的景點加上「東京」）
+        const ctx = { center: loc.lat != null ? loc : null, city: (d.location && d.location.name) || '', date: d.date, tz: loc.tz };
         const estimate = async () => {
           if (!mode || !prev) return;
           const my = ++token; typed = false;
           est.className = 'leg-est busy'; est.textContent = `正在估算${TRANSPORT[mode][1]}的時間…`;
           let r;
-          try { r = await RouteEst.estimate(prev, it, mode, tripLoc(t, d)); } catch (e) { r = { error: '現在無法估算，請確認網路' }; }
+          try { r = await RouteEst.estimate(prev, it, mode, ctx); } catch (e) { r = { error: e.google ? e.message : '現在無法估算，請確認網路', key: e.key }; }
           if (my !== token || !el.isConnected) return;
           if (r.error) {
             est.className = 'leg-est err';
-            est.textContent = r.missing ? `${r.error}。可以在行程裡填「地點／地址」（例如當地名稱或地址），或直接輸入時間。` : r.error;
+            est.textContent = r.missing ? `${r.error}。可以在行程裡填「地點／地址」（例如當地名稱或地址），或按下面的連結到 Google 地圖看時間，再填進來。` : r.key ? `${r.error.replace(/[。.\s]+$/, '')}。請到「設定 → Google 地圖」檢查金鑰。` : r.error;
             return;
           }
           if (!typed) minIn.value = r.min;
           const dist = r.km < 1 ? `${Math.round(r.km * 1000)} 公尺` : `${r.km.toFixed(r.km < 10 ? 1 : 0)} 公里`;
           est.className = 'leg-est ok';
-          est.textContent = r.how === 'route' ? `${MODE_NOTE[mode]}約 ${dist}，約 ${fmtTravel(r.min)}` : `直線距離約 ${dist}，估計約 ${fmtTravel(r.min)}${/train|bus|ship|plane/.test(mode) ? '（實際依班次而定）' : ''}`;
+          est.textContent = r.how === 'google' ? `Google 地圖：${MODE_NOTE[mode] || ''}約 ${dist}，約 ${fmtTravel(r.min)}`
+            : r.how === 'google-est' ? `Google 地圖查不到這裡的電車／巴士班次，依路程 ${dist} 估計約 ${fmtTravel(r.min)}（可以按下面的連結看實際時間）`
+            : r.how === 'route' ? `${MODE_NOTE[mode]}約 ${dist}，約 ${fmtTravel(r.min)}`
+            : `直線距離約 ${dist}，估計約 ${fmtTravel(r.min)}${/train|bus|ship|plane/.test(mode) ? '（實際依班次而定）' : ''}`;
         };
         el.querySelector('.mode-grid').onclick = (e) => {
           const b = e.target.closest('[data-mode]'); if (!b) return;
           mode = mode === b.dataset.mode ? '' : b.dataset.mode;
           el.querySelectorAll('.mode-btn').forEach((x) => x.classList.toggle('on', x.dataset.mode === mode));
+          if (gl) gl.href = gmapDir(prev.place || prev.title, it.place || it.title, mode, t);
           if (mode) estimate(); else { token++; est.className = 'leg-est'; est.textContent = ''; }
         };
         const top0 = itemTop(it.id);
@@ -1317,6 +1326,21 @@ Day 2 1/18
         </form>
       </section>
       <section class="set-card">
+        <h3>Google 地圖（自動算交通時間）</h3>
+        <p class="hint">加入 Google 地圖金鑰後，選交通方式時會用 Google 地圖計算走路、開車的時間，中文地名也找得到。沒有金鑰時，會改用免費的 OpenStreetMap 估算。</p>
+        <ol class="steps">
+          <li>到 <a href="https://console.cloud.google.com/google/maps-apis/start" target="_blank" rel="noopener">Google Cloud 的 Google Maps Platform</a> 登入，建立專案並設定帳單（要綁信用卡；每月有免費額度，自己排行程用不完）</li>
+          <li>在「API 和服務」啟用 <b>Routes API</b></li>
+          <li>到「憑證」建立 <b>API 金鑰</b>。建議設定限制：「網站」填 <code>patricia9819.github.io/*</code>，「API」只勾 Routes API</li>
+          <li>把金鑰貼到下方，按「測試」</li>
+        </ol>
+        <p class="hint">註：Google 沒有開放日本的電車、巴士班次給 API，所以日本的列車和巴士會依路程估算；要看實際班次，在交通方式視窗按「在 Google 地圖看路線和時間」。</p>
+        <form class="form" data-form="gmap">
+          <label class="field"><span>Google 地圖金鑰（只存在這台裝置）</span><input name="key" type="password" value="${esc(st.gmapKey || '')}" placeholder="AIza…" autocomplete="off"></label>
+          <div class="row-btns"><button class="btn primary">儲存</button><button type="button" class="btn ghost" data-act="test-gmap">測試</button></div>
+        </form>
+      </section>
+      <section class="set-card">
         <h3>資料備份</h3>
         <p class="hint">${Sync.enabled ? '雲端同步已開啟。備份檔可以留一份在自己的電腦。' : '沒有開啟雲端同步時，資料只存在這個瀏覽器裡。要搬到另一台裝置，先匯出備份檔，再到另一台匯入。'}</p>
         <div class="row-btns"><button class="btn ghost" data-act="backup">${icon('download')}匯出備份</button><label class="btn ghost">${icon('upload')}匯入備份<input type="file" accept=".json,application/json" data-act-change="restore" hidden></label></div>
@@ -1474,6 +1498,16 @@ Day 2 1/18
       case 'share-stats': shareStats(); break;
       case 'toggle-theme': S().settings.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; Store.save(true); applyTheme(); el.innerHTML = icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon'); if (document.body.dataset.page === 'passport') renderPassport(); break;
       case 'set-theme': S().settings.theme = el.dataset.v; Store.save(true); applyTheme(); renderSettings(); break;
+      case 'test-gmap': {
+        const f = $('[data-form=gmap]'); S().settings.gmapKey = f.key.value.trim(); Store.save(true);
+        if (!S().settings.gmapKey) { toast('請先貼上金鑰'); break; }
+        el.disabled = true; el.textContent = '測試中…';
+        try {
+          const r = await RouteEst.estimate({ title: '台北車站' }, { title: '台北101' }, 'taxi', { city: '台北' });
+          toast(r.how === 'google' ? `成功！台北車站 → 台北101 開車約 ${r.min} 分鐘` : '金鑰沒有回應，請確認已啟用 Routes API');
+        } catch (err) { toast(err.message || '測試失敗'); }
+        el.disabled = false; el.textContent = '測試'; break;
+      }
       case 'test-api': {
         const f = $('[data-form=api]'); S().settings.apiKey = f.key.value.trim(); S().settings.apiHost = f.host.value; Store.save(true);
         el.disabled = true; el.textContent = '查詢中…';
@@ -1511,6 +1545,8 @@ Day 2 1/18
       Store.save(true); refreshTrip(t); setTimeout(() => { const i = $('[data-form=todo-add] input'); i && i.focus(); }, 30);
     } else if (f.dataset.form === 'sync') {
       connectSync(f.token.value);
+    } else if (f.dataset.form === 'gmap') {
+      S().settings.gmapKey = f.key.value.trim(); Store.save(true); toast(S().settings.gmapKey ? '已儲存 Google 地圖金鑰' : '已移除 Google 地圖金鑰');
     } else if (f.dataset.form === 'api') {
       S().settings.apiKey = f.key.value.trim(); S().settings.apiHost = f.host.value; Store.save(true); toast('已儲存金鑰');
     }

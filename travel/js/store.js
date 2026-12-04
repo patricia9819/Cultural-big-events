@@ -95,7 +95,7 @@
     syncDays(t);
     const f1 = { id: uid(), number: 'CI 104', airline: 'CI', date: '2027-01-17', from: 'TPE', to: 'NRT', depTime: '12:35', arrTime: '16:35', seat: '', cabin: '經濟艙', aircraft: '', tripId: t.id };
     const f2 = { id: uid(), number: 'CI 101', airline: 'CI', date: '2027-01-23', from: 'NRT', to: 'TPE', depTime: '14:35', arrTime: '17:45', seat: '', cabin: '經濟艙', aircraft: '', tripId: t.id };
-    return { version: 1, trips: [t], flights: [f1, f2], airports: {}, settings: { theme: 'auto', apiKey: '', apiHost: 'aerodatabox.p.rapidapi.com' } };
+    return { version: 1, trips: [t], flights: [f1, f2], airports: {}, settings: { theme: 'auto', apiKey: '', apiHost: 'aerodatabox.p.rapidapi.com', gmapKey: '' } };
   }
 
   // 舊版預設的範例行程（只刪範例本身，自己新增或匯入的不動）
@@ -118,7 +118,7 @@
       state = raw ? JSON.parse(raw) : seed();
     } catch (e) { state = seed(); }
     state.trips = state.trips || []; state.flights = state.flights || []; state.airports = state.airports || {}; state.deleted = state.deleted || {};
-    state.settings = Object.assign({ theme: 'auto', apiKey: '', apiHost: 'aerodatabox.p.rapidapi.com' }, state.settings || {});
+    state.settings = Object.assign({ theme: 'auto', apiKey: '', apiHost: 'aerodatabox.p.rapidapi.com', gmapKey: '' }, state.settings || {});
     state.trips.forEach((t) => { t.shopping = t.shopping || []; t.todos = t.todos || []; syncDays(t); });
     state.trips.forEach(removeDemo);
     // 舊版匯入把交通時間寫在備註第一行 →搬到 travelMin

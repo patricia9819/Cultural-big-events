@@ -761,3 +761,6 @@ body[data-page="passport"] #view { max-width: 980px; }
 .iv-shops .ico { width: 13px; height: 13px; }
 .iv-empty { color: var(--sub); text-align: center; padding: 18px 0; }
 .item-view .sheet-foot .btn .ico { width: 17px; height: 17px; vertical-align: -3px; margin-right: 4px; }
+
+.leg-gmap { margin-top: 6px; }
+.steps code { font-size: 12.5px; background: var(--surface); padding: 1px 6px; border-radius: 6px; overflow-wrap: anywhere; }

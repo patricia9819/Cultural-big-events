@@ -61,9 +61,77 @@
   }
   const round = (m) => (m < 15 ? Math.max(1, Math.round(m)) : Math.round(m / 5) * 5);
 
-  // 回傳 { min, km, how: 'route' | 'distance' }，或 { error }
-  async function estimate(from, to, mode, center) {
+  // ---- Google 地圖（Routes API）：有金鑰時優先用，地名用中文也找得到 ----
+  const GMODE = { walk: 'WALK', taxi: 'DRIVE', train: 'TRANSIT', bus: 'TRANSIT' };
+  const secs = (d) => parseFloat(String(d || '0').replace('s', '')) || 0;
+  // 依時區猜旅行的國家，讓 Google 優先在這個國家找地名
+  const TZ_REGION = { 'Asia/Tokyo': 'jp', 'Asia/Seoul': 'kr', 'Asia/Taipei': 'tw', 'Asia/Hong_Kong': 'hk', 'Asia/Macau': 'mo', 'Asia/Shanghai': 'cn', 'Asia/Bangkok': 'th', 'Asia/Singapore': 'sg', 'Asia/Kuala_Lumpur': 'my', 'Asia/Ho_Chi_Minh': 'vn', 'Asia/Manila': 'ph', 'Asia/Jakarta': 'id', 'Europe/London': 'gb', 'Europe/Paris': 'fr', 'Europe/Berlin': 'de', 'Europe/Rome': 'it', 'Europe/Madrid': 'es', 'Europe/Amsterdam': 'nl', 'Europe/Zurich': 'ch', 'Europe/Vienna': 'at', 'Europe/Prague': 'cz', 'America/New_York': 'us', 'America/Los_Angeles': 'us', 'America/Chicago': 'us', 'America/Vancouver': 'ca', 'America/Toronto': 'ca', 'Australia/Sydney': 'au', 'Australia/Melbourne': 'au', 'Pacific/Auckland': 'nz' };
+  let region = '';
+  async function googleRoute(key, origin, destination, travelMode, when) {
+    const body = { origin: { address: origin }, destination: { address: destination }, travelMode, languageCode: 'zh-TW', units: 'METRIC' };
+    if (region) body.regionCode = region;
+    if (travelMode === 'TRANSIT' && when) body.departureTime = when;
+    let r;
+    try {
+      r = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'routes.duration,routes.distanceMeters' },
+        body: JSON.stringify(body),
+      });
+    } catch (e) { throw Object.assign(new Error('連不上 Google 地圖，請確認網路'), { google: true }); }
+    if (r.status === 400 || r.status === 403 || r.status === 401) {
+      let msg = ''; try { const j = await r.json(); msg = (j.error && j.error.message) || ''; } catch (e) {}
+      if (/API key|PERMISSION|referer|not authorized|disabled|billing/i.test(msg) || r.status !== 400) throw Object.assign(new Error('Google 地圖金鑰不能用：' + (msg.slice(0, 90) || r.status)), { google: true, key: true });
+      return null; // 這種交通方式查不到路線（例如日本的大眾運輸）
+    }
+    if (r.status === 429) throw Object.assign(new Error('Google 地圖查詢太頻繁，請稍後再試'), { google: true });
+    if (!r.ok) throw Object.assign(new Error('Google 地圖回應 ' + r.status), { google: true });
+    const j = await r.json();
+    const x = j.routes && j.routes[0];
+    return x && x.duration ? { min: secs(x.duration) / 60, km: (x.distanceMeters || 0) / 1000 } : null;
+  }
+  // 地名後面補上城市，和行程卡片上的 Google 地圖連結一樣
+  const withCity = (it, city) => { const p = String(it.place || it.title || '').trim(); return city && !p.includes(city) ? `${p} ${city}` : p; };
+  // 出發時間：行程當天、上一站結束的時間（大眾運輸要用）；超過可查範圍就不給，讓 Google 用現在的班次
+  function departAt(date, from, tz) {
+    const t = from.endTime || from.time;
+    if (!date || !t) return null;
+    try {
+      const ms = U.zonedToUtc ? U.zonedToUtc(date, t, tz) : Date.parse(`${date}T${t}:00`);
+      const d = new Date(typeof ms === 'number' ? ms : ms.getTime());
+      const days = (d - Date.now()) / 864e5;
+      return days > -6 && days < 99 ? d.toISOString() : null;
+    } catch (e) { return null; }
+  }
+  async function viaGoogle(key, from, to, mode, ctx) {
+    region = TZ_REGION[ctx.tz] || '';
+    const o = withCity(from, ctx.city), d = withCity(to, ctx.city);
+    if (mode === 'train' || mode === 'bus') {
+      const tr = await googleRoute(key, o, d, 'TRANSIT', departAt(ctx.date, from, ctx.tz));
+      if (tr) return { min: Math.round(tr.min), km: tr.km, how: 'google' };
+      // 查不到大眾運輸（Google 沒有開放日本的電車時刻給 API）→ 用開車路線的距離估算
+      const car = await googleRoute(key, o, d, 'DRIVE');
+      if (!car) return null;
+      const min = mode === 'bus' ? 8 + car.min * 1.5 : byDistance('train', car.km / 1.25);
+      return { min: round(min), km: car.km, how: 'google-est' };
+    }
+    if (!GMODE[mode]) return null; // 飛機、船：Google 沒有路線
+    const r = await googleRoute(key, o, d, GMODE[mode]);
+    if (!r) return null;
+    return { min: round(mode === 'taxi' ? r.min + 3 : r.min), km: r.km, how: 'google' };
+  }
+
+  // 回傳 { min, km, how: 'google' | 'google-est' | 'route' | 'distance' }，或 { error }
+  // ctx：{ center, city, date, tz }
+  async function estimate(from, to, mode, ctx = {}) {
+    if (ctx && ctx.lat != null) ctx = { center: ctx }; // 舊的呼叫方式
+    const center = ctx.center;
     if (!from || !to) return { error: '這是當天第一個行程，沒有起點可以估算' };
+    const key = Store.state.settings.gmapKey;
+    if (key && GMODE[mode]) {
+      const g = await viaGoogle(key, from, to, mode, ctx); // 金鑰錯誤會直接丟出錯誤，讓使用者知道
+      if (g) return g;
+    }
     const [a, b] = [await locate(from, center), await locate(to, center)];
     if (!a || !b) return { error: `找不到「${(!a ? from : to).place || (!a ? from : to).title}」的位置`, missing: !a ? from : to };
     const d = km(a, b);
