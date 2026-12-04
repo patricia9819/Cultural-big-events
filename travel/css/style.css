@@ -784,3 +784,7 @@ body.readonly .set-card:has([data-act="test-gmap"]), body.readonly .sheet [data-
 .view-msg .ico { width: 34px; height: 34px; opacity: .5; }
 .view-msg h2 { font-size: 18px; margin: 12px 0 6px; }
 body.view-only-msg .tabbar { display: none; }
+
+/* 日期列：滑到頂時固定在頁籤下面 */
+.date-strip { position: sticky; top: calc(var(--tabs-h, 60px) - 1px); z-index: 19; background: var(--bg); box-shadow: 0 1px 0 var(--line); }
+.tl-item { scroll-margin-top: calc(var(--tabs-h, 60px) + 110px); }

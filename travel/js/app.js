@@ -306,7 +306,14 @@
     fillDay(t, idx);
     centerPill(false);
     bindSwipe(t);
+    setStickyTop();
   }
+  // 日期列滑到頂時固定在「行程／必買／待辦」下面：要知道上面那排有多高
+  function setStickyTop() {
+    const tabs = $('.tabs'); if (!tabs) return;
+    document.documentElement.style.setProperty('--tabs-h', tabs.offsetHeight + 'px');
+  }
+  window.addEventListener('resize', () => setStickyTop());
   function centerPill(smooth = true) {
     const strip = $('#date-strip'); const on = strip && strip.querySelector('.on'); if (!on) return;
     strip.scrollTo({ left: on.offsetLeft - strip.clientWidth / 2 + on.clientWidth / 2, behavior: smooth ? 'smooth' : 'auto' });
@@ -470,6 +477,13 @@
     setTimeout(() => {
       panel.style.transition = 'none'; panel.style.transform = ''; panel.style.opacity = '';
       fillDay(t, idx);
+      // 日期列已經固定在上面時，換天後從新的那天最上面開始看
+      const strip = $('#date-strip'), vp = $('#day-viewport');
+      if (strip && vp) {
+        const stuckAt = strip.getBoundingClientRect().bottom, vpTop = vp.getBoundingClientRect().top;
+        const stuck = strip.getBoundingClientRect().top <= (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tabs-h')) || 0) + 1;
+        if (stuck && vpTop < stuckAt - 1) window.scrollTo(0, window.scrollY + vpTop - stuckAt);
+      }
       panel.classList.remove('in-l', 'in-r'); void panel.offsetWidth;
       panel.classList.add(dir > 0 ? 'in-r' : 'in-l');
     }, 160);
