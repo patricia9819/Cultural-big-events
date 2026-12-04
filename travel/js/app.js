@@ -28,14 +28,29 @@
     cal: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>', grip: '<circle class="f" cx="9" cy="6" r="1.4"/><circle class="f" cx="15" cy="6" r="1.4"/><circle class="f" cx="9" cy="12" r="1.4"/><circle class="f" cx="15" cy="12" r="1.4"/><circle class="f" cx="9" cy="18" r="1.4"/><circle class="f" cx="15" cy="18" r="1.4"/>',
     up: '<path d="M7 17L17 7M9 7h8v8"/>', down: '<path d="M7 7l10 10M17 9v8H9"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
   };
+  // 交通方式圖示（線條風格，一眼就能分辨）
+  Object.assign(ICONS, {
+    m_walk: '<circle class="f" cx="13.5" cy="4.2" r="2"/><path d="M12.5 8.5l-2.7 5.7 3.4 2.6V21.5M12.5 8.5l2.6 3.4 3.4 1.2M9.8 14.2L7.2 21.5M12.5 8.5L8.6 10.4 7 13.6"/>',
+    m_transit: '<rect x="5" y="3" width="14" height="14.5" rx="3"/><path d="M5 11h14M8.5 6.3h7M8 17.5v3M16 17.5v3"/><circle class="f" cx="8.6" cy="14.2" r="1.1"/><circle class="f" cx="15.4" cy="14.2" r="1.1"/>',
+    m_bus: '<rect x="5" y="3" width="14" height="14.5" rx="3"/><path d="M5 11h14M8.5 6.3h7M8 17.5v3M16 17.5v3"/><circle class="f" cx="8.6" cy="14.2" r="1.1"/><circle class="f" cx="15.4" cy="14.2" r="1.1"/>',
+    m_train: '<rect x="6" y="2.8" width="12" height="14.2" rx="3.6"/><path d="M6 9.8h12M9.5 2.8v7M14.5 2.8v7M8.6 17l-2.4 4.2M15.4 17l2.4 4.2M7.4 19.2h9.2"/><circle class="f" cx="9.3" cy="13.4" r="1.1"/><circle class="f" cx="14.7" cy="13.4" r="1.1"/>',
+    m_subway: '<rect x="6" y="2.8" width="12" height="14.2" rx="3.6"/><path d="M6 9.8h12M8.6 17l-2.4 4.2M15.4 17l2.4 4.2M7.4 19.2h9.2M9.5 6.3h5"/><circle class="f" cx="9.3" cy="13.4" r="1.1"/><circle class="f" cx="14.7" cy="13.4" r="1.1"/>',
+    m_shinkansen: '<path d="M2.5 16.5c0-5 4.5-9 11.5-9h3.2a4.3 4.3 0 014.3 4.3v4.7z"/><path d="M13 7.5v4.3h8.5M2.5 16.5h19M5 20.5h14"/><circle class="f" cx="7.5" cy="13.5" r="1"/>',
+    m_taxi: '<path d="M5.2 16.8H3.5v-4.2l2.1-4.8A2 2 0 017.4 6.6h9.2a2 2 0 011.8 1.2l2.1 4.8v4.2h-1.7"/><path d="M3.5 12.4h17M9.3 16.8h5.4M10 3.3h4v3.3h-4z"/><circle cx="7.3" cy="16.8" r="2"/><circle cx="16.7" cy="16.8" r="2"/>',
+    m_car: '<path d="M5.2 16.8H3.5v-4.2l2.1-4.8A2 2 0 017.4 6.6h9.2a2 2 0 011.8 1.2l2.1 4.8v4.2h-1.7"/><path d="M3.5 12.4h17M9.3 16.8h5.4"/><circle cx="7.3" cy="16.8" r="2"/><circle cx="16.7" cy="16.8" r="2"/>',
+    m_ship: '<path d="M3 14.5l2.2 5.5h13.6l2.2-5.5z"/><path d="M6.5 14.5V9h11v5.5M12 9V3.5M12 4.5h4l-1 2h-3"/>',
+    m_bike: '<circle cx="5.8" cy="16" r="3.6"/><circle cx="18.2" cy="16" r="3.6"/><path d="M5.8 16l3.8-7h6.3l2.3 7M9.6 9l3.6 7H5.8M14 5.8h3.2"/>',
+    m_plane: '<path class="f" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 00-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>',
+  });
   const icon = (n, c = '') => `<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 
   const TRANSPORT = {
-    walk: ['🚶', '步行', 'walking'], train: ['🚃', '電車', 'transit'], subway: ['🚇', '地鐵', 'transit'], bus: ['🚌', '巴士', 'transit'],
+    walk: ['🚶', '步行', 'walking'], transit: ['🚏', '大眾運輸', 'transit'], train: ['🚃', '電車', 'transit'], subway: ['🚇', '地鐵', 'transit'], bus: ['🚌', '巴士', 'transit'],
     shinkansen: ['🚄', '新幹線/高鐵', 'transit'], taxi: ['🚕', '計程車', 'driving'], car: ['🚗', '開車', 'driving'], ship: ['⛴️', '船', 'transit'],
     bike: ['🚲', '單車', 'bicycling'], plane: ['✈️', '飛機', ''],
   };
   const CUR = { JPY: '¥', TWD: 'NT$', KRW: '₩', USD: 'US$', EUR: '€', HKD: 'HK$', THB: '฿', SGD: 'S$', GBP: '£', MYR: 'RM', VND: '₫', CNY: 'CN¥', AUD: 'A$' };
+  const fmtTravel = (m) => (m >= 60 ? `${Math.floor(m / 60)} 小時${m % 60 ? ` ${m % 60} 分` : ''}` : `${m} 分鐘`);
   const money = (c) => `${CUR[c.currency] || c.currency + ' '}${Number(c.amount).toLocaleString('en-US')}`;
 
   const ui = { homeTab: 'up', tripTab: 'plan', dayIdx: {}, ppYear: 'all', lastRoute: '' };
@@ -316,14 +331,20 @@
     const shops = t.shopping.filter((s) => s.link && s.link.itemId === it.id);
     const place = it.place || it.title;
     const b = it.booking || {};
-    return `<li class="tl-item ${it.mustGo ? 'must' : ''}" data-id="${it.id}">
+    const leg = (prev || tr || it.travelMin) ? `<div class="tl-leg ${tr ? '' : 'none'}">
+        <span></span>
+        <span class="leg-badge ${tr ? 't-' + it.transport : ''}" title="${tr ? tr[1] : '交通方式未設定'}">${icon(tr ? 'm_' + it.transport : 'route')}</span>
+        <div class="leg-info">
+          <b>${tr ? tr[1] : '交通'}</b>${it.travelMin ? `<span>${fmtTravel(it.travelMin)}</span>` : ''}
+          <a class="leg-map" href="${gmapDir(prev ? prev.place || prev.title : '', place, it.transport, t)}" target="_blank" rel="noopener" title="Google 地圖路線${prev ? '：從 ' + esc(prev.title) : ''}">${icon('route')}路線</a>
+        </div>
+      </div>` : '';
+    const longNote = it.note && (it.note.length > 52 || it.note.split('\n').length > 2);
+    return `<li class="tl-item ${it.mustGo ? 'must' : ''} ${leg ? 'has-leg' : ''}" data-id="${it.id}">
+      ${leg}
       <div class="tl-time">${it.time ? `<b>${esc(it.time)}</b>` : '<b class="muted">--:--</b>'}${it.endTime ? `<small>${esc(it.endTime)}</small>` : ''}</div>
       <div class="tl-rail"><span class="tl-dot"></span></div>
       <div class="tl-card" data-act="edit-item" data-id="${it.id}">
-        ${(tr || prev) ? `<div class="tl-transport">
-          ${tr ? `<span class="tag t-${it.transport}">${tr[0]} ${tr[1]}</span>` : `<span class="tag t-none">交通</span>`}
-          <a class="gmap" href="${gmapDir(prev ? prev.place || prev.title : '', place, it.transport, t)}" target="_blank" rel="noopener" title="Google 地圖路線${prev ? '：從 ' + esc(prev.title) : ''}" aria-label="Google 地圖路線">${icon('route')}</a>
-        </div>` : ''}
         <div class="tl-head">
           <h4>${esc(it.title || '未命名行程')}</h4>
           ${it.mustGo ? `<span class="must-badge">${icon('star')}必去</span>` : ''}
@@ -332,7 +353,7 @@
         ${place ? `<p class="tl-place"><a href="${gmapSearch(place, t)}" target="_blank" rel="noopener" class="gmap-inline" title="在 Google 地圖開啟">${icon('map')}</a>${esc(place)}</p>` : ''}
         ${(it.costs || []).length ? `<div class="costs">${it.costs.map((c) => `<span class="cost"><em>${esc(c.label || '費用')}</em>${money(c)}</span>`).join('')}</div>` : ''}
         ${b.need ? `<div class="book-badge ${b.done ? 'done' : ''}">${icon(b.done ? 'check' : 'ticket')}${b.done ? '已完成預約' : '需提前預約／訂票'}${b.date ? `<span>・${U.fmtMD(b.date)} ${b.done ? '' : '前'}</span>` : ''}${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener">預約連結 ${icon('ext')}</a>` : ''}</div>` : ''}
-        ${it.note ? `<p class="tl-note">${esc(it.note).replace(/\n/g, '<br>')}</p>` : ''}
+        ${it.note ? `<div class="tl-note ${longNote ? 'clamp' : ''}"><p>${esc(it.note).replace(/\n/g, '<br>')}</p>${longNote ? '<button type="button" class="more-btn" data-act="toggle-note">展開全文</button>' : ''}</div>` : ''}
         ${it.desc ? `<details class="tl-desc"><summary>景點介紹</summary><div>${esc(it.desc).replace(/\n/g, '<br>')}</div></details>` : ''}
         ${shops.length ? `<div class="tl-shop">${icon('bag')}${shops.map((s) => `<span class="${s.done ? 'done' : ''}">${esc(s.name)}</span>`).join('')}</div>` : ''}
       </div>
@@ -346,7 +367,7 @@
       animation: 280, easing: 'cubic-bezier(.34,1.36,.64,1)',
       delay: 220, delayOnTouchOnly: true, touchStartThreshold: 6,
       forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4,
-      filter: 'a, summary, .tl-desc div', preventOnFilter: false,
+      filter: 'a, summary, .tl-desc div, .more-btn', preventOnFilter: false,
       fallbackClass: 'drag-lift', ghostClass: 'drag-ghost', chosenClass: 'drag-chosen',
       onStart: () => { dragging = true; if (navigator.vibrate) navigator.vibrate(12); },
       onEnd: () => {
@@ -530,7 +551,8 @@
         <label class="field"><span>行程名稱</span><input name="title" required value="${esc(it.title)}" placeholder="例如：淺草寺・雷門"></label>
         <div class="row2"><label class="field"><span>開始時間</span><input type="time" name="time" value="${esc(it.time)}"></label><label class="field"><span>結束時間</span><input type="time" name="endTime" value="${esc(it.endTime)}"></label></div>
         <label class="field"><span>地點／地址（用於 Google 地圖）</span><input name="place" value="${esc(it.place)}" placeholder="浅草寺 或 完整地址"></label>
-        <div class="field"><span>怎麼到這裡</span><div class="chips" id="tr-chips">${Object.entries(TRANSPORT).map(([k, v]) => `<button type="button" class="chip t-${k} ${it.transport === k ? 'on' : ''}" data-tr="${k}">${v[0]} ${v[1]}</button>`).join('')}</div><small class="hint">不選的話，Google 地圖會自動推薦最方便的方式</small></div>
+        <div class="field"><span>怎麼到這裡</span><div class="chips" id="tr-chips">${Object.entries(TRANSPORT).map(([k, v]) => `<button type="button" class="chip t-${k} ${it.transport === k ? 'on' : ''}" data-tr="${k}">${icon('m_' + k)} ${v[1]}</button>`).join('')}</div><small class="hint">不選的話，Google 地圖會自動推薦最方便的方式</small>
+          <label class="inline-num">交通時間 <input type="number" name="travelMin" min="0" max="1440" inputmode="numeric" value="${it.travelMin || ''}" placeholder="—"> 分鐘</label></div>
         ${jelly('mustGo', it.mustGo, '⭐ 標記為「必去」')}
         <div class="field"><span>費用／門票</span><div id="cost-list">${(it.costs.length ? it.costs : []).map(costRow).join('')}</div><button type="button" class="link-btn" data-add-cost>${icon('plus')}新增一筆費用</button></div>
         <label class="field"><span>備註</span><textarea name="note" rows="3" placeholder="營業時間、注意事項…">${esc(it.note)}</textarea></label>
@@ -556,6 +578,7 @@
           if (!f.title.value.trim()) { f.title.focus(); toast('請輸入行程名稱'); return; }
           it.title = f.title.value.trim(); it.time = f.time.value; it.endTime = f.endTime.value; it.place = f.place.value.trim();
           const on = el.querySelector('#tr-chips .on'); it.transport = on ? on.dataset.tr : '';
+          const tm = parseInt(f.travelMin.value, 10); if (tm > 0) it.travelMin = tm; else delete it.travelMin;
           it.mustGo = f.mustGo.checked; it.note = f.note.value.trim(); it.desc = f.desc.value.trim();
           it.costs = $$('.cost-row', el).map((r) => ({ label: r.querySelector('[name=clabel]').value.trim(), amount: parseFloat(r.querySelector('[name=camount]').value.replace(/,/g, '')), currency: r.querySelector('[name=ccur]').value })).filter((c) => c.amount);
           if (it.costs[0]) t.costCurrency = it.costs[0].currency;
@@ -735,7 +758,7 @@ Day 2 1/18
       d.items.forEach((it) => {
         s += `${it.time || ''}${it.endTime ? '-' + it.endTime : ''} ${it.title}${it.mustGo ? ' ★必去' : ''}\n`;
         if (it.place && it.place !== it.title) s += `  地址：${it.place}\n`;
-        if (it.transport) s += `  交通：${TRANSPORT[it.transport][1]}\n`;
+        if (it.transport || it.travelMin) s += `  交通：${it.transport ? TRANSPORT[it.transport][1] : ''}${it.travelMin ? ' 約 ' + fmtTravel(it.travelMin) : ''}\n`;
         it.costs.forEach((c) => { s += `  ${c.label || '費用'}：${money(c)}\n`; });
         if (it.booking.need) s += `  預約：${it.booking.date || ''} ${it.booking.url || ''}\n`;
         if (it.note) s += it.note.split('\n').map((l) => `  備註：${l}\n`).join('');
@@ -1163,6 +1186,10 @@ Day 2 1/18
       case 'day': goDay(t, +el.dataset.i); break;
       case 'day-loc': locPicker(t, t.days[ui.dayIdx[t.id]]); break;
       case 'add-item': itemEditor(t, t.days[ui.dayIdx[t.id]]); break;
+      case 'toggle-note': {
+        const box = el.closest('.tl-note'); const open = box.classList.toggle('open');
+        el.textContent = open ? '收合' : '展開全文'; break;
+      }
       case 'edit-item': {
         if (dragging || e.target.closest('a, summary, details div')) return;
         const r = findItem(t, el.dataset.id); if (r) itemEditor(t, r.day, r.item); break;

@@ -37,6 +37,7 @@
     ['ship', /渡輪|遊船|搭船|ferry|郵輪|船/i],
     ['bike', /腳踏車|單車|自行車|bike/i],
     ['walk', /步行|走路|徒步|walk|散步/i],
+    ['transit', /大眾運輸|大眾交通|公共交通|transit/i],
   ];
   function detectTransport(s) { for (const [k, re] of TRANSPORT) if (re.test(s)) return k; return ''; }
 
@@ -111,6 +112,7 @@
       .replace(/[（(]?\s*(門票|票價|費用|約)?\s*[\d,]+\s?(円|日圓|日幣|元|韓元|泰銖)\s*[）)]?/g, '').trim() || it.title;
     if (MUST_RE.test(it.title)) { it.mustGo = true; it.title = it.title.replace(/[★⭐☆]/g, '').replace(/[（(【\[]?\s*(必去|必訪|必吃|必看|必逛|必玩|重點)\s*[）)】\]]?/g, '').trim(); }
     if (!it.transport) it.transport = detectTransport(it.title + ' ' + (it._tr || ''));
+    if (!it.travelMin && it._tr) { const m = it._tr.match(/(?:(\d+)\s*(?:小時|hr|h)\s*)?(\d+)\s*(?:分鐘|分|min)/i); if (m) it.travelMin = (+m[1] || 0) * 60 + +m[2]; }
     if (!it.place) it.place = it.title.replace(/^(前往|抵達|參觀|逛|搭乘?|到)\s*/, '').replace(/[（(].*?[）)]/g, '').split(/[，,、→]/)[0].trim();
     delete it._tr;
     it.note = it.note.trim(); it.desc = it.desc.trim();
@@ -271,7 +273,7 @@
     const ok = new Set(ws.filter((w) => w.conf >= 30 || /\d{1,2}:\d{2}/.test(w.text)));
     for (let pass = 0; pass < 2; pass++) {
       ws.forEach((w) => {
-        if (ok.has(w) || w.text.trim().length > 3 || !/^[\p{Script=Han}A-Za-z]+$/u.test(w.text.trim())) return;
+        if (ok.has(w) || w.text.trim().length > 3 || !/^[\p{Script=Han}A-Za-z0-9]+$/u.test(w.text.trim())) return;
         const h = w.y1 - w.y0, cy = (w.y0 + w.y1) / 2;
         const n = [...ok].find((n) => Math.abs((n.y0 + n.y1) / 2 - cy) < h * 0.5 && n.x0 > w.x0 && (n.x0 - w.x1 <= h * 1.2 && n.x0 - w.x1 >= -2 || n.x0 - w.x0 <= w.text.trim().length * h * 1.3 + h * 1.2));
         if (n) { ok.add(w); if (w.x1 > n.x0) w.x1 = n.x0; } // 有時候外框會整行拉長
@@ -330,7 +332,7 @@
       if (arrive.length) {
         // 景點卡片頁：「10:00 抵達・停留 01 時 00 分」，上面是名稱，下面是筆記，卡片之間是交通時間
         sawStructure = true;
-        let pendingMove = null;
+        let pendingMove = null, pendingMode = null;
         lines.forEach((l, li) => {
           const t = l.text;
           if (isArrive(t)) {
@@ -343,13 +345,23 @@
             const leave = rest.match(/(\d{1,2})\s*時\s*(\d{1,2})\s*分\s*離開/); const stay = rest.match(/停留\s*(\d{1,2})\s*時\s*(\d{1,2})\s*分/);
             if (leave) { const lt = `${U.pad(+leave[1])}:${U.pad(+leave[2])}`; if (lt > time) end = lt; }
             else if (stay && (+stay[1] || +stay[2])) end = addMin(time, +stay[1] * 60 + +stay[2]);
-            const card = { time, title, end, notes: [], move: pendingMove, y: l.y1, page: pg };
-            pendingMove = null;
+            if (pendingMove == null && pendingMode == null) {
+              const prevY = (curDay && curDay.detail.length && curDay.detail[curDay.detail.length - 1].page === pg) ? curDay.detail[curDay.detail.length - 1].y : -1;
+              const leg = (pg.legs || []).find((g) => g.noTime && g.yc < l.y0 && g.yc > prevY);
+              if (leg) pendingMode = leg.mode;
+            }
+            const card = { time, title, end, notes: [], move: pendingMove, mode: pendingMode, y: l.y1, page: pg };
+            pendingMove = null; pendingMode = null;
             if (curDay) curDay.detail.push(card);
             return;
           }
           const mv = t.match(DUR_RE);
-          if (mv && t.replace(DUR_RE, '').replace(/[^\p{L}\p{N}]/gu, '').length <= 3) { pendingMove = +mv[1] * 60 + +mv[2]; return; }
+          if (mv && t.replace(DUR_RE, '').replace(/[^\p{L}\p{N}]/gu, '').length <= 3) {
+            pendingMove = +mv[1] * 60 + +mv[2];
+            const leg = (pg.legs || []).find((g) => Math.abs(g.yc - l.yc) < l.h * 1.2);
+            pendingMode = leg ? leg.mode : null;
+            return;
+          }
           const card = curDay && curDay.detail[curDay.detail.length - 1];
           const next = arrive.find((a) => a.y0 > l.y0);
           if (next && l.y1 > next.y0 - W * 0.14) return; // 下一張卡片的照片與標題區
@@ -360,14 +372,24 @@
       }
       const memoLine = lines.findIndex((l) => /新增備註|行程筆記/.test(l.text));
       const dateLine = lines.findIndex((l) => YMD_RE.test(l.text));
-      if (dateLine >= 0 && memoLine >= 0 && curDay) {
+      if (dateLine >= 0 && (memoLine >= 0 || dateLine < lines.length - 1) && curDay) {
         // 單一景點頁：大標題 + 日期 + 備註
         sawStructure = true;
         const m = lines[dateLine].text.match(YMD_RE);
         curDay.date = `${m[1]}-${U.pad(+m[2])}-${U.pad(+m[3])}`;
         const cands = lines.slice(0, dateLine).filter((l) => !DAYN_RE.test(l.text) && /[\p{L}]{2,}/u.test(l.text));
         const title = cands.length ? cleanTitle(cands.reduce((a, b) => (b.h > a.h ? b : a)).text) : '';
-        const note = lines.slice(memoLine + 1).map((l) => l.text).filter((t) => !PLACEHOLDER_RE.test(t) && t.length >= 2).join('');
+        // 「新增備註」字很淡常讀不到 → 沒有的話就從日期下一行開始；短雜訊（圖示被讀成「回」）略過
+        const from = memoLine > dateLine ? memoLine + 1 : dateLine + 1;
+        const nl = lines.slice(from).filter((l) => !PLACEHOLDER_RE.test(l.text) && (l.text.match(/[\p{Script=Han}A-Za-z0-9]/gu) || []).length >= 2);
+        // 像樓層表那樣每行都很短、左邊對齊的 → 保留換行；一般段落 → 接起來
+        const listy = nl.length >= 3 && nl.every((l) => l.x1 - l.x0 < W * 0.55);
+        const fixFloor = (t) => t.replace(/^(B?)([0-9IlO|]{1,2})F(?=\s*\p{Script=Han})/u, (m, b, n) => { const d = n.replace(/[Il|]/g, '1').replace(/O/g, '0'); return /^0/.test(d) ? m : `${b}${d}F`; });
+        const note = nl.map((l) => (listy ? fixFloor(l.text) : l.text)).join(listy ? '\n' : '');
+        if (title && note) curDay.places.push({ title, note });
+        return;
+      }
+      if (false) {
         if (title && note) curDay.places.push({ title, note });
         return;
       }
@@ -393,11 +415,16 @@
         if ((!it.title || it.title.length < 2) && c.title) it.title = c.title;
         const note = c.notes.filter((n) => !items.some((x) => similar(x.title, n) > 0.45)).join('');
         if (note) { if (note.length > 60) it.desc = (it.desc ? it.desc + '\n' : '') + note; else it.note = (it.note ? it.note + '\n' : '') + note; }
-        if (c.move) it.note = `交通約 ${c.move >= 60 ? Math.floor(c.move / 60) + ' 小時 ' : ''}${c.move % 60} 分鐘` + (it.note ? '\n' + it.note : '');
+        if (c.move) it.travelMin = c.move;
+        if (c.mode) it.transport = c.mode;
       });
       d.places.forEach((p) => {
         const it = items.slice().sort((a, b) => similar(b.title, p.title) - similar(a.title, p.title))[0];
         if (!it || similar(it.title, p.title) < 0.3 || (it.note + it.desc).includes(p.note)) return;
+        // 卡片上的筆記常被截斷（…），景點頁才是完整的 → 用完整版取代
+        const key = (s) => s.replace(/[\s.…。，,、]/g, '');
+        const covered = (a, b) => { const A = bigrams(key(a)), B = bigrams(key(b)); if (!A.size) return 0; let n = 0; A.forEach((x) => { if (B.has(x)) n++; }); return n / A.size; };
+        ['note', 'desc'].forEach((f) => { if (it[f] && covered(it[f], p.note) > 0.6) it[f] = ''; });
         if (p.note.length > 60) it.desc = (it.desc ? it.desc + '\n' : '') + p.note; else it.note = (it.note ? it.note + '\n' : '') + p.note;
       });
       items.forEach(finishItem);
@@ -423,6 +450,80 @@
     return out;
   }
 
+  // ---------- 交通方式小圖示辨識 ----------
+  // 行程 App 匯出的 PDF 只用小圖示表示交通方式（巴士=大眾運輸、走路的人=步行、車=開車、鉛筆=未設定）
+  // 把圖示裁下來、縮成 12×12 的濃淡格子，和範本比對
+  const ICON_G = 12;
+  const ICON_TPL = {
+    pencil: { ar: 1.0, g: '000000017720000000163372000001730038000016830037000173163372001630018820017300037200163000371000730003720000700037200000700372000000877720000000' },
+    transit: { ar: 1.061, g: '047777777750071111111170076557755570070002400070780002400088670002400076074446644470074444444470072620026270072322223270027775577720003830038300' },
+    walk: { ar: 0.649, g: '000389850000001899981000000599961000000048300035003678752663376247048510410067000000000177610000000472671000003820057000047200028200472000017300' },
+    car: { ar: 1.333, g: '069999970000080003462000340002418000520002404400876668867962833333333337700000000007702200002307747820028747981286682088262453344272017600005810' },
+  };
+  const ICON_MODE = { walk: 'walk', transit: 'transit', car: 'car', pencil: '' };
+  function iconFeature(img) {
+    const { width: W, height: H, data } = img;
+    const dark = new Uint8Array(W * H); let x0 = W, x1 = -1, y0 = H, y1 = -1, n = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      if (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2] < 165) { dark[y * W + x] = 1; n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (n < 25) return null;
+    x1++; y1++;
+    const g = [];
+    for (let gy = 0; gy < ICON_G; gy++) for (let gx = 0; gx < ICON_G; gx++) {
+      const ax = x0 + (x1 - x0) * gx / ICON_G, bx = x0 + (x1 - x0) * (gx + 1) / ICON_G, ay = y0 + (y1 - y0) * gy / ICON_G, by = y0 + (y1 - y0) * (gy + 1) / ICON_G;
+      let c = 0, d = 0;
+      for (let y = Math.floor(ay); y < Math.max(Math.floor(ay) + 1, Math.ceil(by)); y++) for (let x = Math.floor(ax); x < Math.max(Math.floor(ax) + 1, Math.ceil(bx)); x++) { c++; d += dark[y * W + x]; }
+      g.push(d / c);
+    }
+    return { g, ar: (x1 - x0) / (y1 - y0) };
+  }
+  function classifyIcon(img) {
+    const f = iconFeature(img); if (!f) return null;
+    let best = null;
+    Object.entries(ICON_TPL).forEach(([k, t]) => {
+      let s = 0; for (let i = 0; i < f.g.length; i++) s += Math.abs(f.g[i] - +t.g[i] / 9);
+      const d = s / f.g.length + 0.5 * Math.abs(Math.log(f.ar / t.ar));
+      if (!best || d < best.d) best = { k, d };
+    });
+    return best && best.d < 0.3 ? best.k : null;
+  }
+  // 找出每頁「00 時 46 分」這種交通時間，辨識它左邊的圖示
+  function findLegs(canvas, words) {
+    const W = canvas.width, legs = [];
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const lines = toLines(cleanWords(words));
+    const isArr = (t) => (TIME_RE.test(t) || LOOSE_TIME_RE.test(t)) && ARRIVE_RE.test(t);
+    // 後備：交通時間那一行沒被讀到時，直接看兩張卡片之間固定位置的圖示
+    let prevArr = null;
+    lines.forEach((l) => {
+      if (!isArr(l.text)) return;
+      if (prevArr && !lines.some((x) => x.yc > prevArr.yc && x.yc < l.yc && DUR_RE.test(x.text))) {
+        const yc = l.yc - W * 0.199, x = Math.round(W * 0.148), y = Math.round(yc - W * 0.032);
+        if (yc > prevArr.yc + W * 0.1) {
+          const icon = classifyIcon(ctx.getImageData(x, y, Math.round(W * 0.066), Math.round(W * 0.064)));
+          if (icon) legs.push({ yc, icon, mode: ICON_MODE[icon], noTime: true });
+        }
+      }
+      prevArr = l;
+    });
+    lines.forEach((l) => {
+      if (!DUR_RE.test(l.text) || ARRIVE_RE.test(l.text)) return;
+      // 錨點＝「時」前面的數字（圖示有時會被讀成數字，所以不能用第一個數字）
+      const hi = l.words.findIndex((w) => /時/.test(w.text));
+      const a = hi > 0 && /\d/.test(l.words[hi - 1].text) ? l.words[hi - 1] : l.words.find((w) => /^\d{2}/.test(w.text));
+      if (!a || a.x0 > W * 0.4) return;
+      const h = a.y1 - a.y0, cy = (a.y0 + a.y1) / 2;
+      const x = Math.max(0, Math.round(a.x0 - 3.2 * h)), y = Math.max(0, Math.round(cy - 1.3 * h));
+      const w = Math.round(2.7 * h), hh = Math.round(2.6 * h);
+      if (w < 8 || hh < 8) return;
+      const icon = classifyIcon(ctx.getImageData(x, y, w, hh));
+      if (icon) legs.push({ yc: l.yc, icon, mode: ICON_MODE[icon] });
+    });
+    return legs;
+  }
+
   let ocrWorker = null;
   async function getOcrWorker(onProgress) {
     if (ocrWorker) return ocrWorker;
@@ -434,7 +535,10 @@
   }
   async function ocrCanvas(worker, canvas) {
     const { data } = await worker.recognize(canvas, {}, { blocks: true });
-    return { width: canvas.width, height: canvas.height, words: wordsFromOcr(data) };
+    const words = wordsFromOcr(data);
+    let legs = [];
+    try { legs = findLegs(canvas, words); } catch (e) { console.warn('icon', e); }
+    return { width: canvas.width, height: canvas.height, words, legs };
   }
   function imageToCanvas(src, w, h) {
     const scale = Math.min(1, 1400 / w);

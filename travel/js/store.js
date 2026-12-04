@@ -121,6 +121,11 @@
     state.settings = Object.assign({ theme: 'auto', apiKey: '', apiHost: 'aerodatabox.p.rapidapi.com' }, state.settings || {});
     state.trips.forEach((t) => { t.shopping = t.shopping || []; t.todos = t.todos || []; syncDays(t); });
     state.trips.forEach(removeDemo);
+    // 舊版匯入把交通時間寫在備註第一行 →搬到 travelMin
+    state.trips.forEach((t) => t.days.forEach((d) => (d.items || []).forEach((it) => {
+      const m = (it.note || '').match(/^交通約 (?:(\d+) 小時 )?(\d+) 分鐘\n?/);
+      if (m && !it.travelMin) { it.travelMin = (+m[1] || 0) * 60 + +m[2]; it.note = it.note.slice(m[0].length); }
+    })));
     save(true);
     return state;
   }
