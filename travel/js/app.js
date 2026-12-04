@@ -991,7 +991,7 @@ Day 2 1/18
   async function buildSnapshot(t) {
     const data = shareData(t);
     const text = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.text(); };
-    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'route', 'importer', 'flights', 'app'];
+    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'papercity', 'route', 'importer', 'flights', 'app'];
     const [html, css, world, ...js] = await Promise.all([
       text('index.html'), text('css/style.css'), text('js/world.js'), ...JS_FILES.map((n) => text(`js/${n}.js`)),
     ]);
@@ -1947,6 +1947,8 @@ Day 2 1/18
         it.place = r[1]; delete it.geo; n++;
       });
     }));
+    // 東京・橫濱這趟換上新的紙雕全景主圖（只換一次，之後自己改插圖不會被蓋掉）
+    S().trips.forEach((t) => { if (t.start === PLACE_FIX.from && !t.illV) { if (!t.theme || t.theme === 'tokyo') t.theme = 'tokyoyoko'; t.illV = 1; n++; } });
     if (n) Store.save(true);
   }
 

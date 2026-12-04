@@ -215,11 +215,20 @@
     return 'generic';
   }
 
+  // 其他檔案加進來的插圖（例如紙雕全景），可以有自己的畫布大小和樣式
+  const extra = {};
+  function register(key, label, words, draw, opts = {}) {
+    extra[key] = Object.assign({ vb: '0 0 400 240', cls: '' }, opts, { draw });
+    THEMES.unshift([key, label, words]);
+  }
+
   function render(theme, cls = '') {
     const id = 'i' + (++n);
+    const x = extra[theme];
+    if (x) return `<svg class="ill ${x.cls} ${cls}" viewBox="${x.vb}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${x.draw(id)}</svg>`;
     const fn = scenes[theme] || scenes.generic;
     return `<svg class="ill ${cls}" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${fn(id)}</svg>`;
   }
 
-  window.Illust = { render, detect, THEMES };
+  window.Illust = { render, detect, register, THEMES };
 })();

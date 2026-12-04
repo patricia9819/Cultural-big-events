@@ -788,3 +788,67 @@ body.view-only-msg .tabbar { display: none; }
 /* 日期列：滑到頂時固定在頁籤下面 */
 .date-strip { position: sticky; top: calc(var(--tabs-h, 60px) - 1px); z-index: 19; background: var(--bg); box-shadow: 0 1px 0 var(--line); }
 .tl-item { scroll-margin-top: calc(var(--tabs-h, 60px) + 110px); }
+
+/* ---------- 紙雕全景插圖（東京・橫濱） ---------- */
+.ill.paper path, .ill.paper rect, .ill.paper circle, .ill.paper ellipse { stroke: none; }
+.ill.paper g { transform-box: view-box; }
+.ill.paper .p-sh { opacity: .2; }
+.ill.paper .p-sh * { fill: #3B3354 !important; stroke: #3B3354 !important; }
+.ill.paper .p-sh .p-lit, .ill.paper .p-sh .p-tw { animation: none; opacity: 1; }
+.p-pan { animation: pPan 80s ease-in-out infinite alternate; }
+.p-lit { animation: pLit 36s ease-in-out infinite alternate; }
+.p-dusk { opacity: 0; animation: pDusk 36s ease-in-out infinite alternate; }
+.p-stars { opacity: 0; animation: pStars 36s ease-in-out infinite alternate; }
+.p-night { opacity: 0; mix-blend-mode: multiply; pointer-events: none; }
+.p-n1 { animation: pNight1 36s ease-in-out infinite alternate; }
+.p-n2 { animation: pNight 36s ease-in-out infinite alternate; }
+.p-sun { animation: pSun 36s ease-in-out infinite alternate; }
+.p-tw { animation: twinkle 2.6s ease-in-out infinite; }
+.p-scr { animation: pScr 6s steps(1) infinite; }
+.p-scr2 { animation: pScr 9s steps(1) infinite; }
+.p-sig { animation: pScr 8s steps(1) infinite; }
+.p-sig2 { animation: pScr 8s steps(1) infinite reverse; }
+.ill.paper .p-spin { transform-box: fill-box; transform-origin: center; animation: spin 70s linear infinite; }
+.ill.paper .p-cspin { transform-box: fill-box; transform-origin: center; animation: spin 70s linear infinite reverse; }
+.p-walk { animation: pWalk 9s ease-in-out infinite alternate; }
+.ill.paper .p-sway2 { transform-box: fill-box; transform-origin: top center; animation: sway 4s ease-in-out infinite; }
+.ill.paper .p-flap { transform-box: fill-box; transform-origin: center; animation: pFlap .7s ease-in-out infinite alternate; }
+.p-glide { animation: pGlide 9s ease-in-out infinite alternate; }
+.ill.paper .p-bob { transform-box: fill-box; transform-origin: center; animation: bob 3.4s ease-in-out infinite; }
+.p-sail { animation: pSail 26s ease-in-out infinite alternate; }
+.p-wake { animation: twinkle 2.2s ease-in-out infinite; }
+.p-shim { animation: pShim 5s ease-in-out infinite alternate; }
+.ill.paper .p-jet { transform-box: fill-box; transform-origin: bottom center; animation: pJet 2s ease-in-out infinite alternate; }
+.p-shuttle { animation: pSail 14s ease-in-out infinite alternate; }
+.p-run { animation: pRun 30s linear infinite; }
+.p-cab { animation: pCab 21s linear infinite; }
+.p-drift { animation: pDrift 40s ease-in-out infinite alternate; }
+.p-drift2 { animation: pDrift 55s ease-in-out infinite alternate-reverse; }
+.p-plane { animation: pPlane 46s linear infinite; }
+@keyframes pPan { from { transform: translateX(0); } to { transform: translateX(var(--d)); } }
+@keyframes pLit { 0%, 15% { opacity: .25; } 100% { opacity: 1; } }
+@keyframes pDusk { 0%, 10% { opacity: 0; } 100% { opacity: .48; } }
+@keyframes pStars { 0%, 40% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes pNight { 0%, 10% { opacity: 0; } 100% { opacity: .1; } }
+@keyframes pNight1 { 0%, 10% { opacity: 0; } 100% { opacity: .4; } }
+@keyframes pSun { from { transform: translateY(0); } to { transform: translateY(42px); } }
+@keyframes pScr { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes pWalk { from { transform: translateX(0); } to { transform: translateX(var(--wx, 20px)); } }
+@keyframes pFlap { from { transform: scaleY(1); } to { transform: scaleY(.35); } }
+@keyframes pGlide { from { transform: translate(0, 0); } to { transform: translate(26px, -8px); } }
+@keyframes pSail { from { transform: translateX(0); } to { transform: translateX(var(--sx, 30px)); } }
+@keyframes pShim { from { transform: translateX(-4px); opacity: .55; } to { transform: translateX(5px); opacity: 1; } }
+@keyframes pJet { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+@keyframes pRun { from { transform: translateX(0); } to { transform: translateX(var(--rx)); } }
+@keyframes pCab { from { transform: translate(0, 0); } to { transform: translate(var(--dx), var(--dy)); } }
+@keyframes pDrift { from { transform: translateX(-24px); } to { transform: translateX(24px); } }
+@keyframes pPlane { from { transform: translate(0, 0); } to { transform: translate(560px, -24px); } }
+/* 紙張纖維：疊一層很淡的雜訊 */
+.trip-hero:has(.paper)::after, .tc-ill:has(.paper)::after, .trip-preview:has(.paper)::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .28; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .5 0 0 0 0 .45 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.tc-ill:has(.paper), .trip-preview:has(.paper) { position: relative; }
+.hero-bar { z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .ill.paper * { animation: none !important; } }
+.ill.paper .p-sh .p-lit, .ill.paper .p-sh .p-tw, .ill.paper .p-sh .p-glow { display: none; }
