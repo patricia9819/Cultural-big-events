@@ -58,6 +58,8 @@
     const st = Store.state.settings;
     const num = number.replace(/\s+/g, '').toUpperCase();
     if (!st.apiKey) throw Object.assign(new Error('尚未設定航班查詢金鑰'), { code: 'nokey' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) throw new Error('日期格式不對，請用「2027-01-17」這種格式');
+    if (!num) throw new Error('請先填航班編號');
     const host = st.apiHost || 'aerodatabox.p.rapidapi.com';
     const url = `https://${host}/flights/number/${encodeURIComponent(num)}/${date}?withAircraftImage=false&withLocation=false`;
     const headers = host.includes('rapidapi') ? { 'X-RapidAPI-Key': st.apiKey, 'X-RapidAPI-Host': host } : { 'x-api-market-key': st.apiKey };
@@ -65,6 +67,11 @@
     if (res.status === 204 || res.status === 404) throw new Error('查無此航班（可能日期超出可查範圍）');
     if (res.status === 401 || res.status === 403) throw new Error('金鑰無效或未訂閱 AeroDataBox');
     if (res.status === 429) throw new Error('查詢次數已達上限，請稍後再試');
+    if (res.status === 400) {
+      // 把 API 說明的原因也顯示出來（例如日期超出可查範圍）
+      let why = ''; try { const j = await res.json(); why = j.message || j.error || ''; } catch (e) {}
+      throw new Error('查詢條件有誤（400）' + (why ? '：' + String(why).slice(0, 80) : ''));
+    }
     if (!res.ok) throw new Error('查詢失敗（' + res.status + '）');
     const list = await res.json();
     const r = Array.isArray(list) ? list[0] : list;
