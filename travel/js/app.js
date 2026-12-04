@@ -1183,6 +1183,7 @@ Day 2 1/18
         ${Illust.render('tokyo', 'mini-wide')}
         <p>旅帖 TABI NOTE・天氣來自 Open-Meteo，地圖 © OpenStreetMap / CARTO，路線使用 Google 地圖。</p>
         <p class="hint">在 iPhone Safari 按「分享 → 加入主畫面」，就能像 App 一樣全螢幕使用。</p>
+        <p class="hint ver-line">版本 ${esc(window.APP_VERSION || '')}　<button class="link-btn" data-act="check-update">檢查更新</button></p>
       </section>`;
   }
 
@@ -1297,6 +1298,7 @@ Day 2 1/18
         if (dragging || e.target.closest('a')) return;
         const r = findItem(t, el.dataset.id); if (r) legPicker(t, r.day, r.item); break;
       }
+      case 'check-update': checkUpdate(true); break;
       case 'toggle-note': {
         const box = el.closest('.tl-note'); const open = box.classList.toggle('open');
         el.textContent = open ? '收合' : '展開全文'; break;
@@ -1377,6 +1379,28 @@ Day 2 1/18
     if (e.key === 'ArrowLeft') goDay(t, ui.dayIdx[t.id] - 1, -1);
   });
 
+  // ---------- 自動更新：主畫面 App 常常留著舊版，打開或切回來時檢查有沒有新版本 ----------
+  let updating = false;
+  async function checkUpdate(manual) {
+    if (updating || !window.APP_VERSION) return;
+    try {
+      const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok) throw new Error();
+      const v = (await r.json()).version;
+      if (!v || v === window.APP_VERSION) { if (manual) toast(`已經是最新版本（${window.APP_VERSION}）`); return; }
+      // 同一個新版本只自動重新載入一次，避免一直重整
+      const key = 'tabi-update-' + v;
+      if (!manual && sessionStorage.getItem(key)) return;
+      if (!manual && ($('#sheets').children.length || dragging || /input|textarea|select/i.test(document.activeElement.tagName))) return; // 正在編輯，下次再更新
+      sessionStorage.setItem(key, '1');
+      updating = true;
+      toast('有新版本，正在更新…');
+      if (window.Sync) Sync.flush();
+      // 換一個網址重新載入，主畫面 App 才不會拿到快取裡的舊網頁
+      setTimeout(() => location.replace(`${location.pathname}?v=${encodeURIComponent(v)}${location.hash}`), 600);
+    } catch (e) { if (manual) toast('現在無法檢查更新，請確認網路'); }
+  }
+
   // ---------- 啟動 ----------
   Store.load();
   applyTheme();
@@ -1393,5 +1417,8 @@ Day 2 1/18
     canApply: () => !$('#sheets').children.length && !dragging,
     onApplied: () => { const y = window.scrollY; route(); window.scrollTo(0, y); },
   });
+  checkUpdate();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) checkUpdate(); });
   window.App = { route, ui };
 })();
