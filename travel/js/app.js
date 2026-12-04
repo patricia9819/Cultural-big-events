@@ -594,6 +594,26 @@
         </li>`).join('')}</ul>
       </section>`;
   }
+  // 待辦檢視：先看內容，按「編輯」才改
+  function todoViewer(t, x) {
+    const left = x.due ? U.diffDays(U.todayStr(), x.due) : null;
+    const row = (ic, label, html) => `<div class="iv-row"><span class="iv-ico">${icon(ic)}</span><div class="iv-body"><small>${label}</small>${html}</div></div>`;
+    const rows = [row('list', '內容', `<p class="iv-text">${esc(x.text)}</p>`)];
+    if (x.due) rows.push(row('cal', '期限', `<b>${U.fmtMD(x.due)}（${U.weekday(x.due)}）前</b>${!x.done ? `<em>${left < 0 ? `已過 ${-left} 天` : left === 0 ? '就是今天' : `還有 ${left} 天`}</em>` : ''}`));
+    rows.push(row('check', '狀態', `<b class="${x.done ? 'iv-done' : ''}">${x.done ? '已完成' : '還沒完成'}</b>`));
+    openSheet({
+      title: '待辦事項', cls: 'sheet-sm item-view',
+      body: `<div class="iv">${rows.join('')}</div>`,
+      foot: `<button class="btn ghost danger-text" data-del>${icon('trash')}刪除</button><button class="btn primary" data-edit>${icon('edit')}編輯</button>`,
+      onMount: (el, close) => {
+        el.querySelector('[data-edit]').onclick = () => { close(); setTimeout(() => todoEditor(t, x), 300); };
+        el.querySelector('[data-del]').onclick = async () => {
+          if (!(await confirmBox(`刪除「${x.text}」？`))) return;
+          t.todos = t.todos.filter((y) => y.id !== x.id); Store.save(true); close(); refreshTrip(t);
+        };
+      },
+    });
+  }
   function todoEditor(t, x) {
     openSheet({
       title: '編輯待辦',
@@ -1481,7 +1501,7 @@ Day 2 1/18
       case 'shop-edit': if (e.target.closest('.link-chip')) return; shopEditor(t, t.shopping.find((x) => x.id === el.dataset.id)); break;
       case 'shop-del': t.shopping = t.shopping.filter((x) => x.id !== el.dataset.id); Store.save(true); refreshTrip(t); break;
       case 'book-edit': {
-        const r = findItem(t, el.dataset.id); if (r) itemEditor(t, r.day, r.item); break;
+        const r = findItem(t, el.dataset.id); if (r) itemViewer(t, r.day, r.item); break;
       }
       case 'goto-item': {
         e.stopPropagation();
@@ -1492,7 +1512,7 @@ Day 2 1/18
       }
       case 'book-toggle': { const r = findItem(t, el.dataset.id); r.item.booking.done = !r.item.booking.done; Store.save(true); el.classList.add('bounce'); setTimeout(() => refreshTrip(t), 220); break; }
       case 'todo-toggle': { const x = t.todos.find((y) => y.id === el.dataset.id); x.done = !x.done; Store.save(true); el.classList.add('bounce'); setTimeout(() => refreshTrip(t), 220); break; }
-      case 'todo-edit': todoEditor(t, t.todos.find((y) => y.id === el.dataset.id)); break;
+      case 'todo-edit': { const x = t.todos.find((y) => y.id === el.dataset.id); if (x) todoViewer(t, x); break; }
       case 'todo-del': t.todos = t.todos.filter((y) => y.id !== el.dataset.id); Store.save(true); refreshTrip(t); break;
       case 'add-flight-trip': flightEditor(null, { tripId: t.id, date: tripFlights(t).length ? t.end : t.start }); break;
       case 'add-flight': flightEditor(); break;
