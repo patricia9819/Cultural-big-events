@@ -1,0 +1,112 @@
+/* 旅帖 TABI NOTE ── 雲端同步：把行程存成私人 GitHub 專案裡的一個 JSON 檔
+   每台裝置（含 iPhone 主畫面書籤）各自貼一次同步密碼（GitHub fine-grained token），之後自動上傳、下載。 */
+(function () {
+  const TK = 'tabi-gh-token', META = 'tabi-sync';
+  const DEFAULT_REPO = 'patricia9819/travel-data', FILE = 'tabi-note.json', BRANCH = 'main';
+
+  const ls = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} },
+  };
+  const meta = () => { try { return JSON.parse(ls.get(META)) || {}; } catch (e) { return {}; } };
+  const setMeta = (p) => ls.set(META, JSON.stringify(Object.assign(meta(), p)));
+  const token = () => ls.get(TK);
+  const repo = () => meta().repo || DEFAULT_REPO;
+  const api = (path) => `https://api.github.com/repos/${repo()}${path}`;
+  const headers = (t = token()) => ({ Authorization: `Bearer ${t}`, Accept: 'application/vnd.github+json' });
+  const b64enc = (str) => { const b = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+  const b64dec = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
+
+  let sha = null, timer = null, busy = false, pending = false;
+  let status = token() ? 'idle' : 'off', message = '';
+  const statusFns = [];
+  let onApplied = () => {}, canApply = () => true;
+  function setStatus(s, msg = '') { status = s; message = msg; statusFns.forEach((fn) => fn(s, msg)); }
+
+  async function getRemote(t = token()) {
+    const r = await fetch(`${api(`/contents/${FILE}`)}?ref=${BRANCH}&t=${Date.now()}`, { headers: headers(t), cache: 'no-store' });
+    if (r.status === 404) { sha = null; return null; }
+    if (r.status === 401) throw new Error('同步密碼無效或已過期');
+    if (!r.ok) throw new Error(`GitHub 回應 ${r.status}`);
+    const j = await r.json(); sha = j.sha;
+    let text = j.content ? b64dec(j.content) : '';
+    if (!text && j.size) { // 超過 1 MB 時 GitHub 不附內容，改抓原始檔
+      const raw = await fetch(`${api(`/contents/${FILE}`)}?ref=${BRANCH}&t=${Date.now()}`, { headers: Object.assign(headers(t), { Accept: 'application/vnd.github.raw' }), cache: 'no-store' });
+      text = await raw.text();
+    }
+    return text ? JSON.parse(text) : null;
+  }
+  async function putRemote(data) {
+    const body = { message: `旅帖：同步行程 ${new Date().toISOString().slice(0, 16)}`, content: b64enc(JSON.stringify(Object.assign({ app: 'tabi-note', version: 1, updated: new Date().toISOString() }, data)) + '\n'), branch: BRANCH };
+    if (sha) body.sha = sha;
+    const r = await fetch(api(`/contents/${FILE}`), { method: 'PUT', headers: Object.assign(headers(), { 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
+    if (r.status === 409 || r.status === 422) return false; // 別台剛好也在寫 → 重來一次
+    if (r.status === 401) throw new Error('同步密碼無效或已過期');
+    if (r.status === 403 || r.status === 404) throw new Error('同步密碼沒有 travel-data 的寫入權限');
+    if (!r.ok) throw new Error(`GitHub 回應 ${r.status}`);
+    sha = (await r.json()).content.sha;
+    return true;
+  }
+
+  // 下載 → 合併 → 有新東西就套用到畫面 → 雲端比較舊就上傳
+  async function syncNow(opts = {}) {
+    if (!token()) return;
+    if (busy) { pending = true; return; }
+    busy = true; setStatus('busy');
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const remote = await getRemote();
+        const local = Store.payload();
+        const merged = remote ? Store.merge(local, remote, opts.mode) : local;
+        if (Store.canon(merged) !== Store.canon(local)) {
+          if (!canApply()) { pending = true; break; } // 正在編輯 → 等關掉再套用
+          Store.applyMerged(merged); onApplied();
+        }
+        if (!remote || Store.canon(remote) !== Store.canon(merged)) { if (!(await putRemote(Store.payload()))) continue; }
+        break;
+      }
+      setMeta({ last: Date.now() });
+      setStatus('ok');
+    } catch (e) {
+      setStatus('err', e.message || '同步失敗');
+    } finally {
+      busy = false;
+      if (pending) { pending = false; schedule(2500); }
+    }
+  }
+  function schedule(ms = 1200) { if (!token()) return; clearTimeout(timer); setStatus('busy'); timer = setTimeout(syncNow, ms); }
+
+  // 第一次在這台裝置設定：先確認密碼能讀到 travel-data，再看雲端有沒有資料
+  async function check(t) {
+    const r = await fetch(api(''), { headers: headers(t), cache: 'no-store' });
+    if (r.status === 401) throw new Error('同步密碼不正確或已過期');
+    if (r.status === 404 || r.status === 403) throw new Error(`這組密碼還不能使用 ${repo()}。請到 GitHub 編輯同步密碼，在 Repository access 加入 travel-data`);
+    if (!r.ok) throw new Error(`GitHub 回應 ${r.status}`);
+    const remote = await getRemote(t);
+    return { remote, trips: remote ? (remote.trips || []).length : 0, flights: remote ? (remote.flights || []).length : 0 };
+  }
+  async function connect(t, mode) {
+    ls.set(TK, t.trim()); setMeta({ repo: repo(), since: Date.now() });
+    await syncNow({ mode });
+    return status === 'ok';
+  }
+  function disconnect() { clearTimeout(timer); ls.set(TK, null); ls.set(META, null); sha = null; setStatus('off'); }
+
+  function init(o = {}) {
+    onApplied = o.onApplied || onApplied; canApply = o.canApply || canApply;
+    if (token()) syncNow();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
+    window.addEventListener('online', () => syncNow());
+    window.addEventListener('focus', () => syncNow());
+    setInterval(() => { if (!document.hidden) syncNow(); }, 3 * 60 * 1000);
+  }
+
+  window.Sync = {
+    init, check, connect, disconnect, syncNow, changed: () => schedule(),
+    flush: () => { if (pending || status === 'busy') { clearTimeout(timer); syncNow(); } },
+    get enabled() { return !!token(); }, get status() { return status; }, get message() { return message; },
+    get last() { return meta().last || 0; }, get repo() { return repo(); },
+    onStatus: (fn) => statusFns.push(fn),
+    otherToken: () => ls.get('veggie-gh-token'),
+  };
+})();

@@ -59,7 +59,13 @@
 沒有金鑰也可以使用：先手動填寫機場代碼和時間，App 會自動計算距離和飛行時間，並提供 Flightradar24 和 FlightAware 的連結供查詢。
 
 ## 資料
-- 資料存在瀏覽器（localStorage）。在「設定」可以匯出和匯入備份檔，用來在手機和電腦之間搬移資料。
+- 資料存在瀏覽器（localStorage）。iPhone 主畫面的書籤和 Safari 是分開存的，所以要開雲端同步，才會看到同一份資料。
+- 雲端同步：在「設定 → 雲端同步」貼上同步密碼（GitHub fine-grained token，只要 travel-data 專案的 Contents 讀寫權限）。行程存在私人專案 `patricia9819/travel-data` 的 `tabi-note.json`。
+  - 每台裝置都要貼一次，主畫面書籤也要。
+  - 修改後約 1 秒自動上傳；打開 App、切回 App 時，會下載其他裝置的更新。
+  - 每趟旅程、每個航班各自記錄修改時間，不同裝置改不同旅程會合併；刪除的項目也會同步刪除。
+  - 航班查詢的 API 金鑰和外觀設定只存在各自的裝置。
+- 在「設定」也可以匯出和匯入備份檔。
 - 天氣來自 [Open-Meteo](https://open-meteo.com/)（免金鑰）。地圖來自 © OpenStreetMap / CARTO。
 
 ## 檔案

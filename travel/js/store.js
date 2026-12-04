@@ -117,7 +117,7 @@
       const raw = localStorage.getItem(KEY);
       state = raw ? JSON.parse(raw) : seed();
     } catch (e) { state = seed(); }
-    state.trips = state.trips || []; state.flights = state.flights || []; state.airports = state.airports || {};
+    state.trips = state.trips || []; state.flights = state.flights || []; state.airports = state.airports || {}; state.deleted = state.deleted || {};
     state.settings = Object.assign({ theme: 'auto', apiKey: '', apiHost: 'aerodatabox.p.rapidapi.com' }, state.settings || {});
     state.trips.forEach((t) => { t.shopping = t.shopping || []; t.todos = t.todos || []; syncDays(t); });
     state.trips.forEach(removeDemo);
@@ -126,12 +126,52 @@
       const m = (it.note || '').match(/^交通約 (?:(\d+) 小時 )?(\d+) 分鐘\n?/);
       if (m && !it.travelMin) { it.travelMin = (+m[1] || 0) * 60 + +m[2]; it.note = it.note.slice(m[0].length); }
     })));
-    save(true);
+    snapshot();
+    write();
     return state;
   }
+  function write() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn('save failed', e); } }
+
+  // ---------- 雲端同步用：每趟旅程、每個航班記錄最後修改時間 t，刪除的記在 deleted ----------
+  let snap = {};
+  const recJson = (r) => { const { t, ...rest } = r; return JSON.stringify(rest); };
+  function snapshot() { snap = {}; ['trips', 'flights'].forEach((k) => state[k].forEach((r) => (snap[r.id] = recJson(r)))); }
+  function stamp() {
+    const now = Date.now(), seen = new Set(); let changed = false;
+    ['trips', 'flights'].forEach((k) => state[k].forEach((r) => {
+      seen.add(r.id); const j = recJson(r);
+      if (snap[r.id] !== j) { r.t = now; snap[r.id] = j; changed = true; }
+    }));
+    Object.keys(snap).forEach((id) => { if (!seen.has(id)) { state.deleted[id] = now; delete snap[id]; changed = true; } });
+    return changed;
+  }
   function save(silent) {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn('save failed', e); }
+    const changed = stamp();
+    write();
     if (!silent) listeners.forEach((fn) => fn());
+    if (changed && window.Sync) window.Sync.changed();
+  }
+  // 要同步的內容（設定、API 金鑰只留在這台裝置）
+  const payload = () => ({ trips: state.trips, flights: state.flights, airports: state.airports, deleted: state.deleted });
+  function merge(local, remote, mode) {
+    if (mode === 'replace') return { trips: remote.trips || [], flights: remote.flights || [], airports: Object.assign({}, local.airports, remote.airports), deleted: Object.assign({}, remote.deleted) };
+    const deleted = Object.assign({}, remote.deleted);
+    Object.entries(local.deleted || {}).forEach(([id, tm]) => { deleted[id] = Math.max(deleted[id] || 0, tm); });
+    const pick = (a = [], b = []) => {
+      const m = new Map();
+      [...b, ...a].forEach((r) => { const o = m.get(r.id); if (!o || (r.t || 0) >= (o.t || 0)) m.set(r.id, r); }); // 同時間以這台為準
+      return [...m.values()].filter((r) => !(deleted[r.id] >= (r.t || 0)));
+    };
+    return { trips: pick(local.trips, remote.trips), flights: pick(local.flights, remote.flights), airports: Object.assign({}, remote.airports, local.airports), deleted };
+  }
+  const byId = (a) => (a || []).slice().sort((x, y) => (x.id < y.id ? -1 : 1));
+  const sortKeys = (o) => Object.keys(o || {}).sort().reduce((r, k) => ((r[k] = o[k]), r), {});
+  const canon = (d) => JSON.stringify([byId(d.trips), byId(d.flights), sortKeys(d.deleted), sortKeys(d.airports)]);
+  function applyMerged(m) {
+    state.trips = JSON.parse(JSON.stringify(m.trips)); state.flights = JSON.parse(JSON.stringify(m.flights));
+    state.airports = m.airports || {}; state.deleted = m.deleted || {};
+    state.trips.forEach((t) => { t.shopping = t.shopping || []; t.todos = t.todos || []; syncDays(t); });
+    snapshot(); write();
   }
 
   function airport(code) {
@@ -144,8 +184,23 @@
     get state() { return state; }, load, save, seed, syncDays, onChange: (fn) => listeners.push(fn),
     trip: (id) => state.trips.find((t) => t.id === id),
     airport,
-    replaceAll(data) { localStorage.setItem(KEY, JSON.stringify(data)); load(); save(); },
-    reset() { localStorage.removeItem(KEY); load(); save(); },
+    payload, merge, canon, applyMerged,
+    // 還原備份：當成這台裝置剛改過，同步時會覆蓋雲端同一筆
+    replaceAll(data) {
+      const old = state ? [...state.trips, ...state.flights].map((r) => r.id) : [];
+      localStorage.setItem(KEY, JSON.stringify(data)); load();
+      const now = Date.now(), keep = new Set([...state.trips, ...state.flights].map((r) => r.id));
+      [...state.trips, ...state.flights].forEach((r) => { r.t = now; delete state.deleted[r.id]; });
+      old.forEach((id) => { if (!keep.has(id)) state.deleted[id] = now; });
+      snapshot(); write(); listeners.forEach((fn) => fn()); if (window.Sync) window.Sync.changed();
+    },
+    reset() {
+      const old = [...state.trips, ...state.flights].map((r) => r.id), now = Date.now();
+      localStorage.removeItem(KEY); load();
+      old.forEach((id) => { state.deleted[id] = now; });
+      [...state.trips, ...state.flights].forEach((r) => { r.t = now; });
+      snapshot(); write(); if (window.Sync) window.Sync.changed();
+    },
   };
   window.U = { uid, esc, pad, parseDate, toDateStr, todayStr, addDays, diffDays, dateRange, fmtMD, fmtDots, fmtFull, weekday, weekdayEn, zonedToUtc, tzOffsetMin, haversineKm, fmtDuration, fmtNum, WEEK };
 })();

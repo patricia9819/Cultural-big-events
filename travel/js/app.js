@@ -73,7 +73,7 @@
     requestAnimationFrame(() => wrap.classList.add('open'));
     const close = () => {
       wrap.classList.remove('open'); wrap.classList.add('closing');
-      setTimeout(() => { wrap.remove(); if (!$('#sheets').children.length) document.body.classList.remove('no-scroll'); onClose && onClose(); }, 280);
+      setTimeout(() => { wrap.remove(); if (!$('#sheets').children.length) { document.body.classList.remove('no-scroll'); if (window.Sync) Sync.flush(); } onClose && onClose(); }, 280);
     };
     wrap.querySelector('.sheet-backdrop').onclick = close;
     wrap.querySelector('[data-close]').onclick = close;
@@ -1120,6 +1120,7 @@ Day 2 1/18
         <h3>外觀</h3>
         <div class="seg three">${[['light', '淺色'], ['dark', '深色'], ['auto', '跟隨系統']].map(([k, l]) => `<button class="${st.theme === k ? 'on' : ''}" data-act="set-theme" data-v="${k}">${l}</button>`).join('')}</div>
       </section>
+      <section class="set-card" id="sync-card">${syncCard()}</section>
       <section class="set-card">
         <h3>航班資訊查詢</h3>
         <p class="hint">輸入航班編號就自動帶入起降時間、機場、航廈、機型與距離，資料來自 <a href="https://aerodatabox.com/" target="_blank" rel="noopener">AeroDataBox</a>。</p>
@@ -1135,7 +1136,7 @@ Day 2 1/18
       </section>
       <section class="set-card">
         <h3>資料備份</h3>
-        <p class="hint">資料存在這個瀏覽器裡。換手機或在電腦上使用時，先匯出備份檔，再到另一台裝置匯入。</p>
+        <p class="hint">${Sync.enabled ? '雲端同步已開啟。備份檔可以留一份在自己的電腦。' : '沒有開啟雲端同步時，資料只存在這個瀏覽器裡。要搬到另一台裝置，先匯出備份檔，再到另一台匯入。'}</p>
         <div class="row-btns"><button class="btn ghost" data-act="backup">${icon('download')}匯出備份</button><label class="btn ghost">${icon('upload')}匯入備份<input type="file" accept=".json,application/json" data-act-change="restore" hidden></label></div>
         <button class="link-btn danger-text" data-act="reset">清除所有資料</button>
       </section>
@@ -1144,6 +1145,73 @@ Day 2 1/18
         <p>旅帖 TABI NOTE・天氣來自 Open-Meteo，地圖 © OpenStreetMap / CARTO，路線使用 Google 地圖。</p>
         <p class="hint">在 iPhone Safari 按「分享 → 加入主畫面」，就能像 App 一樣全螢幕使用。</p>
       </section>`;
+  }
+
+  // ---------- 雲端同步 ----------
+  const SYNC_LABEL = { off: '未開啟', idle: '已開啟', busy: '同步中…', ok: '已同步', err: '同步失敗' };
+  function syncLine() {
+    if (Sync.status === 'err') return `⚠️ ${esc(Sync.message)}`;
+    if (Sync.status === 'busy') return '正在同步…';
+    const l = Sync.last; if (!l) return '還沒同步過';
+    const d = new Date(l); return `最後同步：${d.getMonth() + 1}/${d.getDate()} ${U.pad(d.getHours())}:${U.pad(d.getMinutes())}`;
+  }
+  function syncCard() {
+    if (Sync.enabled) return `
+      <h3>雲端同步 <span class="sync-pill s-${Sync.status}" id="sync-pill">${SYNC_LABEL[Sync.status]}</span></h3>
+      <p class="hint">已連線到你的私人專案 <b>${esc(Sync.repo)}</b>。在這台裝置新增、修改的內容會自動上傳；打開 App 或切回來時，會下載其他裝置的更新。</p>
+      <p class="sync-line" id="sync-line">${syncLine()}</p>
+      <div class="row-btns"><button class="btn primary" data-act="sync-now">${icon('upload')}立即同步</button></div>
+      <button class="link-btn" data-act="sync-off">停止這台裝置的同步</button>`;
+    const other = Sync.otherToken();
+    return `
+      <h3>雲端同步 <span class="sync-pill s-off">未開啟</span></h3>
+      <p class="hint">讓手機主畫面的書籤、Safari、電腦看到同一份行程。資料存在你的私人 GitHub 專案 <b>travel-data</b>，只有你看得到。每台裝置都要貼一次同步密碼（主畫面的書籤也要）。</p>
+      <details class="tip"><summary>怎麼拿到同步密碼？</summary>
+      <ol class="steps">
+        <li>打開 GitHub：<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">建立同步密碼 ↗</a>（要先登入 GitHub）</li>
+        <li><b>Token name</b> 隨意填，例如「旅帖同步」；<b>Expiration</b> 選最長的期限</li>
+        <li><b>Repository access</b> 選「Only select repositories」，選 <b>travel-data</b></li>
+        <li><b>Permissions</b> → <b>Contents</b> 改成「Read and write」</li>
+        <li>拉到最下面按 <b>Generate token</b>，複製 <code>github_pat_</code> 開頭的那串文字貼到下面</li>
+      </ol>
+      <p class="hint">建議把這串密碼存在備忘錄或密碼管理 App，之後其他裝置要用。素食地圖的同步密碼也可以用：到 <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">GitHub 密碼列表</a> 編輯它，在 Repository access 加入 travel-data。</p></details>
+      <form class="form" data-form="sync">
+        <label class="field"><span>同步密碼（只存在這台裝置）</span><input name="token" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <div class="row-btns"><button class="btn primary">連線並同步</button>${other ? '<button type="button" class="btn ghost" data-act="sync-veggie">使用素食地圖的同步密碼</button>' : ''}</div>
+        <p class="sync-msg" id="sync-msg"></p>
+      </form>`;
+  }
+  function chooseSyncMode(r) {
+    return new Promise((res) => {
+      let done = false;
+      openSheet({
+        title: '雲端已經有行程', cls: 'sheet-sm',
+        body: `<p class="confirm-msg">雲端有 ${r.trips} 趟旅程、${r.flights} 個航班；這台裝置目前有 ${S().trips.length} 趟旅程。</p>
+          <div class="choice-list">
+            <button class="choice" data-m="replace"><b>使用雲端的資料</b><small>建議。這台裝置目前的內容會換成雲端的</small></button>
+            <button class="choice" data-m="merge"><b>合併兩邊</b><small>兩邊都保留，可能會出現兩趟一樣的旅程</small></button>
+          </div>`,
+        onMount: (el, c) => { el.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { done = true; c(); setTimeout(() => res(b.dataset.m), 320); })); },
+        onClose: () => { if (!done) res(null); },
+      });
+    });
+  }
+  async function connectSync(tok) {
+    const msg = $('#sync-msg'); const say = (t, warn) => { if (msg) { msg.textContent = t; msg.className = 'sync-msg' + (warn ? ' warn' : ''); } };
+    tok = (tok || '').trim();
+    if (!tok) { say('請先貼上同步密碼', true); return; }
+    say('確認密碼中…');
+    let r;
+    try { r = await Sync.check(tok); } catch (e) { say(e.message, true); return; }
+    let mode;
+    if (r.remote && r.trips + r.flights > 0) {
+      mode = S().trips.length ? await chooseSyncMode(r) : 'replace';
+      if (!mode) { say(''); return; }
+    }
+    say('同步中…');
+    const ok = await Sync.connect(tok, mode === 'merge' ? undefined : mode);
+    if (location.hash.startsWith('#/settings')) renderSettings();
+    toast(ok ? (r.remote ? '已連線，下載了雲端的行程' : '已連線，這台裝置的行程已上傳') : `同步失敗：${Sync.message}`);
   }
 
   // ---------- 主題 ----------
@@ -1224,6 +1292,9 @@ Day 2 1/18
         try { const r = await Flights.lookup('CI104', U.addDays(U.todayStr(), 1)); toast(`成功！CI 104：${r.from} ${r.depTime} → ${r.to} ${r.arrTime}`); } catch (err) { lookupError(err); }
         el.disabled = false; el.textContent = '測試查詢'; break;
       }
+      case 'sync-now': Sync.syncNow(); break;
+      case 'sync-veggie': connectSync(Sync.otherToken()); break;
+      case 'sync-off': if (await confirmBox('停止這台裝置的同步？行程會留在這台裝置，雲端的資料不會被刪除。', '停止同步')) { Sync.disconnect(); renderSettings(); toast('已停止同步'); } break;
       case 'backup': download(`tabi-note-backup-${U.todayStr()}.json`, JSON.stringify(S(), null, 2), 'application/json'); break;
       case 'reset': if (await confirmBox('清除所有旅程與航班？', '清除')) { Store.reset(); applyTheme(); route(); toast('已還原'); } break;
       default:
@@ -1250,6 +1321,8 @@ Day 2 1/18
       const v = f.text.value.trim(); if (!v) return;
       t.todos.push({ id: U.uid(), text: v, done: false });
       Store.save(true); refreshTrip(t); setTimeout(() => { const i = $('[data-form=todo-add] input'); i && i.focus(); }, 30);
+    } else if (f.dataset.form === 'sync') {
+      connectSync(f.token.value);
     } else if (f.dataset.form === 'api') {
       S().settings.apiKey = f.key.value.trim(); S().settings.apiHost = f.host.value; Store.save(true); toast('已儲存金鑰');
     }
@@ -1266,5 +1339,16 @@ Day 2 1/18
   applyTheme();
   window.addEventListener('hashchange', route);
   route();
+  let syncErrShown = false;
+  Sync.onStatus((st) => {
+    const pill = $('#sync-pill'); if (pill) { pill.className = `sync-pill s-${st}`; pill.textContent = SYNC_LABEL[st]; }
+    const line = $('#sync-line'); if (line) line.innerHTML = syncLine();
+    if (st === 'err' && !syncErrShown) { syncErrShown = true; toast(`同步失敗：${Sync.message}`); }
+    if (st === 'ok') syncErrShown = false;
+  });
+  Sync.init({
+    canApply: () => !$('#sheets').children.length && !dragging,
+    onApplied: () => { const y = window.scrollY; route(); window.scrollTo(0, y); },
+  });
   window.App = { route, ui };
 })();
