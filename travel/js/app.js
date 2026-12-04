@@ -575,12 +575,13 @@
           const b = it.booking; const left = b.date ? U.diffDays(today, b.date) : null;
           return `<li class="${b.done ? 'done' : ''}">
             <button class="chk ${b.done ? 'on' : ''}" data-act="book-toggle" data-id="${it.id}" aria-label="完成預約">${icon('check')}</button>
-            <div class="cl-main" data-act="goto-item" data-date="${d.date}" data-id="${it.id}">
+            <div class="cl-main" data-act="book-edit" data-id="${it.id}" role="button" tabindex="0" aria-label="編輯${esc(it.title)}">
               <b>${esc(it.title)}</b>
               <small>DAY ${di + 1}・${U.fmtMD(d.date)} ${esc(it.time || '')}${b.date ? `・預約日 ${U.fmtMD(b.date)}${b.time ? ' ' + esc(b.time) : ''}` : ''}</small>
               ${!b.done && left != null ? `<span class="due ${left < 0 ? 'over' : left <= 7 ? 'soon' : ''}">${left < 0 ? `已過 ${-left} 天` : left === 0 ? '今天要預約' : `還有 ${left} 天`}</span>` : ''}
             </div>
             ${b.url ? `<a class="icon-btn sm" href="${esc(b.url)}" target="_blank" rel="noopener" aria-label="預約網址">${icon('ext')}</a>` : ''}
+            <button class="icon-btn sm" data-act="goto-item" data-date="${d.date}" data-id="${it.id}" aria-label="在行程中查看" title="在行程中查看">${icon('cal')}</button>
           </li>`; }).join('')}</ul>` : `<p class="hint">在行程裡打開「需要提前預約／訂票」開關，就會自動出現在這裡。</p>`}
       </section>
       <section class="group">
@@ -1479,6 +1480,9 @@ Day 2 1/18
       case 'shop-toggle': { const s = t.shopping.find((x) => x.id === el.dataset.id); s.done = !s.done; Store.save(true); el.classList.add('bounce'); setTimeout(() => refreshTrip(t), 220); break; }
       case 'shop-edit': if (e.target.closest('.link-chip')) return; shopEditor(t, t.shopping.find((x) => x.id === el.dataset.id)); break;
       case 'shop-del': t.shopping = t.shopping.filter((x) => x.id !== el.dataset.id); Store.save(true); refreshTrip(t); break;
+      case 'book-edit': {
+        const r = findItem(t, el.dataset.id); if (r) itemEditor(t, r.day, r.item); break;
+      }
       case 'goto-item': {
         e.stopPropagation();
         const di = t.days.findIndex((d) => d.date === el.dataset.date); if (di < 0) return;
