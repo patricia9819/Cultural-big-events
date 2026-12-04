@@ -54,46 +54,73 @@
     const loc = a.location || {};
     Store.state.airports[a.iata] = { iata: a.iata, name: a.name || a.shortName || a.iata, city: a.municipalityName || a.shortName || a.iata, lat: loc.lat, lon: loc.lon, tz: a.timeZone };
   }
+  // AeroDataBox 只能查「今天前後一年內」的航班
+  const LOOKUP_RANGE = 360;
+  async function fetchFlight(num, date) {
+    const st = Store.state.settings;
+    const host = st.apiHost || 'aerodatabox.p.rapidapi.com';
+    const url = `https://${host}/flights/number/${encodeURIComponent(num)}/${date}?withAircraftImage=false&withLocation=false`;
+    const headers = host.includes('rapidapi') ? { 'X-RapidAPI-Key': st.apiKey, 'X-RapidAPI-Host': host } : { 'x-api-market-key': st.apiKey };
+    const res = await fetch(url, { headers });
+    if (res.status === 204 || res.status === 404) return null;
+    if (res.status === 401 || res.status === 403) throw new Error('金鑰無效或未訂閱 AeroDataBox');
+    if (res.status === 429) throw Object.assign(new Error('查詢次數已達上限，請稍後再試'), { code: 'quota' });
+    if (res.status === 400) {
+      // 把 API 說明的原因也顯示出來
+      let why = ''; try { const j = await res.json(); why = j.message || j.error || ''; } catch (e) {}
+      throw new Error('查詢條件有誤（400）' + (why ? '：' + String(why).slice(0, 80) : ''));
+    }
+    if (!res.ok) throw new Error('查詢失敗（' + res.status + '）');
+    const list = await res.json();
+    return (Array.isArray(list) ? list[0] : list) || null;
+  }
+  // 超過一年的舊航班：改查同一班「最近一年、同一個星期幾、差不多季節」的時刻表
+  function refDates(date) {
+    const today = U.todayStr();
+    let ref = date, guard = 0;
+    const age = (d) => U.diffDays(d, today); // 正數 = 過去
+    while (age(ref) > LOOKUP_RANGE && guard++ < 60) ref = U.addDays(ref, 364);
+    while (age(ref) < -LOOKUP_RANGE && guard++ < 60) ref = U.addDays(ref, -364);
+    return [0, -7, 7].map((n) => U.addDays(ref, n)).filter((d) => Math.abs(age(d)) <= LOOKUP_RANGE);
+  }
   async function lookup(number, date) {
     const st = Store.state.settings;
     const num = number.replace(/\s+/g, '').toUpperCase();
     if (!st.apiKey) throw Object.assign(new Error('尚未設定航班查詢金鑰'), { code: 'nokey' });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) throw new Error('日期格式不對，請用「2027-01-17」這種格式');
     if (!num) throw new Error('請先填航班編號');
-    const host = st.apiHost || 'aerodatabox.p.rapidapi.com';
-    const url = `https://${host}/flights/number/${encodeURIComponent(num)}/${date}?withAircraftImage=false&withLocation=false`;
-    const headers = host.includes('rapidapi') ? { 'X-RapidAPI-Key': st.apiKey, 'X-RapidAPI-Host': host } : { 'x-api-market-key': st.apiKey };
-    const res = await fetch(url, { headers });
-    if (res.status === 204 || res.status === 404) throw new Error('查無此航班（可能日期超出可查範圍）');
-    if (res.status === 401 || res.status === 403) throw new Error('金鑰無效或未訂閱 AeroDataBox');
-    if (res.status === 429) throw new Error('查詢次數已達上限，請稍後再試');
-    if (res.status === 400) {
-      // 把 API 說明的原因也顯示出來（例如日期超出可查範圍）
-      let why = ''; try { const j = await res.json(); why = j.message || j.error || ''; } catch (e) {}
-      throw new Error('查詢條件有誤（400）' + (why ? '：' + String(why).slice(0, 80) : ''));
+    const outOfRange = Math.abs(U.diffDays(date, U.todayStr())) > LOOKUP_RANGE;
+    let r = null, refDate = '';
+    if (!outOfRange) r = await fetchFlight(num, date);
+    else {
+      for (const d of refDates(date)) { r = await fetchFlight(num, d); if (r) { refDate = d; break; } }
     }
-    if (!res.ok) throw new Error('查詢失敗（' + res.status + '）');
-    const list = await res.json();
-    const r = Array.isArray(list) ? list[0] : list;
-    if (!r) throw new Error('查無此航班');
+    if (!r) throw new Error(outOfRange ? '這班超過一年，也找不到最近的時刻表（航班可能已停飛或改編號）' : '查無此航班（可能那天沒有飛）');
     const dep = r.departure || {}, arr = r.arrival || {};
     cacheAirport(dep.airport); cacheAirport(arr.airport);
     const sd = pickTime(dep.scheduledTime || dep.scheduledTimeLocal), sa = pickTime(arr.scheduledTime || arr.scheduledTimeLocal);
     const ad = pickTime(dep.revisedTime || dep.actualTimeLocal || dep.runwayTime), aa = pickTime(arr.revisedTime || arr.actualTimeLocal || arr.runwayTime);
+    const overnight = sa && sd && sa.date !== sd.date ? U.diffDays(sd.date, sa.date) : 0;
     const out = {
       number: (r.number || number).replace(/^([A-Z0-9]{2})\s*/, '$1 '),
       airline: (r.airline && r.airline.iata) || num.slice(0, 2),
       airlineName: r.airline && r.airline.name,
-      date: sd ? sd.date : date,
+      date: refDate ? date : sd ? sd.date : date,
       from: dep.airport && dep.airport.iata, to: arr.airport && arr.airport.iata,
-      depTime: sd && sd.time, arrTime: sa && sa.time, arrDate: sa && sd && sa.date !== sd.date ? sa.date : '',
-      depTerminal: dep.terminal || '', arrTerminal: arr.terminal || '', gate: dep.gate || '',
-      aircraft: (r.aircraft && r.aircraft.model) || '', reg: (r.aircraft && r.aircraft.reg) || '',
+      depTime: sd && sd.time, arrTime: sa && sa.time,
+      arrDate: overnight ? (refDate ? U.addDays(date, overnight) : sa.date) : '',
+      depTerminal: dep.terminal || '', arrTerminal: arr.terminal || '',
+      aircraft: (r.aircraft && r.aircraft.model) || '',
       distanceKm: r.greatCircleDistance && r.greatCircleDistance.km ? Math.round(r.greatCircleDistance.km) : null,
-      status: r.status || '',
     };
-    if (aa && aa.time && /arrived|landed/i.test(r.status || '')) out.actualArr = aa.time;
-    if (ad && ad.time && /depart|arrived|landed|enroute|en route/i.test(r.status || '')) out.actualDep = ad.time;
+    if (refDate) {
+      // 用的是別天的時刻表：只帶入時刻、航廈、機型，不帶入那天的實際起降、登機門和飛機
+      out.refDate = refDate;
+    } else {
+      Object.assign(out, { gate: dep.gate || '', reg: (r.aircraft && r.aircraft.reg) || '', status: r.status || '' });
+      if (aa && aa.time && /arrived|landed/i.test(r.status || '')) out.actualArr = aa.time;
+      if (ad && ad.time && /depart|arrived|landed|enroute|en route/i.test(r.status || '')) out.actualDep = ad.time;
+    }
     Store.save(true);
     return out;
   }

@@ -961,7 +961,7 @@ Day 2 1/18
         el.querySelector('[data-edit]').onclick = () => { close(); setTimeout(() => flightEditor(f), 300); };
         el.querySelector('[data-del]').onclick = async () => { if (!(await confirmBox(`刪除航班 ${f.number}？`))) return; S().flights = S().flights.filter((y) => y.id !== f.id); Store.save(true); close(); route(); };
         el.querySelector('[data-refresh]').onclick = async () => {
-          try { const r = await Flights.lookup(f.number, f.date); applyLookup(f, r); Store.save(true); close(); route(); toast('已更新航班資訊'); }
+          try { const r = await Flights.lookup(f.number, f.date); applyLookup(f, r); Store.save(true); close(); route(); toast(lookupMsg(r, '已更新航班資訊')); }
           catch (e) { lookupError(e); }
         };
         const c = el.querySelector('[data-close-sheet]'); if (c) c.onclick = () => close();
@@ -969,8 +969,10 @@ Day 2 1/18
     });
   }
   function applyLookup(f, r) {
-    Object.entries(r).forEach(([k, v]) => { if (v != null && v !== '' && k !== 'status') f[k] = v; });
+    Object.entries(r).forEach(([k, v]) => { if (v != null && v !== '' && k !== 'status' && k !== 'refDate') f[k] = v; });
   }
+  // 查詢成功的提示；超過一年的航班說明是用哪一天的時刻表
+  const lookupMsg = (r, base) => r.refDate ? `這班超過一年，已用 ${r.refDate.replace(/-/g, '/')} 的時刻表補上時間（實際起降可能不同）` : base;
   function lookupError(e) {
     if (e.code === 'nokey') {
       toast('請先到「設定」填入航班查詢金鑰');
@@ -1025,7 +1027,7 @@ Day 2 1/18
             const r = await Flights.lookup(fm.number.value, fm.date.value);
             applyLookup(f, r);
             ['number', 'date', 'from', 'to', 'depTime', 'arrTime', 'aircraft', 'actualDep', 'actualArr'].forEach((k) => { if (r[k]) fm[k].value = r[k]; });
-            calc(); toast(`已帶入 ${r.number}：${r.from} → ${r.to}`);
+            calc(); toast(lookupMsg(r, `已帶入 ${r.number}：${r.from} → ${r.to}`));
           } catch (err) { lookupError(err); }
           btn.disabled = false; btn.classList.remove('loading');
         };
@@ -1127,16 +1129,16 @@ Day 2 1/18
           const list = found.filter((f) => !f.skip && f.number);
           const doLookup = el.querySelector('#scan-lookup').checked;
           btn.disabled = true;
-          let n = 0;
+          let n = 0, quota = '';
           for (const r of list) {
             const f = { id: U.uid(), number: r.number.replace(/^([A-Z0-9]{2})\s*/, '$1 '), airline: r.number.slice(0, 2), date: r.date || U.todayStr(), from: r.from, to: r.to, depTime: r.depTime, arrTime: r.arrTime, seat: '', cabin: '經濟艙', aircraft: '', tripId: null };
-            if (doLookup && r.date) {
+            if (doLookup && r.date && !quota) {
               btn.textContent = `查詢中 ${++n}/${list.length}`;
-              try { applyLookup(f, await Flights.lookup(f.number, f.date)); } catch (e) { /* 查不到就保留辨識結果 */ }
+              try { applyLookup(f, await Flights.lookup(f.number, f.date)); } catch (e) { if (e.code === 'quota' || e.code === 'nokey') quota = e.message; /* 查不到就保留辨識結果 */ }
             }
             S().flights.push(f);
           }
-          Store.save(true); close(); route(); toast(`已匯入 ${list.length} 個航班`);
+          Store.save(true); close(); route(); toast(`已匯入 ${list.length} 個航班${quota ? `（${quota}，其餘沒有補上時間）` : ''}`);
         };
       },
     });
