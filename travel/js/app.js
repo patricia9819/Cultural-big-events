@@ -840,6 +840,8 @@ Day 2 1/18
   };
 
   function renderPassport() {
+    // 重畫前記住年份列滑到哪裡，重畫後放回去，不要跳回最前面
+    const oldTabs = $('.year-tabs'); if (oldTabs) ui.ppTabsX = oldTabs.scrollLeft;
     const all = S().flights.slice().sort((a, b) => (a.date + a.depTime < b.date + b.depTime ? -1 : 1));
     const infos = new Map(all.map((f) => [f.id, Flights.info(f)]));
     const upcoming = all.filter((f) => !infos.get(f.id).past);
@@ -902,6 +904,18 @@ Day 2 1/18
         <h5 class="sec-title">飛行紀錄<span>${sel.length}</span><button class="link-btn" data-act="scan">${icon('video')}錄影辨識批次匯入</button></h5>
         ${sel.length ? groupByYear(sel).map(([y, fs]) => `<h6 class="year-h">${y}</h6><div class="fl-list">${fs.map((f) => flCard(f, infos.get(f.id))).join('')}</div>`).join('') : `<div class="empty small">${Illust.render('generic', 'empty-ill')}<p>還沒有過去的航班紀錄。<br>可以錄一段「航班 App 或登機證」的螢幕錄影，一次辨識匯入。</p><button class="btn primary" data-act="scan">${icon('video')}錄影辨識</button></div>`}
       </section>`;
+    const tabs = $('.year-tabs');
+    if (tabs) {
+      tabs.scrollLeft = ui.ppTabsX || 0;
+      // 選到的年份如果在畫面外（例如剛切到這頁），只把年份列本身捲過去，不動整頁
+      const on = tabs.querySelector('button.on');
+      if (on) {
+        const l = on.getBoundingClientRect().left - tabs.getBoundingClientRect().left + tabs.scrollLeft, r = l + on.offsetWidth;
+        if (l < tabs.scrollLeft) tabs.scrollLeft = l - 8;
+        else if (r > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = r - tabs.clientWidth + 8;
+      }
+      tabs.onscroll = () => { ui.ppTabsX = tabs.scrollLeft; };
+    }
     Flights.drawMap($('#pp-map'), all.filter((f) => inYear(f)));
   }
   function groupByYear(fs) { const g = {}; fs.forEach((f) => { (g[f.date.slice(0, 4)] = g[f.date.slice(0, 4)] || []).push(f); }); return Object.entries(g).sort((a, b) => (a[0] < b[0] ? 1 : -1)); }
