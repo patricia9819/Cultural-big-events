@@ -91,7 +91,7 @@
     return x && x.duration ? { min: secs(x.duration) / 60, km: (x.distanceMeters || 0) / 1000 } : null;
   }
   // 地名後面補上城市，和行程卡片上的 Google 地圖連結一樣
-  const withCity = (it, city) => { const p = String(it.place || it.title || '').trim(); return city && !p.includes(city) && !/(都|道|府|県|縣)\S*?(市|区|區|町|村)/.test(p) ? `${p} ${city}` : p; };
+  const withCity = (it, city) => { const p = String(it.place || it.title || '').trim(); return city && !p.includes(city) && !/(都|道|府|県|縣)\S*?(市|区|區|町|村)|市\S*?(区|區)|台灣|臺灣/.test(p) ? `${p} ${city}` : p; };
   // 出發時間：行程當天、上一站結束的時間（大眾運輸要用）；超過可查範圍就不給，讓 Google 用現在的班次
   function departAt(date, from, tz) {
     const t = from.endTime || from.time;
