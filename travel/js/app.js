@@ -437,7 +437,7 @@
 
   let dragging = false;
   function initSortable(t, d) {
-    const el = $('#timeline'); if (!el || !window.Sortable) return;
+    const el = $('#timeline'); if (!el || !window.Sortable || window.TABI_READONLY) return;
     Sortable.create(el, {
       animation: 280, easing: 'cubic-bezier(.34,1.36,.64,1)',
       delay: 220, delayOnTouchOnly: true, touchStartThreshold: 6,
@@ -958,6 +958,74 @@ Day 2 1/18
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' })); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+  // ---------- 唯讀分享檔：把這趟行程和畫面程式打包成一個 HTML，旅伴用 Safari 打開就能看 ----------
+  async function buildSnapshot(t) {
+    const clone = (x) => JSON.parse(JSON.stringify(x));
+    const st = S();
+    const data = {
+      version: 1,
+      trips: [clone(t)],
+      flights: st.flights.filter((f) => f.tripId === t.id).map(clone),
+      airports: clone(st.airports || {}),
+      deleted: {},
+      settings: { theme: st.settings.theme || 'auto', apiKey: '', apiHost: st.settings.apiHost, gmapKey: '' },
+    };
+    const text = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.text(); };
+    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'route', 'importer', 'flights', 'app'];
+    const [html, css, world, ...js] = await Promise.all([
+      text('index.html'), text('css/style.css'), text('js/world.js'), ...JS_FILES.map((n) => text(`js/${n}.js`)),
+    ]);
+    const files = {}; JS_FILES.forEach((n, i) => { files[n] = js[i]; });
+    const safe = (s) => s.replace(/<\/(script|style)/gi, '<\\/$1');
+    const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+    const cfg = `window.TABI_SNAPSHOT=${json(data)};window.TABI_READONLY=true;window.TABI_SHARED_AT=${json(new Date().toISOString().slice(0, 10))};`;
+    let out = html.replace(/<link rel="manifest"[^>]*>\s*/, '');
+    out = out.replace('<meta name="viewport"', () => '<meta name="robots" content="noindex,nofollow">\n  <meta name="viewport"');
+    out = out.replace(/<link rel="stylesheet" href="css\/style\.css[^"]*">/, () => `<style>${safe(css)}</style>`);
+    out = out.replace(/<script src="js\/([a-z]+)\.js[^"]*"><\/script>/g, (m, n) => (files[n] !== undefined ? `<script>${safe(files[n])}</script>` : m));
+    out = out.replace('</head>', () => `<script>${cfg}</script>\n<script>${safe(world)}</script>\n</head>`);
+    return out;
+  }
+  async function shareSnapshot(t) {
+    toast('正在打包分享檔…');
+    try {
+      const html = await buildSnapshot(t);
+      const name = `旅帖-${t.title}-唯讀.html`.replace(/[\\/:*?"<>|]/g, '');
+      const file = new File([html], name, { type: 'text/html' });
+      let shared = false;
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: t.title }); shared = true; } catch (e) { if (e.name === 'AbortError') return; }
+      }
+      if (!shared) download(name, html, 'text/html');
+      openSheet({
+        title: '分享檔已產生', cls: 'sheet-sm',
+        body: `<ol class="steps"><li>把檔案傳給旅伴（例如 LINE）。</li><li>旅伴在 iPhone 點開檔案，如果出現預覽畫面，請按左下角的<b>分享</b>圖示，選「<b>用 Safari 開啟</b>」。</li><li>想每次快速打開，可以在 Safari 按「分享 → 加入主畫面」。</li></ol><p class="hint">這是唯讀版本，只能檢視，不能修改。之後改了行程，要重新分享一次。</p>`,
+        foot: '<button class="btn primary" data-close-ok>知道了</button>',
+        onMount: (el, close) => { el.querySelector('[data-close-ok]').onclick = close; },
+      });
+    } catch (e) { toast('產生分享檔失敗：' + (e.message || '')); }
+  }
+
+  // ---------- 唯讀模式（打開分享檔時）：只能檢視，擋掉所有修改 ----------
+  function setupReadonly() {
+    document.body.classList.add('readonly');
+    const bar = document.createElement('div');
+    bar.id = 'ro-banner';
+    bar.textContent = `唯讀分享・${window.TABI_SHARED_AT || ''} 產生，只能檢視`;
+    document.body.insertBefore(bar, document.body.firstChild);
+    // 只有一趟行程時，直接打開那趟
+    if ((!location.hash || location.hash === '#/') && S().trips[0]) location.hash = `#/trip/${S().trips[0].id}`;
+    const GUARD = '[data-act],[data-edit],[data-del],[data-save],[data-m],[data-add-cost],[data-rm-cost],[data-stay],[data-mode],[data-clear],[data-yes],[data-no],[data-lookup],[data-refresh],[data-tr],[data-import]';
+    const OK = new Set(['trip-tab', 'day', 'goto-item', 'toggle-note', 'edit-item', 'book-edit', 'todo-edit', 'flight-detail', 'pp-year', 'stats', 'share-stats', 'home-tab', 'toggle-theme', 'set-theme']);
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('a[href]')) return; // 外部連結照常打開
+      const g = e.target.closest(GUARD); if (!g) return;
+      if (g.dataset.act && OK.has(g.dataset.act) && !g.hasAttribute('data-edit') && !g.hasAttribute('data-del')) return;
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    }, true);
+    document.addEventListener('submit', (e) => e.preventDefault(), true);
+  }
+
   function tripMenu(t) {
     openSheet({
       title: t.title, cls: 'sheet-sm',
@@ -966,6 +1034,7 @@ Day 2 1/18
         <button data-m="import">${icon('upload')}匯入行程檔案</button>
         <button data-m="flight">${icon('plane')}新增航班</button>
         <button data-m="export">${icon('download')}匯出行程文字檔</button>
+        <button data-m="share">${icon('share')}分享唯讀檔給旅伴</button>
         <button data-m="del" class="danger-text">${icon('trash')}刪除旅程</button></div>`,
       onMount: (el, close) => {
         el.querySelector('.menu').onclick = async (e) => {
@@ -976,6 +1045,7 @@ Day 2 1/18
             if (m === 'import') importSheet(t);
             if (m === 'flight') flightEditor(null, { tripId: t.id, date: t.start });
             if (m === 'export') exportTripText(t);
+            if (m === 'share') shareSnapshot(t);
             if (m === 'del' && (await confirmBox(`確定刪除「${t.title}」？行程、必買與待辦都會一起刪除，航班會保留在飛行護照。`))) {
               S().trips = S().trips.filter((x) => x.id !== t.id); S().flights.forEach((f) => { if (f.tripId === t.id) f.tripId = null; });
               Store.save(true); location.hash = '#/';
@@ -1586,7 +1656,7 @@ Day 2 1/18
   // ---------- 自動更新：主畫面 App 常常留著舊版，打開或切回來時檢查有沒有新版本 ----------
   let updating = false;
   async function checkUpdate(manual) {
-    if (updating || !window.APP_VERSION) return;
+    if (updating || !window.APP_VERSION || window.TABI_READONLY) return;
     try {
       const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok) throw new Error();
@@ -1614,6 +1684,7 @@ Day 2 1/18
   // ---------- 啟動 ----------
   Store.load();
   applyTheme();
+  if (window.TABI_READONLY) setupReadonly();
   window.addEventListener('hashchange', route);
   route();
   let syncErrShown = false;
@@ -1623,12 +1694,12 @@ Day 2 1/18
     if (st === 'err' && !syncErrShown) { syncErrShown = true; toast(`同步失敗：${Sync.message}`); }
     if (st === 'ok') syncErrShown = false;
   });
-  Sync.init({
+  if (!window.TABI_READONLY) Sync.init({
     canApply: () => !$('#sheets').children.length && !dragging,
     onApplied: () => { const y = window.scrollY; route(); window.scrollTo(0, y); },
   });
   checkUpdate();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted) checkUpdate(); });
-  window.App = { route, ui };
+  window.App = { route, ui, buildSnapshot };
 })();

@@ -764,3 +764,16 @@ body[data-page="passport"] #view { max-width: 980px; }
 
 .leg-gmap { margin-top: 6px; }
 .steps code { font-size: 12.5px; background: var(--surface); padding: 1px 6px; border-radius: 6px; overflow-wrap: anywhere; }
+
+/* 唯讀分享檔 */
+#ro-banner { text-align: center; font-size: 12px; letter-spacing: .06em; padding: 7px 12px; background: var(--ink); color: var(--bg); }
+body.readonly [data-act="add-item"], body.readonly [data-act="add-flight-trip"], body.readonly [data-act="add-flight"],
+body.readonly [data-act="new-trip"], body.readonly [data-act="import"], body.readonly [data-act="scan"],
+body.readonly [data-act="trip-menu"], body.readonly [data-act="sort-time"], body.readonly [data-act="day-loc"],
+body.readonly [data-act="reset"], body.readonly [data-act="backup"], body.readonly [data-act="test-api"],
+body.readonly [data-act="test-gmap"], body.readonly [data-act="sync-now"], body.readonly [data-act="sync-off"],
+body.readonly [data-act="sync-veggie"], body.readonly [data-act="todo-toggle"], body.readonly [data-act="todo-del"],
+body.readonly [data-act="book-toggle"], body.readonly [data-act="shop-toggle"], body.readonly [data-act="shop-del"],
+body.readonly [data-act="shop-edit"], body.readonly .leg-edit, body.readonly form[data-form],
+body.readonly #sync-card, body.readonly .set-card:has([data-act="backup"]), body.readonly .set-card:has([data-act="test-api"]),
+body.readonly .set-card:has([data-act="test-gmap"]), body.readonly .sheet [data-edit], body.readonly .sheet [data-del] { display: none !important; }

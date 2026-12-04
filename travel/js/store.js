@@ -114,7 +114,8 @@
 
   function load() {
     try {
-      const raw = localStorage.getItem(KEY);
+      // 唯讀分享檔：資料直接來自檔案裡打包的內容
+      const raw = window.TABI_SNAPSHOT ? JSON.stringify(window.TABI_SNAPSHOT) : localStorage.getItem(KEY);
       state = raw ? JSON.parse(raw) : seed();
     } catch (e) { state = seed(); }
     state.trips = state.trips || []; state.flights = state.flights || []; state.airports = state.airports || {}; state.deleted = state.deleted || {};
@@ -130,7 +131,7 @@
     write();
     return state;
   }
-  function write() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn('save failed', e); } }
+  function write() { if (window.TABI_READONLY) return; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn('save failed', e); } }
 
   // ---------- 雲端同步用：每趟旅程、每個航班記錄最後修改時間 t，刪除的記在 deleted ----------
   let snap = {};

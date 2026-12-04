@@ -10,7 +10,7 @@
   };
   const meta = () => { try { return JSON.parse(ls.get(META)) || {}; } catch (e) { return {}; } };
   const setMeta = (p) => ls.set(META, JSON.stringify(Object.assign(meta(), p)));
-  const token = () => ls.get(TK);
+  const token = () => (window.TABI_READONLY ? null : ls.get(TK));
   const repo = () => meta().repo || DEFAULT_REPO;
   const api = (path) => `https://api.github.com/repos/${repo()}${path}`;
   const headers = (t = token()) => ({ Authorization: `Bearer ${t}`, Accept: 'application/vnd.github+json' });
