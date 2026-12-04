@@ -603,12 +603,20 @@
     const isNew = !it;
     it = it ? JSON.parse(JSON.stringify(it)) : { id: U.uid(), time: '', endTime: '', title: '', place: '', transport: '', mustGo: false, costs: [], note: '', desc: '', booking: { need: false, date: '', url: '', done: false } };
     it.booking = Object.assign({ need: false, date: '', url: '', done: false }, it.booking || {});
+    const { toMin, toTime } = RouteEst;
+    const stay0 = toMin(it.time) != null && toMin(it.endTime) != null && toMin(it.endTime) >= toMin(it.time) ? toMin(it.endTime) - toMin(it.time) : '';
     const costRow = (c = { label: '', amount: '', currency: 'JPY' }) => `<div class="cost-row"><input name="clabel" placeholder="項目（門票）" value="${esc(c.label)}"><input name="camount" inputmode="decimal" placeholder="金額" value="${esc(c.amount)}"><select name="ccur">${Object.keys(CUR).map((k) => `<option value="${k}" ${c.currency === k ? 'selected' : ''}>${k}</option>`).join('')}</select><button type="button" class="icon-btn sm" data-rm-cost aria-label="移除">${icon('close')}</button></div>`;
     openSheet({
       title: isNew ? '新增行程' : '編輯行程', cls: 'sheet-lg',
       body: `<form class="form" id="item-form">
         <label class="field"><span>行程名稱</span><input name="title" required value="${esc(it.title)}" placeholder="例如：淺草寺・雷門"></label>
         <div class="row2"><label class="field"><span>開始時間</span><input type="time" name="time" value="${esc(it.time)}"></label><label class="field"><span>結束時間</span><input type="time" name="endTime" value="${esc(it.endTime)}"></label></div>
+        <div class="field stay-field"><span>停留時間</span>
+          <div class="stay-row"><label class="inline-num"><input type="number" name="stay" min="0" max="1440" inputmode="numeric" value="${stay0}" placeholder="—"> 分鐘</label>
+          <div class="stay-chips">${[30, 60, 90, 120, 180].map((m) => `<button type="button" class="chip sm" data-stay="${m}">${m < 60 ? m + ' 分' : m / 60 + ' 小時'}</button>`).join('')}</div></div>
+          <small class="hint" id="stay-hint">填了停留時間，會依開始時間自動算出結束時間</small>
+          <label class="mini-check leg-reflow"><input type="checkbox" name="reflow" checked> 儲存時同時調整之後所有行程的時間</label>
+        </div>
         <label class="field"><span>地點／地址（用於 Google 地圖）</span><input name="place" value="${esc(it.place)}" placeholder="浅草寺 或 完整地址"></label>
         <div class="field"><span>怎麼到這裡</span><div class="chips" id="tr-chips">${Object.entries(TRANSPORT).filter(([k]) => LEG_MODES.includes(k) || it.transport === k).map(([k, v]) => `<button type="button" class="chip t-${k} ${it.transport === k ? 'on' : ''}" data-tr="${k}">${icon('m_' + k)} ${v[1]}</button>`).join('')}</div><small class="hint">不選的話，Google 地圖會自動推薦最方便的方式</small>
           <label class="inline-num">交通時間 <input type="number" name="travelMin" min="0" max="1440" inputmode="numeric" value="${it.travelMin || ''}" placeholder="—"> 分鐘</label></div>
@@ -633,6 +641,27 @@
         el.querySelector('[data-add-cost]').onclick = () => { el.querySelector('#cost-list').insertAdjacentHTML('beforeend', costRow({ label: '門票', amount: '', currency: (t.costCurrency || 'JPY') })); };
         el.querySelector('#cost-list').onclick = (e) => { const b = e.target.closest('[data-rm-cost]'); if (b) b.parentElement.remove(); };
         f.bookNeed.onchange = () => el.querySelector('.book-box').classList.toggle('open', f.bookNeed.checked);
+        // 停留時間 ↔ 開始、結束時間互相連動
+        const hint = el.querySelector('#stay-hint');
+        const markChips = () => el.querySelectorAll('[data-stay]').forEach((b) => b.classList.toggle('on', b.dataset.stay === f.stay.value));
+        const fillEnd = () => {
+          const st = toMin(f.time.value), m = parseInt(f.stay.value, 10);
+          markChips();
+          if (st == null || !(m > 0)) { hint.textContent = st == null && m > 0 ? '先填開始時間，就會自動算出結束時間' : '填了停留時間，會依開始時間自動算出結束時間'; return; }
+          const end = st + m;
+          f.endTime.value = toTime(Math.min(end, 23 * 60 + 59));
+          hint.textContent = end > 23 * 60 + 59 ? '超過午夜，結束時間先填 23:59' : `${f.time.value} 開始，停留 ${fmtTravel(m)}，${f.endTime.value} 結束`;
+        };
+        const fillStay = () => {
+          const st = toMin(f.time.value), en = toMin(f.endTime.value);
+          if (st != null && en != null && en >= st) f.stay.value = en - st;
+          fillEnd();
+        };
+        f.stay.oninput = fillEnd;
+        f.time.oninput = f.time.onchange = () => { if (parseInt(f.stay.value, 10) > 0) fillEnd(); else fillStay(); };
+        f.endTime.onchange = fillStay;
+        el.querySelector('.stay-chips').onclick = (e) => { const b = e.target.closest('[data-stay]'); if (!b) return; f.stay.value = b.dataset.stay; fillEnd(); };
+        markChips();
         const save = () => {
           if (!f.title.value.trim()) { f.title.focus(); toast('請輸入行程名稱'); return; }
           it.title = f.title.value.trim(); it.time = f.time.value; it.endTime = f.endTime.value; it.place = f.place.value.trim();
@@ -644,13 +673,21 @@
           it.booking = { need: f.bookNeed.checked, date: f.bookDate.value, url: f.bookUrl.value.trim(), done: f.bookDone.checked };
           const target = t.days.find((d) => d.date === f.date.value) || day;
           const old = findItem(t, it.id);
+          const oldEnd = old && old.day === target ? old.day.items[old.idx].endTime : null;
           if (old) {
             if (old.day === target) old.day.items[old.idx] = it;
             else { old.day.items.splice(old.idx, 1); insertByTime(target, it); t.shopping.forEach((s) => { if (s.link && s.link.itemId === it.id) s.link.date = target.date; }); }
           } else insertByTime(target, it);
+          let msg = '';
+          if (f.reflow.checked) {
+            const r = RouteEst.reflowAfter(target.items, target.items.indexOf(it), oldEnd);
+            if (r.shift) msg = `已把之後 ${r.moved} 個行程${r.shift > 0 ? '往後' : '往前'}移 ${fmtTravel(Math.abs(r.shift))}`;
+            else if (r.moved) msg = `已排上下一站的時間 ${target.items[target.items.indexOf(it) + 1].time}`;
+          }
           Store.save(true); close();
           ui.dayIdx[t.id] = t.days.indexOf(target);
           refreshTrip(t); flashItem(it.id);
+          if (msg) setTimeout(() => toast(msg), 350);
         };
         el.querySelector('[data-save]').onclick = save; f.onsubmit = (e) => { e.preventDefault(); save(); };
         const del = el.querySelector('[data-del]');

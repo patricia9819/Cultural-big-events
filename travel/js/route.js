@@ -98,15 +98,38 @@
     newStart = clamp(newStart);
     if (start == null) { it.time = toTime(newStart); return { shift: 0, moved: 1 }; }
     const shift = newStart - start;
-    if (!shift) return { shift: 0, moved: 0 };
+    return { shift, moved: shiftFrom(items, idx, shift) };
+  }
+  // 從第 from 個行程開始，全部移 shift 分鐘；回傳移了幾個
+  function shiftFrom(items, from, shift) {
+    if (!shift) return 0;
     let moved = 0;
-    for (let i = idx; i < items.length; i++) {
+    for (let i = from; i < items.length; i++) {
       const x = items[i];
       ['time', 'endTime'].forEach((k) => { const v = toMin(x[k]); if (v != null) x[k] = toTime(clamp(v + shift)); });
       if (toMin(x.time) != null) moved++;
     }
-    return { shift, moved };
+    return moved;
+  }
+  // 這一站的時間改了（開始、停留、結束）→ 調整之後的行程
+  // 下一站有交通時間：下一站開始 = 這一站結束 + 交通時間
+  // 沒有交通時間：照這一站結束時間變了多少一起移；新加的行程只在撞到時間時往後推
+  function reflowAfter(items, idx, oldEnd) {
+    const it = items[idx], next = items[idx + 1];
+    if (!next) return { shift: 0, moved: 0 };
+    const end = toMin(it.endTime) != null ? toMin(it.endTime) : toMin(it.time);
+    if (end == null) return { shift: 0, moved: 0 };
+    const nextStart = toMin(next.time);
+    let target = null;
+    if (next.travelMin) target = end + next.travelMin;
+    else if (toMin(oldEnd) != null && toMin(it.endTime) != null) target = nextStart == null ? null : nextStart + toMin(it.endTime) - toMin(oldEnd);
+    else if (nextStart != null && end > nextStart) target = end;
+    if (target == null) return { shift: 0, moved: 0 };
+    target = clamp(target);
+    if (nextStart == null) { next.time = toTime(target); return { shift: 0, moved: 1 }; }
+    const shift = target - nextStart;
+    return { shift, moved: shiftFrom(items, idx + 1, shift) };
   }
 
-  window.RouteEst = { estimate, locate, reflow, byDistance };
+  window.RouteEst = { estimate, locate, reflow, reflowAfter, byDistance, toMin, toTime };
 })();

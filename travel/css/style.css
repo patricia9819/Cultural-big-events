@@ -721,3 +721,12 @@ body[data-page="passport"] #view { max-width: 980px; }
 .leg-est.err { color: #c0796a; }
 .leg-reflow { height: auto; margin-top: 10px; font-size: 13.5px; }
 .leg-reflow input { width: 18px; height: 18px; accent-color: #8fbfae; }
+
+/* 停留時間 */
+.stay-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stay-row .inline-num { margin: 0; white-space: nowrap; flex: none; }
+.form .stay-row .inline-num input { width: 84px; flex: none; padding-left: 8px; padding-right: 8px; }
+.stay-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.stay-chips .chip { background: var(--surface); color: var(--ink2); padding: 5px 11px; font-size: 13px; border-color: var(--line); }
+.stay-chips .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); transform: none; }
+.stay-field .hint { display: block; margin-top: 6px; }
