@@ -1,0 +1,149 @@
+/* 航班：線上查詢（AeroDataBox）、計算距離/飛行時間/延誤、統計、航線地圖 */
+(function () {
+  const LONG_HAUL_MIN = 6 * 60; // 6 小時以上算長程
+
+  // ---------- 計算 ----------
+  function info(f) {
+    const A = Store.airport(f.from), B = Store.airport(f.to);
+    const depUtc = U.zonedToUtc(f.date, f.depTime, A && A.tz);
+    let arrDate = f.arrDate || f.date;
+    let arrUtc = U.zonedToUtc(arrDate, f.arrTime, B && B.tz);
+    if (depUtc && arrUtc && arrUtc < depUtc && !f.arrDate) { arrDate = U.addDays(f.date, 1); arrUtc = U.zonedToUtc(arrDate, f.arrTime, B && B.tz); }
+    const distance = f.distanceKm || U.haversineKm(A, B);
+    let duration = f.durationMin || (depUtc && arrUtc ? Math.round((arrUtc - depUtc) / 60000) : null);
+    if (!duration && distance) duration = Math.round(distance / 800 * 60 + 30); // 沒有時間就用距離估算
+    // 延誤：優先手動輸入，其次用實際抵達時間計算
+    let delay = f.delayMin != null && f.delayMin !== '' ? +f.delayMin : null;
+    if (delay == null && f.actualArr && f.arrTime) {
+      const act = U.zonedToUtc(arrDate, f.actualArr, B && B.tz);
+      if (act && arrUtc) { let d = Math.round((act - arrUtc) / 60000); if (d < -720) d += 1440; if (d > 720) d -= 1440; delay = d; }
+    }
+    const end = arrUtc || depUtc || U.parseDate(f.date).getTime() + 86400000;
+    const past = end < Date.now();
+    const daysLeft = U.diffDays(U.todayStr(), f.date);
+    return { A, B, depUtc, arrUtc, arrDate, distance, duration, delay, past, daysLeft, longHaul: duration >= LONG_HAUL_MIN };
+  }
+
+  function stats(flights) {
+    const s = { count: 0, longHaul: 0, distance: 0, minutes: 0, airports: new Set(), airlines: new Set(), delayed: 0, delayMin: 0, early: 0, onTime: 0, aircraft: {}, airportCount: {}, routes: {}, longest: null, countries: new Set() };
+    flights.forEach((f) => {
+      const x = info(f); s.count++;
+      if (x.longHaul) s.longHaul++;
+      s.distance += x.distance || 0; s.minutes += x.duration || 0;
+      [f.from, f.to].forEach((c) => { if (c) { s.airports.add(c); s.airportCount[c] = (s.airportCount[c] || 0) + 1; } });
+      if (f.airline) s.airlines.add(f.airline);
+      if (x.delay != null) { if (x.delay > 15) { s.delayed++; s.delayMin += x.delay; } else if (x.delay < 0) s.early++; else s.onTime++; }
+      if (f.aircraft) s.aircraft[f.aircraft] = (s.aircraft[f.aircraft] || 0) + 1;
+      const r = [f.from, f.to].join(' → '); s.routes[r] = (s.routes[r] || 0) + 1;
+      if (!s.longest || x.distance > s.longest.d) s.longest = { f, d: x.distance };
+    });
+    const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1])[0] || null;
+    s.topAircraft = top(s.aircraft); s.topAirport = top(s.airportCount); s.topRoute = top(s.routes);
+    s.avgDelay = s.delayed ? Math.round(s.delayMin / s.delayed) : 0;
+    return s;
+  }
+
+  // ---------- 線上查詢 ----------
+  function pickTime(t) {
+    // 支援 AeroDataBox 新舊兩種格式：{local:'2027-01-17 12:35+08:00'} 或 '2027-01-17 12:35+08:00'
+    if (!t) return null; const v = typeof t === 'string' ? t : t.local || t.utc || '';
+    const m = v.match(/(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/); return m ? { date: m[1], time: m[2] } : null;
+  }
+  function cacheAirport(a) {
+    if (!a || !a.iata || window.AIRPORTS[a.iata]) return;
+    const loc = a.location || {};
+    Store.state.airports[a.iata] = { iata: a.iata, name: a.name || a.shortName || a.iata, city: a.municipalityName || a.shortName || a.iata, lat: loc.lat, lon: loc.lon, tz: a.timeZone };
+  }
+  async function lookup(number, date) {
+    const st = Store.state.settings;
+    const num = number.replace(/\s+/g, '').toUpperCase();
+    if (!st.apiKey) throw Object.assign(new Error('尚未設定航班查詢金鑰'), { code: 'nokey' });
+    const host = st.apiHost || 'aerodatabox.p.rapidapi.com';
+    const url = `https://${host}/flights/number/${encodeURIComponent(num)}/${date}?withAircraftImage=false&withLocation=false`;
+    const headers = host.includes('rapidapi') ? { 'X-RapidAPI-Key': st.apiKey, 'X-RapidAPI-Host': host } : { 'x-api-market-key': st.apiKey };
+    const res = await fetch(url, { headers });
+    if (res.status === 204 || res.status === 404) throw new Error('查無此航班（可能日期超出可查範圍）');
+    if (res.status === 401 || res.status === 403) throw new Error('金鑰無效或未訂閱 AeroDataBox');
+    if (res.status === 429) throw new Error('查詢次數已達上限，請稍後再試');
+    if (!res.ok) throw new Error('查詢失敗（' + res.status + '）');
+    const list = await res.json();
+    const r = Array.isArray(list) ? list[0] : list;
+    if (!r) throw new Error('查無此航班');
+    const dep = r.departure || {}, arr = r.arrival || {};
+    cacheAirport(dep.airport); cacheAirport(arr.airport);
+    const sd = pickTime(dep.scheduledTime || dep.scheduledTimeLocal), sa = pickTime(arr.scheduledTime || arr.scheduledTimeLocal);
+    const ad = pickTime(dep.revisedTime || dep.actualTimeLocal || dep.runwayTime), aa = pickTime(arr.revisedTime || arr.actualTimeLocal || arr.runwayTime);
+    const out = {
+      number: (r.number || number).replace(/^([A-Z0-9]{2})\s*/, '$1 '),
+      airline: (r.airline && r.airline.iata) || num.slice(0, 2),
+      airlineName: r.airline && r.airline.name,
+      date: sd ? sd.date : date,
+      from: dep.airport && dep.airport.iata, to: arr.airport && arr.airport.iata,
+      depTime: sd && sd.time, arrTime: sa && sa.time, arrDate: sa && sd && sa.date !== sd.date ? sa.date : '',
+      depTerminal: dep.terminal || '', arrTerminal: arr.terminal || '', gate: dep.gate || '',
+      aircraft: (r.aircraft && r.aircraft.model) || '', reg: (r.aircraft && r.aircraft.reg) || '',
+      distanceKm: r.greatCircleDistance && r.greatCircleDistance.km ? Math.round(r.greatCircleDistance.km) : null,
+      status: r.status || '',
+    };
+    if (aa && aa.time && /arrived|landed/i.test(r.status || '')) out.actualArr = aa.time;
+    if (ad && ad.time && /depart|arrived|landed|enroute|en route/i.test(r.status || '')) out.actualDep = ad.time;
+    Store.save(true);
+    return out;
+  }
+
+  const links = (f) => {
+    const n = (f.number || '').replace(/\s+/g, '');
+    return {
+      fr24: `https://www.flightradar24.com/data/flights/${n.toLowerCase()}`,
+      fa: `https://www.flightaware.com/live/flight/${n}`,
+      google: `https://www.google.com/search?q=${encodeURIComponent(n + ' ' + (f.date || '') + ' flight')}`,
+    };
+  };
+
+  // ---------- 航線地圖 (Leaflet) ----------
+  function arcPoints(a, b, n = 64) {
+    const rad = Math.PI / 180, deg = 180 / Math.PI;
+    const p1 = [a.lat * rad, a.lon * rad], p2 = [b.lat * rad, b.lon * rad];
+    const d = 2 * Math.asin(Math.sqrt(Math.sin((p2[0] - p1[0]) / 2) ** 2 + Math.cos(p1[0]) * Math.cos(p2[0]) * Math.sin((p2[1] - p1[1]) / 2) ** 2));
+    if (!d) return [[a.lat, a.lon], [b.lat, b.lon]];
+    const pts = []; let prevLon = null;
+    for (let i = 0; i <= n; i++) {
+      const f = i / n, A = Math.sin((1 - f) * d) / Math.sin(d), B = Math.sin(f * d) / Math.sin(d);
+      const x = A * Math.cos(p1[0]) * Math.cos(p1[1]) + B * Math.cos(p2[0]) * Math.cos(p2[1]);
+      const y = A * Math.cos(p1[0]) * Math.sin(p1[1]) + B * Math.cos(p2[0]) * Math.sin(p2[1]);
+      const z = A * Math.sin(p1[0]) + B * Math.sin(p2[0]);
+      let lon = Math.atan2(y, x) * deg; const lat = Math.atan2(z, Math.sqrt(x * x + y * y)) * deg;
+      if (prevLon != null) { while (lon - prevLon > 180) lon -= 360; while (lon - prevLon < -180) lon += 360; }
+      prevLon = lon; pts.push([lat, lon]);
+    }
+    return pts;
+  }
+  function drawMap(el, flights, opts = {}) {
+    if (!window.L || !el) return null;
+    if (el._map) { el._map.remove(); el._map = null; }
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const map = L.map(el, { zoomControl: false, attributionControl: true, worldCopyJump: true, scrollWheelZoom: !!opts.scroll });
+    el._map = map;
+    L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`, { attribution: '© OpenStreetMap © CARTO', subdomains: 'abcd', maxZoom: 12 }).addTo(map);
+    const bounds = []; const seen = {};
+    flights.forEach((f) => {
+      const A = Store.airport(f.from), B = Store.airport(f.to);
+      if (!A || !B || A.lat == null || B.lat == null) return;
+      const pts = arcPoints(A, B);
+      const up = !info(f).past;
+      L.polyline(pts, { color: up ? '#E39E8C' : '#7C93B8', weight: opts.single ? 4 : 2.5, opacity: 0.9, dashArray: up ? '6 8' : null }).addTo(map);
+      [[A, pts[0]], [B, pts[pts.length - 1]]].forEach(([ap, p]) => {
+        const k = ap.iata + p[1].toFixed(0);
+        if (seen[k]) return; seen[k] = 1;
+        L.circleMarker(p, { radius: opts.single ? 7 : 4.5, color: '#fff', weight: 2, fillColor: '#5B6F95', fillOpacity: 1 }).addTo(map)
+          .bindTooltip(ap.iata, { permanent: !!opts.single || flights.length < 4, direction: 'top', className: 'ap-tip' });
+      });
+      bounds.push(...pts);
+    });
+    if (bounds.length) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 6 }); else map.setView([25, 121], 3);
+    setTimeout(() => map.invalidateSize(), 250);
+    return map;
+  }
+
+  window.Flights = { info, stats, lookup, links, drawMap, arcPoints, LONG_HAUL_MIN };
+})();

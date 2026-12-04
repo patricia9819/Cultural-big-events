@@ -1,0 +1,1224 @@
+/* 旅帖 TABI NOTE ── 主程式：畫面、互動、編輯器 */
+(function () {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = U.esc;
+  const S = () => Store.state;
+
+  // ---------- 圖示 ----------
+  const ICONS = {
+    back: '<path d="M15 5l-7 7 7 7"/>', chev: '<path d="M9 5l7 7-7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    more: '<circle class="f" cx="5" cy="12" r="1.7"/><circle class="f" cx="12" cy="12" r="1.7"/><circle class="f" cx="19" cy="12" r="1.7"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/>',
+    pin: '<path d="M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+    map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+    route: '<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h6a3 3 0 000-6h-4a3 3 0 010-6h6"/>',
+    plane: '<path class="f" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 00-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>',
+    passport: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10" r="3"/><path d="M9 16.5h6"/>',
+    suitcase: '<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M8 11v5M16 11v5"/>',
+    settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+    moon: '<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>',
+    upload: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>', download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    video: '<rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3"/>', check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    bag: '<path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 016 0v2"/>', list: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17"/>',
+    ticket: '<path d="M3 7h18v3a2 2 0 000 4v3H3v-3a2 2 0 000-4V7z"/><path d="M14 7.5v9" stroke-dasharray="1.5 2.5"/>',
+    ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/>',
+    share: '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>', search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+    cal: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>', grip: '<circle class="f" cx="9" cy="6" r="1.4"/><circle class="f" cx="15" cy="6" r="1.4"/><circle class="f" cx="9" cy="12" r="1.4"/><circle class="f" cx="15" cy="12" r="1.4"/><circle class="f" cx="9" cy="18" r="1.4"/><circle class="f" cx="15" cy="18" r="1.4"/>',
+    up: '<path d="M7 17L17 7M9 7h8v8"/>', down: '<path d="M7 7l10 10M17 9v8H9"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+  };
+  const icon = (n, c = '') => `<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+
+  const TRANSPORT = {
+    walk: ['🚶', '步行', 'walking'], train: ['🚃', '電車', 'transit'], subway: ['🚇', '地鐵', 'transit'], bus: ['🚌', '巴士', 'transit'],
+    shinkansen: ['🚄', '新幹線/高鐵', 'transit'], taxi: ['🚕', '計程車', 'driving'], car: ['🚗', '開車', 'driving'], ship: ['⛴️', '船', 'transit'],
+    bike: ['🚲', '單車', 'bicycling'], plane: ['✈️', '飛機', ''],
+  };
+  const CUR = { JPY: '¥', TWD: 'NT$', KRW: '₩', USD: 'US$', EUR: '€', HKD: 'HK$', THB: '฿', SGD: 'S$', GBP: '£', MYR: 'RM', VND: '₫', CNY: 'CN¥', AUD: 'A$' };
+  const money = (c) => `${CUR[c.currency] || c.currency + ' '}${Number(c.amount).toLocaleString('en-US')}`;
+
+  const ui = { homeTab: 'up', tripTab: 'plan', dayIdx: {}, ppYear: 'all', lastRoute: '' };
+
+  // ---------- 小元件：提示、底部表單 ----------
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+  function openSheet({ title, body, foot = '', cls = '', onMount, onClose }) {
+    const root = $('#sheets');
+    const wrap = document.createElement('div');
+    wrap.className = 'sheet-wrap';
+    wrap.innerHTML = `<div class="sheet-backdrop"></div><section class="sheet ${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="sheet-grab"></div>
+      <header class="sheet-head"><h3>${esc(title)}</h3><button class="icon-btn" data-close aria-label="關閉">${icon('close')}</button></header>
+      <div class="sheet-body">${body}</div>${foot ? `<footer class="sheet-foot">${foot}</footer>` : ''}</section>`;
+    root.appendChild(wrap);
+    document.body.classList.add('no-scroll');
+    requestAnimationFrame(() => wrap.classList.add('open'));
+    const close = () => {
+      wrap.classList.remove('open'); wrap.classList.add('closing');
+      setTimeout(() => { wrap.remove(); if (!$('#sheets').children.length) document.body.classList.remove('no-scroll'); onClose && onClose(); }, 280);
+    };
+    wrap.querySelector('.sheet-backdrop').onclick = close;
+    wrap.querySelector('[data-close]').onclick = close;
+    // 手機上往下拉關閉
+    const grab = wrap.querySelector('.sheet-grab'), sheet = wrap.querySelector('.sheet');
+    let sy = null;
+    grab.addEventListener('pointerdown', (e) => { sy = e.clientY; grab.setPointerCapture(e.pointerId); });
+    grab.addEventListener('pointermove', (e) => { if (sy != null) sheet.style.transform = `translateY(${Math.max(0, e.clientY - sy)}px)`; });
+    grab.addEventListener('pointerup', (e) => { const d = e.clientY - sy; sy = null; sheet.style.transform = ''; if (d > 90) close(); });
+    onMount && onMount(wrap.querySelector('.sheet'), close);
+    return close;
+  }
+  function confirmBox(msg, okText = '刪除') {
+    return new Promise((res) => {
+      let done = false;
+      const close = openSheet({
+        title: '確認', cls: 'sheet-sm', body: `<p class="confirm-msg">${esc(msg)}</p>`,
+        foot: `<button class="btn ghost" data-no>取消</button><button class="btn danger" data-yes>${esc(okText)}</button>`,
+        onMount: (el, c) => {
+          el.querySelector('[data-no]').onclick = () => { done = true; res(false); c(); };
+          el.querySelector('[data-yes]').onclick = () => { done = true; res(true); c(); };
+        },
+        onClose: () => { if (!done) res(false); },
+      });
+      return close;
+    });
+  }
+  const jelly = (name, on, label) => `<label class="jelly-row"><span>${label}</span><span class="jelly"><input type="checkbox" name="${name}" ${on ? 'checked' : ''}><i></i></span></label>`;
+
+  // ---------- 天氣（Open-Meteo，免金鑰） ----------
+  const WX = (c) => {
+    if (c === 0) return ['☀️', '晴朗']; if (c === 1) return ['🌤️', '大致晴朗']; if (c === 2) return ['⛅', '多雲']; if (c === 3) return ['☁️', '陰天'];
+    if (c === 45 || c === 48) return ['🌫️', '有霧']; if (c >= 51 && c <= 57) return ['🌦️', '毛毛雨']; if (c >= 61 && c <= 67) return ['🌧️', '下雨'];
+    if (c >= 71 && c <= 77) return ['🌨️', '下雪']; if (c >= 80 && c <= 82) return ['🌦️', '陣雨']; if (c >= 85 && c <= 86) return ['🌨️', '陣雪']; if (c >= 95) return ['⛈️', '雷雨'];
+    return ['🌡️', '—'];
+  };
+  const wxCache = {};
+  function getWeather(lat, lon) {
+    const k = `${(+lat).toFixed(2)},${(+lon).toFixed(2)}`;
+    const c = wxCache[k];
+    if (c && Date.now() - c.t < 30 * 60000) return c.p;
+    const p = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16`)
+      .then((r) => { if (!r.ok) throw new Error('weather'); return r.json(); });
+    wxCache[k] = { t: Date.now(), p }; p.catch(() => delete wxCache[k]);
+    return p;
+  }
+  async function geocode(q) {
+    q = q.trim(); if (!q) return [];
+    let res = [];
+    try {
+      const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=zh&format=json`);
+      const j = await r.json();
+      res = (j.results || []).map((x) => ({ name: x.name, sub: [x.admin1, x.country].filter(Boolean).join('・'), lat: x.latitude, lon: x.longitude, tz: x.timezone }));
+    } catch (e) { /* 離線時改用內建城市 */ }
+    const local = Object.values(window.AIRPORTS).filter((a) => a.city === q || a.city.includes(q) || q.includes(a.city));
+    const seen = new Set(res.map((r) => r.name));
+    local.forEach((a) => { if (!seen.has(a.city)) { seen.add(a.city); res.push({ name: a.city, sub: '內建城市', lat: a.lat, lon: a.lon, tz: a.tz }); } });
+    return res;
+  }
+  function weatherLink(loc) { return `https://weather.com/zh-TW/weather/tenday/l/${(+loc.lat).toFixed(3)},${(+loc.lon).toFixed(3)}`; }
+
+  async function fillWeather(el, loc, date) {
+    if (!el) return;
+    if (!loc || loc.lat == null) {
+      el.innerHTML = `<button class="wx-empty" data-act="day-loc">${icon('pin')}設定這天的所在地，顯示當地天氣</button>`; return;
+    }
+    el.innerHTML = `<div class="wx skeleton"><span></span><span></span></div>`;
+    try {
+      const w = await getWeather(loc.lat, loc.lon);
+      const [ci, ct] = WX(w.current.weather_code);
+      const di = w.daily.time.indexOf(date);
+      const dayHtml = di >= 0
+        ? `<div class="wx-day"><small>${U.fmtMD(date)} 預報</small><b>${Math.round(w.daily.temperature_2m_max[di])}° <em>/ ${Math.round(w.daily.temperature_2m_min[di])}°</em></b><small>${WX(w.daily.weather_code[di])[0]} ${WX(w.daily.weather_code[di])[1]}・降雨 ${w.daily.precipitation_probability_max[di] ?? '–'}%</small></div>`
+        : `<div class="wx-day"><small>${U.fmtMD(date)} 預報</small><b class="wx-na">${date < w.daily.time[0] ? '已過' : '尚未開放'}</b><small>${date < w.daily.time[0] ? '' : `出發前 16 天可看`}</small></div>`;
+      const strip = w.daily.time.slice(0, 7).map((d, i) => `<div class="wx-mini ${d === date ? 'on' : ''}"><small>${i === 0 ? '今天' : '週' + U.weekday(d)}</small><span>${WX(w.daily.weather_code[i])[0]}</span><b>${Math.round(w.daily.temperature_2m_max[i])}°</b><small>${Math.round(w.daily.temperature_2m_min[i])}°</small></div>`).join('');
+      el.innerHTML = `<div class="wx">
+        <div class="wx-main">
+          <div class="wx-now"><span class="wx-ico">${ci}</span><div><p class="wx-loc">${icon('pin')}${esc(loc.name || '')}・現在</p><b class="wx-temp">${Math.round(w.current.temperature_2m)}°</b><small>${ct}・體感 ${Math.round(w.current.apparent_temperature)}°・濕度 ${w.current.relative_humidity_2m}%</small></div></div>
+          ${dayHtml}
+        </div>
+        <div class="wx-strip">${strip}</div>
+        <div class="wx-foot"><button class="link-btn" data-act="day-loc">${icon('pin')}更換地點</button><a href="${weatherLink(loc)}" target="_blank" rel="noopener">完整天氣預報 ${icon('ext')}</a></div>
+      </div>`;
+    } catch (e) {
+      el.innerHTML = `<div class="wx wx-err">天氣資料暫時無法取得 <a href="${weatherLink(loc)}" target="_blank" rel="noopener">開啟天氣網站 ${icon('ext')}</a></div>`;
+    }
+  }
+
+  // ---------- 旅程狀態 ----------
+  function tripStatus(t) {
+    const today = U.todayStr();
+    if (today < t.start) { const n = U.diffDays(today, t.start); return { kind: 'up', n, label: n === 1 ? '明天出發' : `${n} 天後出發`, big: n, unit: 'DAYS' }; }
+    if (today <= t.end) { const n = U.diffDays(t.start, today) + 1; return { kind: 'now', n, label: `旅行中・第 ${n} 天`, big: n, unit: 'DAY' }; }
+    const n = U.diffDays(t.end, today); return { kind: 'past', n, label: `${n} 天前回來`, big: n, unit: 'DAYS AGO' };
+  }
+  const tripFlights = (t) => S().flights.filter((f) => f.tripId === t.id).sort((a, b) => (a.date + (a.depTime || '') < b.date + (b.depTime || '') ? -1 : 1));
+  const tripLoc = (t, day) => (day && day.location && day.location.lat != null ? day.location : t.city);
+  function findItem(t, id) {
+    for (const d of t.days) { const i = d.items.findIndex((x) => x.id === id); if (i >= 0) return { day: d, item: d.items[i], idx: i }; }
+    return null;
+  }
+  function gmapSearch(place, t) { return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place + (t && t.city && t.city.name && !place.includes(t.city.name) ? ' ' + t.city.name : ''))}`; }
+  function gmapDir(from, to, mode, t) {
+    const city = t && t.city && t.city.name ? ' ' + t.city.name : '';
+    const q = (p) => encodeURIComponent(p + (p.includes(city.trim()) ? '' : city));
+    const m = mode && TRANSPORT[mode] ? TRANSPORT[mode][2] : '';
+    return `https://www.google.com/maps/dir/?api=1${from ? `&origin=${q(from)}` : ''}&destination=${q(to)}${m ? `&travelmode=${m}` : ''}`;
+  }
+
+  // ============ 首頁 ============
+  function renderHome() {
+    const trips = S().trips;
+    const today = U.todayStr();
+    const up = trips.filter((t) => t.end >= today).sort((a, b) => (a.start < b.start ? -1 : 1));
+    const past = trips.filter((t) => t.end < today).sort((a, b) => (a.start > b.start ? -1 : 1));
+    const list = ui.homeTab === 'up' ? up : past;
+    const next = up[0];
+    $('#view').innerHTML = `
+      <header class="page-head">
+        <div><p class="eyebrow">TABI NOTE · 旅の手帖</p><h1>我的旅程</h1></div>
+        <div class="head-actions">${themeBtn()}<button class="icon-btn solid" data-act="new-trip" aria-label="新增旅程">${icon('plus')}</button></div>
+      </header>
+      ${next ? `<p class="home-lede">${tripStatus(next).kind === 'now' ? `正在<b>${esc(next.destination || next.title)}</b>旅行中，好好享受！` : `距離<b>${esc(next.destination || next.title)}</b>還有 <b class="num">${tripStatus(next).n}</b> 天`}</p>` : ''}
+      <div class="seg" role="tablist">
+        <button class="${ui.homeTab === 'up' ? 'on' : ''}" data-act="home-tab" data-v="up">即將來臨<span>${up.length}</span></button>
+        <button class="${ui.homeTab === 'past' ? 'on' : ''}" data-act="home-tab" data-v="past">已過去的旅程<span>${past.length}</span></button>
+      </div>
+      <section class="trip-grid">
+        ${list.map(tripCard).join('')}
+        ${ui.homeTab === 'up' ? `<button class="trip-card add-card" data-act="new-trip"><span class="add-plus">${icon('plus')}</span><b>新增旅程</b><small>建立卡片、匯入行程檔</small></button>` : ''}
+        ${!list.length && ui.homeTab === 'past' ? `<div class="empty">${Illust.render('generic', 'empty-ill')}<p>還沒有已結束的旅程</p></div>` : ''}
+      </section>`;
+  }
+  function tripCard(t) {
+    const st = tripStatus(t); const days = U.diffDays(t.start, t.end) + 1;
+    const fl = tripFlights(t)[0];
+    return `<a class="trip-card ${st.kind}" href="#/trip/${t.id}">
+      <div class="tc-ill">${Illust.render(t.theme || Illust.detect(t.destination + t.title))}</div>
+      <div class="tc-body">
+        <div class="tc-text">
+          <p class="eyebrow">${U.fmtDots(t.start)} — ${U.fmtMD(t.end)}・${days} 天</p>
+          <h3>${esc(t.title)}</h3>
+          <p class="tc-meta">${icon('pin')}${esc(t.destination || '未設定目的地')}${fl ? `<span class="dot-sep"></span>${icon('plane')}${esc(fl.number)}` : ''}</p>
+        </div>
+        <div class="tc-count"><b>${st.big}</b><small>${st.kind === 'up' ? '天後出發' : st.kind === 'now' ? '旅行第幾天' : '天前'}</small></div>
+      </div>
+    </a>`;
+  }
+
+  // ============ 旅程頁 ============
+  function renderTrip(id) {
+    const t = Store.trip(id);
+    if (!t) { location.hash = '#/'; return; }
+    if (ui.dayIdx[t.id] == null) {
+      const i = t.days.findIndex((d) => d.date === U.todayStr()); ui.dayIdx[t.id] = i >= 0 ? i : 0;
+    }
+    ui.dayIdx[t.id] = Math.min(ui.dayIdx[t.id], t.days.length - 1);
+    const st = tripStatus(t);
+    const fls = tripFlights(t);
+    $('#view').innerHTML = `
+      <div class="trip-hero">
+        ${Illust.render(t.theme || Illust.detect(t.destination + t.title), 'hero-ill')}
+        <div class="hero-bar">
+          <a class="icon-btn glass" href="#/" aria-label="返回">${icon('back')}</a>
+          <div class="hero-actions">
+            <button class="icon-btn glass" data-act="import" aria-label="匯入行程">${icon('upload')}</button>
+            <button class="icon-btn glass" data-act="trip-menu" aria-label="更多">${icon('more')}</button>
+          </div>
+        </div>
+      </div>
+      <div class="trip-sheet">
+        <div class="trip-title">
+          <div>
+            <p class="eyebrow">${U.fmtDots(t.start)} — ${U.fmtDots(t.end)}・${t.days.length} DAYS</p>
+            <h1>${esc(t.title)}</h1>
+            <p class="tc-meta">${icon('pin')}${esc(t.destination || '')}</p>
+          </div>
+          <div class="count-badge ${st.kind}"><b>${st.big}</b><small>${st.kind === 'up' ? '天後出發' : st.kind === 'now' ? `第 ${st.n} 天` : '天前回來'}</small></div>
+        </div>
+        <div class="fl-pair">
+          ${fls.map((f, i) => flightMini(f, fls.length === 1 ? '航班' : i === 0 ? '去程' : i === fls.length - 1 ? '回程' : '轉機')).join('')}
+          ${fls.length < 2 ? `<button class="fl-add" data-act="add-flight-trip">${icon('plus')}<span>${fls.length ? '新增回程航班' : '新增來回航班'}</span><small>輸入航班編號即可帶入</small></button>` : ''}
+        </div>
+        ${fls.length >= 2 ? `<button class="link-btn fl-more" data-act="add-flight-trip">${icon('plus')}新增航班</button>` : ''}
+        <nav class="tabs" role="tablist">
+          ${[['plan', '每日行程', 'cal'], ['shop', '必買清單', 'bag'], ['todo', '待辦清單', 'list']].map(([k, l, ic]) => `<button class="${ui.tripTab === k ? 'on' : ''}" data-act="trip-tab" data-v="${k}">${icon(ic)}${l}${k === 'shop' ? `<span class="pill-n">${t.shopping.filter((x) => !x.done).length || ''}</span>` : ''}${k === 'todo' ? `<span class="pill-n">${todoCount(t) || ''}</span>` : ''}</button>`).join('')}
+        </nav>
+        <div id="tab-body"></div>
+      </div>`;
+    renderTripTab(t);
+  }
+  function flightMini(f, tag) {
+    const x = Flights.info(f);
+    return `<button class="fl-mini" data-act="flight-detail" data-id="${f.id}">
+      <div class="flm-top"><span class="fl-tag">${tag}</span><b>${esc(f.number)}</b><small>${U.fmtMD(f.date)}（${U.weekday(f.date)}）</small></div>
+      <div class="flm-route">
+        <div><b>${esc(f.from || '—')}</b><span>${esc(f.depTime || '--:--')}</span></div>
+        <div class="flm-line"><i></i>${icon('plane')}<i></i><small>${x.duration ? U.fmtDuration(x.duration) : ''}</small></div>
+        <div class="r"><b>${esc(f.to || '—')}</b><span>${esc(f.arrTime || '--:--')}${x.arrDate !== f.date ? '<sup>+1</sup>' : ''}</span></div>
+      </div>
+    </button>`;
+  }
+  const todoCount = (t) => t.todos.filter((x) => !x.done).length + t.days.reduce((n, d) => n + d.items.filter((i) => i.booking && i.booking.need && !i.booking.done).length, 0);
+
+  function renderTripTab(t) {
+    const body = $('#tab-body'); if (!body) return;
+    if (ui.tripTab === 'plan') renderPlan(t, body);
+    else if (ui.tripTab === 'shop') renderShop(t, body);
+    else renderTodo(t, body);
+  }
+
+  // ----- 每日行程 -----
+  function renderPlan(t, body) {
+    const idx = ui.dayIdx[t.id];
+    body.innerHTML = `
+      <div class="date-strip" id="date-strip">
+        ${t.days.map((d, i) => { const dt = U.parseDate(d.date); return `<button class="date-pill ${i === idx ? 'on' : ''}" data-act="day" data-i="${i}">
+          <span class="dp-d">DAY ${i + 1}</span><b>${dt.getDate()}</b><span class="dp-w">${dt.getMonth() + 1}月・${U.weekday(d.date)}</span>${d.items.some((x) => x.mustGo) ? '<i class="dp-dot"></i>' : ''}</button>`; }).join('')}
+      </div>
+      <div class="day-viewport" id="day-viewport"><div class="day-panel" id="day-panel"></div></div>`;
+    fillDay(t, idx);
+    centerPill(false);
+    bindSwipe(t);
+  }
+  function centerPill(smooth = true) {
+    const strip = $('#date-strip'); const on = strip && strip.querySelector('.on'); if (!on) return;
+    strip.scrollTo({ left: on.offsetLeft - strip.clientWidth / 2 + on.clientWidth / 2, behavior: smooth ? 'smooth' : 'auto' });
+  }
+  function fillDay(t, idx) {
+    const panel = $('#day-panel'); const d = t.days[idx]; if (!d || !panel) return;
+    const loc = tripLoc(t, d);
+    const totals = {}; d.items.forEach((it) => (it.costs || []).forEach((c) => { totals[c.currency] = (totals[c.currency] || 0) + (+c.amount || 0); }));
+    const mustN = d.items.filter((x) => x.mustGo).length;
+    panel.dataset.date = d.date;
+    panel.innerHTML = `
+      <div class="day-head">
+        <div><p class="eyebrow">DAY ${idx + 1} · ${U.weekdayEn(d.date)}</p><h2>${U.fmtFull(d.date)}</h2></div>
+        <div class="day-sum">${d.items.length} 個行程${mustN ? `・<span class="must-mini">必去 ${mustN}</span>` : ''}</div>
+      </div>
+      <div class="wx-box" id="wx-box"></div>
+      ${Object.keys(totals).length ? `<div class="day-cost">${icon('ticket')}<span>今日預算</span>${Object.entries(totals).map(([c, a]) => `<b>${money({ currency: c, amount: a })}</b>`).join('')}</div>` : ''}
+      <ol class="timeline" id="timeline">${d.items.map((it, i) => itemRow(t, d, it, i)).join('')}</ol>
+      ${!d.items.length ? `<div class="empty small">${Illust.render(t.theme || 'generic', 'empty-ill')}<p>這天還沒有行程，新增一個或匯入檔案吧</p></div>` : ''}
+      <div class="day-actions">
+        <button class="btn primary" data-act="add-item">${icon('plus')}新增行程</button>
+        <button class="btn ghost" data-act="import">${icon('upload')}匯入檔案</button>
+        ${d.items.length > 1 ? `<button class="btn ghost" data-act="sort-time">依時間排序</button>` : ''}
+      </div>`;
+    fillWeather($('#wx-box'), loc, d.date);
+    initSortable(t, d);
+  }
+  function itemRow(t, d, it, i) {
+    const prev = d.items[i - 1];
+    const tr = TRANSPORT[it.transport];
+    const shops = t.shopping.filter((s) => s.link && s.link.itemId === it.id);
+    const place = it.place || it.title;
+    const b = it.booking || {};
+    return `<li class="tl-item ${it.mustGo ? 'must' : ''}" data-id="${it.id}">
+      <div class="tl-time">${it.time ? `<b>${esc(it.time)}</b>` : '<b class="muted">--:--</b>'}${it.endTime ? `<small>${esc(it.endTime)}</small>` : ''}</div>
+      <div class="tl-rail"><span class="tl-dot"></span></div>
+      <div class="tl-card" data-act="edit-item" data-id="${it.id}">
+        ${(tr || prev) ? `<div class="tl-transport">
+          ${tr ? `<span class="tag t-${it.transport}">${tr[0]} ${tr[1]}</span>` : `<span class="tag t-none">交通</span>`}
+          <a class="gmap" href="${gmapDir(prev ? prev.place || prev.title : '', place, it.transport, t)}" target="_blank" rel="noopener" title="Google 地圖路線${prev ? '：從 ' + esc(prev.title) : ''}" aria-label="Google 地圖路線">${icon('route')}</a>
+        </div>` : ''}
+        <div class="tl-head">
+          <h4>${esc(it.title || '未命名行程')}</h4>
+          ${it.mustGo ? `<span class="must-badge">${icon('star')}必去</span>` : ''}
+          <span class="grip" aria-hidden="true">${icon('grip')}</span>
+        </div>
+        ${place ? `<p class="tl-place"><a href="${gmapSearch(place, t)}" target="_blank" rel="noopener" class="gmap-inline" title="在 Google 地圖開啟">${icon('map')}</a>${esc(place)}</p>` : ''}
+        ${(it.costs || []).length ? `<div class="costs">${it.costs.map((c) => `<span class="cost"><em>${esc(c.label || '費用')}</em>${money(c)}</span>`).join('')}</div>` : ''}
+        ${b.need ? `<div class="book-badge ${b.done ? 'done' : ''}">${icon(b.done ? 'check' : 'ticket')}${b.done ? '已完成預約' : '需提前預約／訂票'}${b.date ? `<span>・${U.fmtMD(b.date)} ${b.done ? '' : '前'}</span>` : ''}${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener">預約連結 ${icon('ext')}</a>` : ''}</div>` : ''}
+        ${it.note ? `<p class="tl-note">${esc(it.note).replace(/\n/g, '<br>')}</p>` : ''}
+        ${it.desc ? `<details class="tl-desc"><summary>景點介紹</summary><div>${esc(it.desc).replace(/\n/g, '<br>')}</div></details>` : ''}
+        ${shops.length ? `<div class="tl-shop">${icon('bag')}${shops.map((s) => `<span class="${s.done ? 'done' : ''}">${esc(s.name)}</span>`).join('')}</div>` : ''}
+      </div>
+    </li>`;
+  }
+
+  let dragging = false;
+  function initSortable(t, d) {
+    const el = $('#timeline'); if (!el || !window.Sortable) return;
+    Sortable.create(el, {
+      animation: 280, easing: 'cubic-bezier(.34,1.36,.64,1)',
+      delay: 220, delayOnTouchOnly: true, touchStartThreshold: 6,
+      forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4,
+      filter: 'a, summary, .tl-desc div', preventOnFilter: false,
+      fallbackClass: 'drag-lift', ghostClass: 'drag-ghost', chosenClass: 'drag-chosen',
+      onStart: () => { dragging = true; if (navigator.vibrate) navigator.vibrate(12); },
+      onEnd: () => {
+        setTimeout(() => { dragging = false; }, 50);
+        const order = $$('.tl-item', el).map((li) => li.dataset.id);
+        d.items.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+        Store.save(true);
+        // 重新整理交通連結（前後順序改變）
+        $$('.tl-item', el).forEach((li, i) => { const nl = document.createElement('div'); nl.innerHTML = itemRow(t, d, d.items[i], i); li.replaceWith(nl.firstElementChild); });
+      },
+    });
+  }
+
+  function goDay(t, idx, dir) {
+    if (idx < 0 || idx >= t.days.length || idx === ui.dayIdx[t.id]) return;
+    dir = dir || (idx > ui.dayIdx[t.id] ? 1 : -1);
+    ui.dayIdx[t.id] = idx;
+    $$('.date-pill').forEach((p, i) => p.classList.toggle('on', i === idx));
+    const on = $('.date-pill.on'); if (on) { on.classList.remove('pop'); void on.offsetWidth; on.classList.add('pop'); }
+    centerPill(true);
+    const panel = $('#day-panel');
+    panel.style.transition = 'transform .16s ease-in, opacity .16s';
+    panel.style.transform = `translateX(${-dir * 40}%)`; panel.style.opacity = '0';
+    setTimeout(() => {
+      panel.style.transition = 'none'; panel.style.transform = ''; panel.style.opacity = '';
+      fillDay(t, idx);
+      panel.classList.remove('in-l', 'in-r'); void panel.offsetWidth;
+      panel.classList.add(dir > 0 ? 'in-r' : 'in-l');
+    }, 160);
+  }
+
+  function bindSwipe(t) {
+    const vp = $('#day-viewport'); if (!vp) return;
+    let sx = 0, sy = 0, dx = 0, active = false, horiz = false, st = 0;
+    vp.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      sx = e.clientX; sy = e.clientY; dx = 0; active = true; horiz = false; st = Date.now();
+    });
+    vp.addEventListener('pointermove', (e) => {
+      if (!active || dragging) return;
+      const mx = e.clientX - sx, my = e.clientY - sy;
+      if (!horiz) { if (Math.abs(mx) > 12 && Math.abs(mx) > Math.abs(my) * 1.3) horiz = true; else if (Math.abs(my) > 12) { active = false; return; } else return; }
+      dx = mx; const i = ui.dayIdx[t.id];
+      const edge = (i === 0 && dx > 0) || (i === t.days.length - 1 && dx < 0);
+      const panel = $('#day-panel'); panel.style.transition = 'none';
+      panel.style.transform = `translateX(${edge ? dx * 0.25 : dx * 0.9}px) rotate(${dx * 0.004}deg)`;
+    });
+    const end = () => {
+      if (!active) return; active = false;
+      const panel = $('#day-panel'); if (!horiz || dragging) { panel.style.transform = ''; return; }
+      const v = Math.abs(dx) / Math.max(1, Date.now() - st);
+      const i = ui.dayIdx[t.id];
+      if ((Math.abs(dx) > 70 || v > 0.5) && ((dx < 0 && i < t.days.length - 1) || (dx > 0 && i > 0))) goDay(t, dx < 0 ? i + 1 : i - 1, dx < 0 ? 1 : -1);
+      else { panel.style.transition = 'transform .45s cubic-bezier(.34,1.56,.64,1)'; panel.style.transform = ''; }
+    };
+    vp.addEventListener('pointerup', end); vp.addEventListener('pointercancel', end);
+  }
+
+  // ----- 必買清單 -----
+  function shopLinkLabel(t, link) {
+    if (!link) return '';
+    const di = t.days.findIndex((d) => d.date === link.date); if (di < 0) return '';
+    const it = link.itemId ? t.days[di].items.find((x) => x.id === link.itemId) : null;
+    return `D${di + 1} ${U.fmtMD(link.date)}${it ? '・' + it.title : ''}`;
+  }
+  function renderShop(t, body) {
+    const done = t.shopping.filter((s) => s.done).length;
+    const groups = {};
+    t.shopping.forEach((s) => { const k = s.link && t.days.some((d) => d.date === s.link.date) ? s.link.date : '_'; (groups[k] = groups[k] || []).push(s); });
+    const keys = Object.keys(groups).sort();
+    body.innerHTML = `
+      <div class="list-head">
+        <div><p class="eyebrow">SHOPPING LIST</p><h2>必買清單</h2></div>
+        <div class="progress"><span style="--p:${t.shopping.length ? done / t.shopping.length * 100 : 0}%"></span><small>已買 ${done}/${t.shopping.length}</small></div>
+      </div>
+      <form class="quick-add" data-form="shop-add"><input name="name" placeholder="想買什麼？例如：合利他命、抹茶" autocomplete="off"><button class="btn primary" aria-label="新增">${icon('plus')}</button></form>
+      ${keys.map((k) => `<section class="group">
+        <h5>${k === '_' ? '未指定地點' : `${icon('pin')}DAY ${t.days.findIndex((d) => d.date === k) + 1}・${U.fmtMD(k)}（${U.weekday(k)}）`}</h5>
+        <ul class="check-list">${groups[k].sort((a, b) => a.done - b.done).map((s) => `<li class="${s.done ? 'done' : ''}">
+          <button class="chk ${s.done ? 'on' : ''}" data-act="shop-toggle" data-id="${s.id}" aria-label="已買">${icon('check')}</button>
+          <div class="cl-main" data-act="shop-edit" data-id="${s.id}">
+            <b>${esc(s.name)}</b>
+            <small>${[s.qty && '數量 ' + s.qty, s.price, s.note].filter(Boolean).map(esc).join('・')}</small>
+            ${s.link ? `<button class="link-chip" data-act="goto-item" data-date="${s.link.date}" data-id="${s.link.itemId || ''}">${icon('pin')}${esc(shopLinkLabel(t, s.link))}</button>` : ''}
+          </div>
+          <button class="icon-btn sm" data-act="shop-del" data-id="${s.id}" aria-label="刪除">${icon('trash')}</button>
+        </li>`).join('')}</ul></section>`).join('')}
+      ${!t.shopping.length ? `<div class="empty small"><p>還沒有必買的東西，輸入名稱就能新增，也可以連結到某天的景點</p></div>` : ''}`;
+  }
+  function shopEditor(t, s) {
+    const isNew = !s; s = s || { id: U.uid(), name: '', qty: '', price: '', note: '', done: false, link: null };
+    const val = s.link ? `${s.link.date}|${s.link.itemId || ''}` : '';
+    const opts = t.days.map((d, i) => `<optgroup label="DAY ${i + 1}・${U.fmtMD(d.date)}（${U.weekday(d.date)}）"><option value="${d.date}|" ${val === d.date + '|' ? 'selected' : ''}>DAY ${i + 1} 整天</option>${d.items.map((it) => `<option value="${d.date}|${it.id}" ${val === d.date + '|' + it.id ? 'selected' : ''}>${esc((it.time ? it.time + ' ' : '') + it.title)}</option>`).join('')}</optgroup>`).join('');
+    openSheet({
+      title: isNew ? '新增必買' : '編輯必買',
+      body: `<form class="form" id="shop-form">
+        <label class="field"><span>品名</span><input name="name" required value="${esc(s.name)}" placeholder="例如：東京香蕉"></label>
+        <div class="row2"><label class="field"><span>數量</span><input name="qty" value="${esc(s.qty)}" placeholder="2 盒"></label><label class="field"><span>預估價格</span><input name="price" value="${esc(s.price)}" placeholder="¥1,200"></label></div>
+        <label class="field"><span>連結到行程地點</span><select name="link"><option value="">不指定</option>${opts}</select></label>
+        <label class="field"><span>備註</span><textarea name="note" rows="2" placeholder="幫朋友代購、哪間店比較便宜…">${esc(s.note)}</textarea></label>
+      </form>`,
+      foot: `${isNew ? '' : '<button class="btn ghost danger-text" data-del>刪除</button>'}<button class="btn primary" data-save>儲存</button>`,
+      onMount: (el, close) => {
+        const f = el.querySelector('form');
+        const save = () => {
+          if (!f.name.value.trim()) { f.name.focus(); return; }
+          s.name = f.name.value.trim(); s.qty = f.qty.value.trim(); s.price = f.price.value.trim(); s.note = f.note.value.trim();
+          const [date, itemId] = f.link.value ? f.link.value.split('|') : [];
+          s.link = date ? { date, itemId: itemId || null } : null;
+          if (isNew) t.shopping.push(s);
+          Store.save(true); close(); refreshTrip(t);
+        };
+        el.querySelector('[data-save]').onclick = save; f.onsubmit = (e) => { e.preventDefault(); save(); };
+        const del = el.querySelector('[data-del]'); if (del) del.onclick = () => { t.shopping = t.shopping.filter((x) => x.id !== s.id); Store.save(true); close(); refreshTrip(t); };
+      },
+    });
+  }
+
+  // ----- 待辦清單 -----
+  function renderTodo(t, body) {
+    const books = [];
+    t.days.forEach((d, di) => d.items.forEach((it) => { if (it.booking && it.booking.need) books.push({ d, di, it }); }));
+    books.sort((a, b) => ((a.it.booking.date || a.d.date) < (b.it.booking.date || b.d.date) ? -1 : 1));
+    const today = U.todayStr();
+    body.innerHTML = `
+      <div class="list-head"><div><p class="eyebrow">TO DO</p><h2>待辦清單</h2></div><div class="progress"><span style="--p:${(() => { const all = books.length + t.todos.length; const dn = books.filter((b) => b.it.booking.done).length + t.todos.filter((x) => x.done).length; return all ? dn / all * 100 : 0; })()}%"></span><small>剩 ${todoCount(t)} 項</small></div></div>
+      <section class="group">
+        <h5>${icon('ticket')}需要提前預約／訂票</h5>
+        ${books.length ? `<ul class="check-list">${books.map(({ d, di, it }) => {
+          const b = it.booking; const left = b.date ? U.diffDays(today, b.date) : null;
+          return `<li class="${b.done ? 'done' : ''}">
+            <button class="chk ${b.done ? 'on' : ''}" data-act="book-toggle" data-id="${it.id}" aria-label="完成預約">${icon('check')}</button>
+            <div class="cl-main" data-act="goto-item" data-date="${d.date}" data-id="${it.id}">
+              <b>${esc(it.title)}</b>
+              <small>DAY ${di + 1}・${U.fmtMD(d.date)} ${esc(it.time || '')}${b.date ? `・預約日 ${U.fmtMD(b.date)}` : ''}</small>
+              ${!b.done && left != null ? `<span class="due ${left < 0 ? 'over' : left <= 7 ? 'soon' : ''}">${left < 0 ? `已過 ${-left} 天` : left === 0 ? '今天要預約' : `還有 ${left} 天`}</span>` : ''}
+            </div>
+            ${b.url ? `<a class="icon-btn sm" href="${esc(b.url)}" target="_blank" rel="noopener" aria-label="預約網址">${icon('ext')}</a>` : ''}
+          </li>`; }).join('')}</ul>` : `<p class="hint">在行程裡打開「需要提前預約／訂票」開關，就會自動出現在這裡。</p>`}
+      </section>
+      <section class="group">
+        <h5>${icon('list')}行前待辦</h5>
+        <form class="quick-add" data-form="todo-add"><input name="text" placeholder="例如：換日圓、買網卡、填入境資料" autocomplete="off"><button class="btn primary" aria-label="新增">${icon('plus')}</button></form>
+        <ul class="check-list">${t.todos.slice().sort((a, b) => a.done - b.done).map((x) => `<li class="${x.done ? 'done' : ''}">
+          <button class="chk ${x.done ? 'on' : ''}" data-act="todo-toggle" data-id="${x.id}" aria-label="完成">${icon('check')}</button>
+          <div class="cl-main" data-act="todo-edit" data-id="${x.id}"><b>${esc(x.text)}</b>${x.due ? `<small>${U.fmtMD(x.due)} 前</small>` : ''}</div>
+          <button class="icon-btn sm" data-act="todo-del" data-id="${x.id}" aria-label="刪除">${icon('trash')}</button>
+        </li>`).join('')}</ul>
+      </section>`;
+  }
+  function todoEditor(t, x) {
+    openSheet({
+      title: '編輯待辦',
+      body: `<form class="form"><label class="field"><span>內容</span><input name="text" value="${esc(x.text)}" required></label><label class="field"><span>期限（選填）</span><input type="date" name="due" value="${esc(x.due || '')}"></label></form>`,
+      foot: `<button class="btn ghost danger-text" data-del>刪除</button><button class="btn primary" data-save>儲存</button>`,
+      onMount: (el, close) => {
+        const f = el.querySelector('form');
+        const save = () => { x.text = f.text.value.trim() || x.text; x.due = f.due.value; Store.save(true); close(); refreshTrip(t); };
+        el.querySelector('[data-save]').onclick = save; f.onsubmit = (e) => { e.preventDefault(); save(); };
+        el.querySelector('[data-del]').onclick = () => { t.todos = t.todos.filter((y) => y.id !== x.id); Store.save(true); close(); refreshTrip(t); };
+      },
+    });
+  }
+
+  function refreshTrip(t) {
+    // 只更新頁籤數字與目前頁籤內容
+    const y = window.scrollY;
+    renderTrip(t.id);
+    window.scrollTo(0, y);
+  }
+
+  // ----- 行程點編輯 -----
+  function itemEditor(t, day, it) {
+    const isNew = !it;
+    it = it ? JSON.parse(JSON.stringify(it)) : { id: U.uid(), time: '', endTime: '', title: '', place: '', transport: '', mustGo: false, costs: [], note: '', desc: '', booking: { need: false, date: '', url: '', done: false } };
+    it.booking = Object.assign({ need: false, date: '', url: '', done: false }, it.booking || {});
+    const costRow = (c = { label: '', amount: '', currency: 'JPY' }) => `<div class="cost-row"><input name="clabel" placeholder="項目（門票）" value="${esc(c.label)}"><input name="camount" inputmode="decimal" placeholder="金額" value="${esc(c.amount)}"><select name="ccur">${Object.keys(CUR).map((k) => `<option value="${k}" ${c.currency === k ? 'selected' : ''}>${k}</option>`).join('')}</select><button type="button" class="icon-btn sm" data-rm-cost aria-label="移除">${icon('close')}</button></div>`;
+    openSheet({
+      title: isNew ? '新增行程' : '編輯行程', cls: 'sheet-lg',
+      body: `<form class="form" id="item-form">
+        <label class="field"><span>行程名稱</span><input name="title" required value="${esc(it.title)}" placeholder="例如：淺草寺・雷門"></label>
+        <div class="row2"><label class="field"><span>開始時間</span><input type="time" name="time" value="${esc(it.time)}"></label><label class="field"><span>結束時間</span><input type="time" name="endTime" value="${esc(it.endTime)}"></label></div>
+        <label class="field"><span>地點／地址（用於 Google 地圖）</span><input name="place" value="${esc(it.place)}" placeholder="浅草寺 或 完整地址"></label>
+        <div class="field"><span>怎麼到這裡</span><div class="chips" id="tr-chips">${Object.entries(TRANSPORT).map(([k, v]) => `<button type="button" class="chip t-${k} ${it.transport === k ? 'on' : ''}" data-tr="${k}">${v[0]} ${v[1]}</button>`).join('')}</div><small class="hint">不選的話，Google 地圖會自動推薦最方便的方式</small></div>
+        ${jelly('mustGo', it.mustGo, '⭐ 標記為「必去」')}
+        <div class="field"><span>費用／門票</span><div id="cost-list">${(it.costs.length ? it.costs : []).map(costRow).join('')}</div><button type="button" class="link-btn" data-add-cost>${icon('plus')}新增一筆費用</button></div>
+        <label class="field"><span>備註</span><textarea name="note" rows="3" placeholder="營業時間、注意事項…">${esc(it.note)}</textarea></label>
+        <label class="field"><span>景點介紹（點擊才展開）</span><textarea name="desc" rows="3" placeholder="比較長的介紹放這裡">${esc(it.desc)}</textarea></label>
+        <div class="book-box ${it.booking.need ? 'open' : ''}">
+          ${jelly('bookNeed', it.booking.need, '🎫 需要提前預約／訂票？')}
+          <div class="book-fields">
+            <div class="row2"><label class="field"><span>預約／開賣日期</span><input type="date" name="bookDate" value="${esc(it.booking.date)}"></label>
+            <label class="field"><span>狀態</span><label class="mini-check"><input type="checkbox" name="bookDone" ${it.booking.done ? 'checked' : ''}> 已完成預約</label></label></div>
+            <label class="field"><span>預約網址</span><input type="url" name="bookUrl" value="${esc(it.booking.url)}" placeholder="https://"></label>
+          </div>
+        </div>
+        <label class="field"><span>日期</span><select name="date">${t.days.map((d, i) => `<option value="${d.date}" ${d.date === day.date ? 'selected' : ''}>DAY ${i + 1}・${U.fmtMD(d.date)}（${U.weekday(d.date)}）</option>`).join('')}</select></label>
+      </form>`,
+      foot: `${isNew ? '' : '<button class="btn ghost danger-text" data-del>刪除</button>'}<button class="btn primary" data-save>儲存</button>`,
+      onMount: (el, close) => {
+        const f = el.querySelector('form');
+        el.querySelector('#tr-chips').onclick = (e) => { const b = e.target.closest('[data-tr]'); if (!b) return; const on = b.classList.contains('on'); $$('.chip', el).forEach((c) => c.classList.remove('on')); if (!on) b.classList.add('on'); };
+        el.querySelector('[data-add-cost]').onclick = () => { el.querySelector('#cost-list').insertAdjacentHTML('beforeend', costRow({ label: '門票', amount: '', currency: (t.costCurrency || 'JPY') })); };
+        el.querySelector('#cost-list').onclick = (e) => { const b = e.target.closest('[data-rm-cost]'); if (b) b.parentElement.remove(); };
+        f.bookNeed.onchange = () => el.querySelector('.book-box').classList.toggle('open', f.bookNeed.checked);
+        const save = () => {
+          if (!f.title.value.trim()) { f.title.focus(); toast('請輸入行程名稱'); return; }
+          it.title = f.title.value.trim(); it.time = f.time.value; it.endTime = f.endTime.value; it.place = f.place.value.trim();
+          const on = el.querySelector('#tr-chips .on'); it.transport = on ? on.dataset.tr : '';
+          it.mustGo = f.mustGo.checked; it.note = f.note.value.trim(); it.desc = f.desc.value.trim();
+          it.costs = $$('.cost-row', el).map((r) => ({ label: r.querySelector('[name=clabel]').value.trim(), amount: parseFloat(r.querySelector('[name=camount]').value.replace(/,/g, '')), currency: r.querySelector('[name=ccur]').value })).filter((c) => c.amount);
+          if (it.costs[0]) t.costCurrency = it.costs[0].currency;
+          it.booking = { need: f.bookNeed.checked, date: f.bookDate.value, url: f.bookUrl.value.trim(), done: f.bookDone.checked };
+          const target = t.days.find((d) => d.date === f.date.value) || day;
+          const old = findItem(t, it.id);
+          if (old) {
+            if (old.day === target) old.day.items[old.idx] = it;
+            else { old.day.items.splice(old.idx, 1); insertByTime(target, it); t.shopping.forEach((s) => { if (s.link && s.link.itemId === it.id) s.link.date = target.date; }); }
+          } else insertByTime(target, it);
+          Store.save(true); close();
+          ui.dayIdx[t.id] = t.days.indexOf(target);
+          refreshTrip(t); flashItem(it.id);
+        };
+        el.querySelector('[data-save]').onclick = save; f.onsubmit = (e) => { e.preventDefault(); save(); };
+        const del = el.querySelector('[data-del]');
+        if (del) del.onclick = async () => {
+          if (!(await confirmBox(`刪除「${it.title}」？`))) return;
+          const o = findItem(t, it.id); if (o) o.day.items.splice(o.idx, 1);
+          t.shopping.forEach((s) => { if (s.link && s.link.itemId === it.id) s.link.itemId = null; });
+          Store.save(true); close(); refreshTrip(t);
+        };
+        if (isNew) setTimeout(() => f.title.focus(), 300);
+      },
+    });
+  }
+  function insertByTime(day, it) {
+    if (!it.time) { day.items.push(it); return; }
+    const i = day.items.findIndex((x) => x.time && x.time > it.time);
+    if (i < 0) day.items.push(it); else day.items.splice(i, 0, it);
+  }
+  function flashItem(id) {
+    setTimeout(() => { const li = $(`.tl-item[data-id="${id}"]`); if (li) { li.scrollIntoView({ behavior: 'smooth', block: 'center' }); li.classList.add('flash'); setTimeout(() => li.classList.remove('flash'), 1600); } }, 380);
+  }
+
+  // ----- 旅程編輯 -----
+  function tripEditor(t) {
+    const isNew = !t;
+    const today = U.todayStr();
+    t = t || { id: U.uid(), title: '', destination: '', theme: '', start: U.addDays(today, 30), end: U.addDays(today, 34), city: null, days: [], shopping: [], todos: [], createdAt: Date.now() };
+    let theme = t.theme || '';
+    openSheet({
+      title: isNew ? '新增旅程' : '編輯旅程', cls: 'sheet-lg',
+      body: `<form class="form" id="trip-form">
+        <div class="trip-preview" id="trip-preview">${Illust.render(theme || Illust.detect(t.destination + t.title))}</div>
+        <label class="field"><span>旅程標題</span><input name="title" required value="${esc(t.title)}" placeholder="例如：京都賞楓五日"></label>
+        <label class="field"><span>目的地城市（用來顯示天氣、選插圖）</span><input name="destination" value="${esc(t.destination)}" placeholder="例如：京都"></label>
+        <div class="row2"><label class="field"><span>出發日</span><input type="date" name="start" required value="${t.start}"></label><label class="field"><span>回程日</span><input type="date" name="end" required value="${t.end}"></label></div>
+        <div class="field"><span>插圖主題</span><div class="theme-grid">
+          <button type="button" class="theme-opt ${!theme ? 'on' : ''}" data-theme=""><span class="auto">AUTO</span><small>依目的地</small></button>
+          ${Illust.THEMES.map(([k, l]) => `<button type="button" class="theme-opt ${theme === k ? 'on' : ''}" data-theme="${k}">${Illust.render(k, 'mini')}<small>${l}</small></button>`).join('')}
+        </div></div>
+      </form>`,
+      foot: `<button class="btn primary wide" data-save>${isNew ? '建立旅程' : '儲存'}</button>`,
+      onMount: (el, close) => {
+        const f = el.querySelector('form');
+        const preview = () => { $('#trip-preview', el).innerHTML = Illust.render(theme || Illust.detect(f.destination.value + f.title.value)); };
+        f.destination.oninput = f.title.oninput = () => { if (!theme) preview(); };
+        el.querySelector('.theme-grid').onclick = (e) => { const b = e.target.closest('[data-theme]'); if (!b) return; theme = b.dataset.theme; $$('.theme-opt', el).forEach((x) => x.classList.toggle('on', x === b)); preview(); };
+        f.start.onchange = () => { if (f.end.value < f.start.value) f.end.value = U.addDays(f.start.value, 3); };
+        el.querySelector('[data-save]').onclick = async () => {
+          if (!f.title.value.trim()) { f.title.focus(); toast('請輸入旅程標題'); return; }
+          if (f.end.value < f.start.value) { toast('回程日不能早於出發日'); return; }
+          if (U.diffDays(f.start.value, f.end.value) > 90) { toast('旅程最長 90 天'); return; }
+          const destChanged = f.destination.value.trim() !== t.destination;
+          t.title = f.title.value.trim(); t.destination = f.destination.value.trim(); t.start = f.start.value; t.end = f.end.value; t.theme = theme;
+          if (t.destination && (destChanged || !t.city)) {
+            const r = await geocode(t.destination);
+            if (r[0]) t.city = { name: t.destination, lat: r[0].lat, lon: r[0].lon, tz: r[0].tz };
+          }
+          Store.syncDays(t);
+          if (isNew) S().trips.push(t);
+          Store.save(true); close();
+          if (isNew) location.hash = `#/trip/${t.id}`; else refreshTrip(t);
+        };
+      },
+    });
+  }
+  function locPicker(t, day) {
+    openSheet({
+      title: '這天的所在地',
+      body: `<form class="form" id="loc-form"><div class="search-row"><input name="q" placeholder="輸入城市，例如：箱根、京都" value="${esc((day.location && day.location.name) || (t.city && t.city.name) || '')}"><button class="btn primary">${icon('search')}</button></div></form>
+        <ul class="pick-list" id="loc-res"></ul>
+        ${day.location ? `<button class="link-btn" data-reset>改回旅程目的地（${esc(t.city ? t.city.name : '')}）</button>` : ''}`,
+      onMount: (el, close) => {
+        const f = el.querySelector('form'); const ul = el.querySelector('#loc-res');
+        const search = async () => {
+          ul.innerHTML = '<li class="muted">搜尋中…</li>';
+          const r = await geocode(f.q.value);
+          ul.innerHTML = r.length ? r.map((x, i) => `<li><button data-i="${i}"><b>${esc(x.name)}</b><small>${esc(x.sub)}</small></button></li>`).join('') : '<li class="muted">找不到這個地點</li>';
+          ul.onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; const x = r[+b.dataset.i]; day.location = { name: x.name, lat: x.lat, lon: x.lon, tz: x.tz }; if (!t.city) t.city = Object.assign({}, day.location); Store.save(true); close(); fillDay(t, ui.dayIdx[t.id]); };
+        };
+        f.onsubmit = (e) => { e.preventDefault(); search(); };
+        const rs = el.querySelector('[data-reset]'); if (rs) rs.onclick = () => { day.location = null; Store.save(true); close(); fillDay(t, ui.dayIdx[t.id]); };
+        search();
+      },
+    });
+  }
+
+  // ----- 匯入行程檔 -----
+  function importSheet(t) {
+    const day = t.days[ui.dayIdx[t.id]] || t.days[0];
+    let parsed = null;
+    openSheet({
+      title: '匯入行程檔案', cls: 'sheet-lg',
+      body: `<div class="drop" id="drop">
+          ${icon('upload', 'big')}<b>選擇或拖曳檔案</b><small>支援 Excel / CSV / Word / PDF / TXT / Markdown / JSON</small>
+          <input type="file" id="imp-file" accept=".txt,.md,.csv,.tsv,.json,.xlsx,.xls,.ods,.docx,.pdf,text/*">
+        </div>
+        <details class="tip"><summary>檔案怎麼寫最好辨識？</summary><pre>Day 1 1/17 東京
+12:35 搭機 CI104 前往成田
+16:35 抵達成田機場
+17:30 京成 Skyliner 到上野 ¥2,580
+- 備註：可以用 Suica
+
+Day 2 1/18
+09:00 淺草寺 ★必去
+  介紹：東京最古老的寺院…（長文會收在「景點介紹」）
+11:30 晴空塔 門票 ¥2,400
+  預約：1/10 開放 https://www.tokyo-skytree.jp/</pre>
+        <p>Excel / CSV 第一列放欄位名稱：日期、時間、行程、地點、交通、費用、備註、介紹、必去、預約。</p></details>
+        <div class="paste"><span>或直接貼上文字</span><textarea id="imp-text" rows="4" placeholder="把聊天紀錄、筆記裡的行程貼在這裡"></textarea><button class="btn ghost" data-parse-text>解析文字</button></div>
+        <div id="imp-preview"></div>`,
+      foot: `<button class="btn ghost" data-mode="replace" disabled>取代同日行程</button><button class="btn primary" data-mode="append" disabled>加入行程</button>`,
+      onMount: (el, close) => {
+        const pv = el.querySelector('#imp-preview');
+        const show = (days) => {
+          parsed = days;
+          const n = days.reduce((a, d) => a + d.items.length, 0);
+          if (!n) { pv.innerHTML = '<p class="warn">沒有辨識到行程，請確認每行開頭有時間（例如 09:00），或使用表格欄位。</p>'; $$('[data-mode]', el).forEach((b) => (b.disabled = true)); return; }
+          pv.innerHTML = `<div class="imp-sum"><b>辨識到 ${days.length} 天、${n} 個行程</b>${days.some((d) => d.date || d.index) ? '' : `<small>沒有日期標題，會放進 DAY ${ui.dayIdx[t.id] + 1}（${U.fmtMD(day.date)}）</small>`}</div>
+            ${days.map((d, i) => `<div class="imp-day"><h6>${d.date ? U.fmtMD(d.date) + `（${U.weekday(d.date)}）` : d.index ? 'DAY ' + d.index : `第 ${i + 1} 段`} ${esc(d.location || '')}</h6><ul>${d.items.map((it) => `<li><b>${esc(it.time || '--:--')}</b> ${esc(it.title)} ${it.mustGo ? '<span class="must-badge sm">必去</span>' : ''}${it.costs.map((c) => `<span class="cost sm">${money(c)}</span>`).join('')}${it.booking.need ? '<span class="cost sm">需預約</span>' : ''}</li>`).join('')}</ul></div>`).join('')}`;
+          $$('[data-mode]', el).forEach((b) => (b.disabled = false));
+        };
+        const handle = async (file) => {
+          pv.innerHTML = '<p class="muted">讀取中…</p>';
+          try { show(await Importer.readFile(file, t)); } catch (e) { pv.innerHTML = `<p class="warn">讀取失敗：${esc(e.message)}</p>`; }
+        };
+        el.querySelector('#imp-file').onchange = (e) => e.target.files[0] && handle(e.target.files[0]);
+        const drop = el.querySelector('#drop');
+        drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+        drop.ondragleave = () => drop.classList.remove('over');
+        drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) handle(e.dataTransfer.files[0]); };
+        el.querySelector('[data-parse-text]').onclick = () => show(Importer.parseText(el.querySelector('#imp-text').value, t));
+        $$('[data-mode]', el).forEach((b) => (b.onclick = () => {
+          if (!parsed) return;
+          const r = Importer.mergeIntoTrip(t, parsed, b.dataset.mode, day.date);
+          Store.save(true); close(); refreshTrip(t); toast(`已匯入 ${r.added} 個行程到 ${r.days} 天`);
+        }));
+      },
+    });
+  }
+
+  function exportTripText(t) {
+    let s = `${t.title}\n${t.start} ~ ${t.end}\n\n`;
+    t.days.forEach((d, i) => {
+      s += `Day ${i + 1} ${U.fmtMD(d.date)}（${U.weekday(d.date)}）${d.location ? ' ' + d.location.name : ''}\n`;
+      d.items.forEach((it) => {
+        s += `${it.time || ''}${it.endTime ? '-' + it.endTime : ''} ${it.title}${it.mustGo ? ' ★必去' : ''}\n`;
+        if (it.place && it.place !== it.title) s += `  地址：${it.place}\n`;
+        if (it.transport) s += `  交通：${TRANSPORT[it.transport][1]}\n`;
+        it.costs.forEach((c) => { s += `  ${c.label || '費用'}：${money(c)}\n`; });
+        if (it.booking.need) s += `  預約：${it.booking.date || ''} ${it.booking.url || ''}\n`;
+        if (it.note) s += it.note.split('\n').map((l) => `  備註：${l}\n`).join('');
+        if (it.desc) s += `  介紹：${it.desc.replace(/\n/g, ' ')}\n`;
+      });
+      s += '\n';
+    });
+    download(`${t.title}.txt`, s, 'text/plain');
+  }
+  function download(name, text, type) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' })); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function tripMenu(t) {
+    openSheet({
+      title: t.title, cls: 'sheet-sm',
+      body: `<div class="menu">
+        <button data-m="edit">${icon('edit')}編輯旅程（標題、日期、插圖）</button>
+        <button data-m="import">${icon('upload')}匯入行程檔案</button>
+        <button data-m="flight">${icon('plane')}新增航班</button>
+        <button data-m="export">${icon('download')}匯出行程文字檔</button>
+        <button data-m="del" class="danger-text">${icon('trash')}刪除旅程</button></div>`,
+      onMount: (el, close) => {
+        el.querySelector('.menu').onclick = async (e) => {
+          const b = e.target.closest('[data-m]'); if (!b) return; close();
+          const m = b.dataset.m;
+          setTimeout(async () => {
+            if (m === 'edit') tripEditor(t);
+            if (m === 'import') importSheet(t);
+            if (m === 'flight') flightEditor(null, { tripId: t.id, date: t.start });
+            if (m === 'export') exportTripText(t);
+            if (m === 'del' && (await confirmBox(`確定刪除「${t.title}」？行程、必買與待辦都會一起刪除，航班會保留在飛行護照。`))) {
+              S().trips = S().trips.filter((x) => x.id !== t.id); S().flights.forEach((f) => { if (f.tripId === t.id) f.tripId = null; });
+              Store.save(true); location.hash = '#/';
+            }
+          }, 300);
+        };
+      },
+    });
+  }
+
+  // ============ 飛行護照 ============
+  const fmtLong = (min) => { if (!min) return '0h'; const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = Math.round(min % 60); return d ? `${d}d ${h}h` : `${h}h ${m}m`; };
+  const airlineName = (f) => f.airlineName || window.AIRLINES[f.airline] || f.airline || '';
+  const cityOf = (code) => { const a = Store.airport(code); return a ? a.city : code || '—'; };
+  const alBadge = (code) => `<span class="al-badge al-${(code || 'xx').toLowerCase()}">${esc(code || '✈')}</span>`;
+
+  function renderPassport() {
+    const all = S().flights.slice().sort((a, b) => (a.date + a.depTime < b.date + b.depTime ? -1 : 1));
+    const infos = new Map(all.map((f) => [f.id, Flights.info(f)]));
+    const upcoming = all.filter((f) => !infos.get(f.id).past);
+    const past = all.filter((f) => infos.get(f.id).past).reverse();
+    const years = [...new Set(all.map((f) => f.date.slice(0, 4)))].sort().reverse();
+    if (ui.ppYear !== 'all' && !years.includes(ui.ppYear)) ui.ppYear = 'all';
+    const inYear = (f) => ui.ppYear === 'all' || f.date.startsWith(ui.ppYear);
+    const sel = past.filter(inYear);
+    const st = Flights.stats(sel);
+    const upSel = upcoming.filter(inYear).length;
+    const label = ui.ppYear === 'all' ? 'ALL-TIME' : ui.ppYear;
+    $('#view').innerHTML = `
+      <header class="page-head">
+        <div><p class="eyebrow">FLIGHT PASSPORT</p><h1>飛行護照</h1></div>
+        <div class="head-actions">${themeBtn()}<button class="icon-btn" data-act="scan" aria-label="錄影辨識">${icon('video')}</button><button class="icon-btn solid" data-act="add-flight" aria-label="新增航班">${icon('plus')}</button></div>
+      </header>
+
+      <section class="pp-section">
+        <h5 class="sec-title">即將起飛<span>${upcoming.length}</span></h5>
+        ${upcoming.length ? `<div class="up-list">${upcoming.map((f) => upRow(f, infos.get(f.id))).join('')}</div>` : `<div class="empty small"><p>沒有即將起飛的航班。按右上角 ＋ 輸入航班編號就能帶入資訊。</p></div>`}
+      </section>
+
+      <div class="year-tabs">${['all', ...years].map((y) => `<button class="${ui.ppYear === y ? 'on' : ''}" data-act="pp-year" data-v="${y}">${y === 'all' ? '全部時間' : y}</button>`).join('')}</div>
+
+      <section class="pp-card passport">
+        <div class="pp-card-head"><div><h3>${label} 飛行護照</h3><p class="pp-sub">${icon('passport')}PASSPORT・護照・パスポート</p></div><button class="icon-btn glass" data-act="share-stats" aria-label="分享">${icon('share')}</button></div>
+        <div class="pp-grid">
+          <div class="pp-stat"><small>FLIGHTS 航班</small><b>${st.count}</b><em>${st.longHaul} 長程</em></div>
+          <div class="pp-stat wide"><small>DISTANCE 距離</small><b>${U.fmtNum(st.distance)}<i> km</i></b><em>繞地球 ${(st.distance / 40075).toFixed(1)} 圈</em></div>
+          <div class="pp-stat"><small>FLIGHT TIME</small><b>${fmtLong(st.minutes)}</b></div>
+          <div class="pp-stat"><small>AIRPORTS</small><b>${st.airports.size}</b></div>
+          <div class="pp-stat"><small>AIRLINES</small><b>${st.airlines.size}</b></div>
+        </div>
+        ${upSel ? `<p class="pp-note">＋ ${upSel} 班即將起飛（起飛後自動計入）</p>` : ''}
+        <button class="pp-btn" data-act="stats">完整飛行統計${icon('chev')}</button>
+      </section>
+
+      <section class="pp-card delay">
+        <div class="pp-card-head"><div><b class="pp-huge">${st.delayMin >= 600 ? Math.round(st.delayMin / 60) : +(st.delayMin / 60).toFixed(1)}</b><h3>小時耗在延誤上</h3><p class="pp-sub2">${st.delayed ? `延誤航班平均晚 ${st.avgDelay} 分鐘・共 ${st.delayed} 班` : '還沒有延誤紀錄，太幸運了'}</p></div></div>
+        <div class="otp">
+          <div><b>${st.early}</b><small>提早抵達</small></div><div><b>${st.onTime}</b><small>準時（15 分內）</small></div><div><b>${st.delayed}</b><small>延誤</small></div>
+        </div>
+      </section>
+
+      <div class="pp-duo">
+        <section class="pp-card aircraft">
+          <h3>最常搭的機型</h3><b class="pp-big">${st.topAircraft ? esc(st.topAircraft[0]) : '—'}</b><small>${st.topAircraft ? st.topAircraft[1] + ' 班' : '新增航班時填入機型'}</small>
+          <svg class="pp-plane" viewBox="0 0 200 80"><g class="a-fly"><path d="M10 44 L140 44 L176 22 L186 26 L166 48 L186 70 L176 74 L140 52 L10 52 Q-2 48 10 44 Z" fill="#fff"/><path d="M60 44 L92 8 L108 8 L96 44 Z M64 52 L92 80 L108 80 L96 52 Z" fill="#C9C0D9"/></g></svg>
+        </section>
+        <section class="pp-card mini-stats">
+          <div><small>最常去的機場</small><b>${st.topAirport ? `${st.topAirport[0]}` : '—'}</b><em>${st.topAirport ? `${esc(cityOf(st.topAirport[0]))}・${st.topAirport[1]} 次` : ''}</em></div>
+          <div><small>最長航程</small><b>${st.longest ? `${st.longest.f.from} → ${st.longest.f.to}` : '—'}</b><em>${st.longest ? U.fmtNum(st.longest.d) + ' km' : ''}</em></div>
+          <div><small>最常飛航線</small><b>${st.topRoute ? esc(st.topRoute[0]) : '—'}</b><em>${st.topRoute ? st.topRoute[1] + ' 次' : ''}</em></div>
+        </section>
+      </div>
+
+      <section class="pp-card map-card"><div class="map-head"><h3>航線地圖</h3><small><i class="lg past"></i>已飛<i class="lg up"></i>即將起飛</small></div><div id="pp-map" class="pp-map"></div></section>
+
+      <section class="pp-section">
+        <h5 class="sec-title">飛行紀錄<span>${sel.length}</span><button class="link-btn" data-act="scan">${icon('video')}錄影辨識批次匯入</button></h5>
+        ${sel.length ? groupByYear(sel).map(([y, fs]) => `<h6 class="year-h">${y}</h6><div class="fl-list">${fs.map((f) => flCard(f, infos.get(f.id))).join('')}</div>`).join('') : `<div class="empty small">${Illust.render('generic', 'empty-ill')}<p>還沒有過去的航班紀錄。<br>可以錄一段「航班 App 或登機證」的螢幕錄影，一次辨識匯入。</p><button class="btn primary" data-act="scan">${icon('video')}錄影辨識</button></div>`}
+      </section>`;
+    Flights.drawMap($('#pp-map'), all.filter((f) => inYear(f)));
+  }
+  function groupByYear(fs) { const g = {}; fs.forEach((f) => { (g[f.date.slice(0, 4)] = g[f.date.slice(0, 4)] || []).push(f); }); return Object.entries(g).sort((a, b) => (a[0] < b[0] ? 1 : -1)); }
+  function upRow(f, x) {
+    return `<button class="up-row" data-act="flight-detail" data-id="${f.id}">
+      <div class="up-days"><b>${x.daysLeft <= 0 ? '今天' : x.daysLeft}</b><small>${x.daysLeft <= 0 ? 'TODAY' : 'DAYS'}</small></div>
+      <div class="up-main">
+        <div class="up-top">${alBadge(f.airline)}<span>${esc(f.number)}</span><span class="up-date">${U.fmtFull(f.date)}</span></div>
+        <h4>${esc(cityOf(f.from))} <span>to</span> ${esc(cityOf(f.to))}</h4>
+        <div class="up-times"><span>${icon('up', 'circ')}${esc(f.from)} <b>${esc(f.depTime || '--:--')}</b></span><span>${icon('down', 'circ')}${esc(f.to)} <b>${esc(f.arrTime || '--:--')}</b></span></div>
+      </div>
+    </button>`;
+  }
+  function delayChip(x) {
+    if (x.delay == null) return '';
+    if (x.delay > 15) return `<span class="dchip late">延誤 ${U.fmtDuration(x.delay)}</span>`;
+    if (x.delay < 0) return `<span class="dchip early">提早 ${U.fmtDuration(-x.delay)}</span>`;
+    return '<span class="dchip ok">準時</span>';
+  }
+  function flCard(f, x) {
+    return `<button class="fl-card" data-act="flight-detail" data-id="${f.id}">
+      <div class="fc-top">${alBadge(f.airline)}<b>${esc(f.number)}</b><span class="muted">${esc(airlineName(f))}</span><span class="fc-date">${U.fmtDots(f.date)}</span></div>
+      <div class="fc-route">
+        <div class="fc-ap"><b>${esc(f.from || '—')}</b><small>${esc(cityOf(f.from))}</small><span>${esc(f.depTime || '')}</span></div>
+        <svg class="fc-arc" viewBox="0 0 120 44" preserveAspectRatio="none"><path d="M6 38 Q60 -6 114 38" fill="none"/><circle cx="6" cy="38" r="3.5"/><circle cx="114" cy="38" r="3.5"/></svg>
+        <div class="fc-ap r"><b>${esc(f.to || '—')}</b><small>${esc(cityOf(f.to))}</small><span>${esc(f.arrTime || '')}</span></div>
+      </div>
+      <div class="fc-meta"><span>${U.fmtNum(x.distance)} km</span><span>${U.fmtDuration(x.duration)}</span>${f.seat ? `<span>座位 ${esc(f.seat)}</span>` : ''}${f.aircraft ? `<span>${esc(f.aircraft)}</span>` : ''}${delayChip(x)}</div>
+    </button>`;
+  }
+
+  function flightDetail(f) {
+    const x = Flights.info(f); const L = Flights.links(f);
+    const trip = f.tripId && Store.trip(f.tripId);
+    openSheet({
+      title: `${f.number}・${airlineName(f)}`, cls: 'sheet-lg',
+      body: `<div class="fd-map" id="fd-map"></div>
+        <div class="fd-route">
+          <div><small>${U.fmtFull(f.date)}</small><b>${esc(f.from || '—')}</b><span>${esc(x.A ? x.A.name : '')}</span><strong>${esc(f.depTime || '--:--')}</strong>${f.actualDep ? `<em>實際 ${esc(f.actualDep)}</em>` : ''}${f.depTerminal ? `<em>航廈 ${esc(f.depTerminal)}</em>` : ''}</div>
+          <div class="fd-mid">${icon('plane')}<small>${U.fmtDuration(x.duration)}</small></div>
+          <div class="r"><small>${U.fmtFull(x.arrDate)}</small><b>${esc(f.to || '—')}</b><span>${esc(x.B ? x.B.name : '')}</span><strong>${esc(f.arrTime || '--:--')}</strong>${f.actualArr ? `<em>實際 ${esc(f.actualArr)}</em>` : ''}${f.arrTerminal ? `<em>航廈 ${esc(f.arrTerminal)}</em>` : ''}</div>
+        </div>
+        <div class="fd-grid">
+          <div><small>距離</small><b>${U.fmtNum(x.distance)} km</b></div>
+          <div><small>飛行時間</small><b>${U.fmtDuration(x.duration)}</b></div>
+          <div><small>${x.past ? '準點' : '倒數'}</small><b>${x.past ? (x.delay == null ? '—' : x.delay > 15 ? `晚 ${x.delay} 分` : x.delay < 0 ? `早 ${-x.delay} 分` : '準時') : x.daysLeft + ' 天'}</b></div>
+          <div><small>座位</small><b>${esc(f.seat || '—')}</b></div>
+          <div><small>艙等</small><b>${esc(f.cabin || '—')}</b></div>
+          <div><small>機型</small><b>${esc(f.aircraft || '—')}</b></div>
+        </div>
+        ${f.notes ? `<p class="tl-note">${esc(f.notes)}</p>` : ''}
+        ${trip ? `<a class="link-chip big" href="#/trip/${trip.id}" data-close-sheet>${icon('suitcase')}${esc(trip.title)}</a>` : ''}
+        <div class="ext-links"><a href="${L.fr24}" target="_blank" rel="noopener">Flightradar24 ${icon('ext')}</a><a href="${L.fa}" target="_blank" rel="noopener">FlightAware ${icon('ext')}</a><a href="${L.google}" target="_blank" rel="noopener">Google 航班 ${icon('ext')}</a></div>`,
+      foot: `<button class="btn ghost danger-text" data-del>刪除</button><button class="btn ghost" data-refresh>${icon('search')}重新查詢</button><button class="btn primary" data-edit>編輯</button>`,
+      onMount: (el, close) => {
+        setTimeout(() => Flights.drawMap(el.querySelector('#fd-map'), [f], { single: true }), 320);
+        el.querySelector('[data-edit]').onclick = () => { close(); setTimeout(() => flightEditor(f), 300); };
+        el.querySelector('[data-del]').onclick = async () => { if (!(await confirmBox(`刪除航班 ${f.number}？`))) return; S().flights = S().flights.filter((y) => y.id !== f.id); Store.save(true); close(); route(); };
+        el.querySelector('[data-refresh]').onclick = async () => {
+          try { const r = await Flights.lookup(f.number, f.date); applyLookup(f, r); Store.save(true); close(); route(); toast('已更新航班資訊'); }
+          catch (e) { lookupError(e); }
+        };
+        const c = el.querySelector('[data-close-sheet]'); if (c) c.onclick = () => close();
+      },
+    });
+  }
+  function applyLookup(f, r) {
+    Object.entries(r).forEach(([k, v]) => { if (v != null && v !== '' && k !== 'status') f[k] = v; });
+  }
+  function lookupError(e) {
+    if (e.code === 'nokey') {
+      toast('請先到「設定」填入航班查詢金鑰');
+    } else toast(e.message || '查詢失敗');
+  }
+
+  function flightEditor(f, preset = {}) {
+    const isNew = !f;
+    f = f ? Object.assign({}, f) : Object.assign({ id: U.uid(), number: '', airline: '', date: U.todayStr(), from: '', to: '', depTime: '', arrTime: '', arrDate: '', actualDep: '', actualArr: '', delayMin: '', seat: '', cabin: '經濟艙', aircraft: '', notes: '', tripId: null }, preset);
+    const apOpts = Object.values(window.AIRPORTS).concat(Object.values(S().airports)).map((a) => `<option value="${a.iata}">${esc(a.city)} ${esc(a.name)}</option>`).join('');
+    const hasKey = !!S().settings.apiKey;
+    openSheet({
+      title: isNew ? '新增航班' : '編輯航班', cls: 'sheet-lg',
+      body: `<form class="form" id="fl-form">
+        <div class="lookup-box">
+          <div class="row2"><label class="field"><span>航班編號</span><input name="number" value="${esc(f.number)}" placeholder="CI 104" autocapitalize="characters" required></label><label class="field"><span>出發日期</span><input type="date" name="date" value="${esc(f.date)}" required></label></div>
+          <button type="button" class="btn primary wide" data-lookup>${icon('search')}從網路帶入航班資訊</button>
+          <small class="hint">${hasKey ? '會帶入起降時間、機場、航廈、機型與航程距離。' : '尚未設定查詢金鑰：可先手動填寫，或到「設定」免費申請 AeroDataBox 金鑰即可自動帶入。'}</small>
+          <div class="ext-links sm" id="fl-links"></div>
+        </div>
+        <datalist id="ap-list">${apOpts}</datalist>
+        <div class="row2"><label class="field"><span>出發機場</span><input name="from" list="ap-list" value="${esc(f.from)}" placeholder="TPE" maxlength="3"></label><label class="field"><span>抵達機場</span><input name="to" list="ap-list" value="${esc(f.to)}" placeholder="NRT" maxlength="3"></label></div>
+        <div class="row2"><label class="field"><span>表定起飛（當地）</span><input type="time" name="depTime" value="${esc(f.depTime)}"></label><label class="field"><span>表定抵達（當地）</span><input type="time" name="arrTime" value="${esc(f.arrTime)}"></label></div>
+        <div class="fl-calc" id="fl-calc"></div>
+        <details class="tip" ${f.actualArr || f.delayMin ? 'open' : ''}><summary>實際起降／延誤</summary>
+          <div class="row2"><label class="field"><span>實際起飛</span><input type="time" name="actualDep" value="${esc(f.actualDep || '')}"></label><label class="field"><span>實際抵達</span><input type="time" name="actualArr" value="${esc(f.actualArr || '')}"></label></div>
+          <label class="field"><span>或直接輸入延誤分鐘（提早請填負數）</span><input type="number" name="delayMin" value="${esc(f.delayMin ?? '')}"></label>
+        </details>
+        <div class="row2"><label class="field"><span>座位</span><input name="seat" value="${esc(f.seat)}" placeholder="34K"></label><label class="field"><span>艙等</span><select name="cabin">${['經濟艙', '豪華經濟艙', '商務艙', '頭等艙'].map((c) => `<option ${f.cabin === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div>
+        <label class="field"><span>機型</span><input name="aircraft" value="${esc(f.aircraft)}" placeholder="A350-900 / B777-300ER"></label>
+        <label class="field"><span>連結旅程</span><select name="tripId"><option value="">不連結</option>${S().trips.map((t) => `<option value="${t.id}" ${f.tripId === t.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select></label>
+        <label class="field"><span>備註</span><textarea name="notes" rows="2">${esc(f.notes || '')}</textarea></label>
+      </form>`,
+      foot: `<button class="btn primary wide" data-save>儲存航班</button>`,
+      onMount: (el, close) => {
+        const fm = el.querySelector('form');
+        const calc = () => {
+          const tmp = Object.assign({}, f, { from: fm.from.value.toUpperCase(), to: fm.to.value.toUpperCase(), date: fm.date.value, depTime: fm.depTime.value, arrTime: fm.arrTime.value });
+          if (tmp.from !== f.from || tmp.to !== f.to) tmp.distanceKm = null;
+          if (tmp.depTime !== f.depTime || tmp.arrTime !== f.arrTime) tmp.durationMin = null;
+          const x = Flights.info(tmp);
+          el.querySelector('#fl-calc').innerHTML = x.A && x.B ? `<span>${icon('route')}${esc(x.A.city)} → ${esc(x.B.city)}</span><span>${U.fmtNum(x.distance)} km</span><span>${U.fmtDuration(x.duration)}</span>${x.arrDate !== tmp.date ? '<span>隔日抵達</span>' : ''}` : '<span class="muted">輸入機場代碼後自動計算距離與飛行時間</span>';
+          const L = Flights.links({ number: fm.number.value, date: fm.date.value });
+          el.querySelector('#fl-links').innerHTML = fm.number.value ? `<span>手動查詢：</span><a href="${L.fr24}" target="_blank" rel="noopener">Flightradar24</a><a href="${L.fa}" target="_blank" rel="noopener">FlightAware</a><a href="${L.google}" target="_blank" rel="noopener">Google</a>` : '';
+        };
+        fm.oninput = calc; calc();
+        el.querySelector('[data-lookup]').onclick = async (e) => {
+          const btn = e.currentTarget;
+          if (!fm.number.value.trim()) { fm.number.focus(); return; }
+          btn.disabled = true; btn.classList.add('loading');
+          try {
+            const r = await Flights.lookup(fm.number.value, fm.date.value);
+            applyLookup(f, r);
+            ['number', 'date', 'from', 'to', 'depTime', 'arrTime', 'aircraft', 'actualDep', 'actualArr'].forEach((k) => { if (r[k]) fm[k].value = r[k]; });
+            calc(); toast(`已帶入 ${r.number}：${r.from} → ${r.to}`);
+          } catch (err) { lookupError(err); }
+          btn.disabled = false; btn.classList.remove('loading');
+        };
+        el.querySelector('[data-save]').onclick = () => {
+          if (!fm.number.value.trim()) { fm.number.focus(); toast('請輸入航班編號'); return; }
+          const num = fm.number.value.trim().toUpperCase().replace(/^([A-Z0-9]{2})\s*(\d)/, '$1 $2');
+          const keepDist = fm.from.value.toUpperCase() === f.from && fm.to.value.toUpperCase() === f.to;
+          const keepDur = fm.depTime.value === f.depTime && fm.arrTime.value === f.arrTime && keepDist;
+          Object.assign(f, {
+            number: num, airline: num.slice(0, 2), date: fm.date.value, from: fm.from.value.toUpperCase(), to: fm.to.value.toUpperCase(),
+            depTime: fm.depTime.value, arrTime: fm.arrTime.value, actualDep: fm.actualDep.value, actualArr: fm.actualArr.value,
+            delayMin: fm.delayMin.value === '' ? '' : +fm.delayMin.value, seat: fm.seat.value.trim(), cabin: fm.cabin.value, aircraft: fm.aircraft.value.trim(),
+            tripId: fm.tripId.value || null, notes: fm.notes.value.trim(),
+          });
+          if (!keepDist) f.distanceKm = null; if (!keepDur) { f.durationMin = null; f.arrDate = ''; }
+          const i = S().flights.findIndex((y) => y.id === f.id);
+          if (i >= 0) S().flights[i] = f; else S().flights.push(f);
+          Store.save(true); close(); route(); toast('航班已儲存');
+        };
+      },
+    });
+  }
+
+  // 完整統計
+  function statsSheet() {
+    const past = S().flights.filter((f) => Flights.info(f).past);
+    const inYear = (f) => ui.ppYear === 'all' || f.date.startsWith(ui.ppYear);
+    const sel = past.filter(inYear);
+    const st = Flights.stats(sel);
+    const count = (fn) => { const o = {}; sel.forEach((f) => { const k = fn(f); if (k) o[k] = (o[k] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+    const bars = (rows, fmt = (k) => k, unit = '班') => { const max = rows[0] ? rows[0][1] : 1; return rows.length ? `<ul class="bars">${rows.slice(0, 8).map(([k, v]) => `<li><span>${fmt(k)}</span><i style="--w:${v / max * 100}%"></i><b>${typeof v === 'number' && v > 999 ? U.fmtNum(v) : v} ${unit}</b></li>`).join('')}</ul>` : '<p class="muted">尚無資料</p>'; };
+    const byYear = {}; past.forEach((f) => { const y = f.date.slice(0, 4); byYear[y] = byYear[y] || { n: 0, km: 0 }; byYear[y].n++; byYear[y].km += Flights.info(f).distance; });
+    const yRows = Object.entries(byYear).sort((a, b) => (a[0] < b[0] ? 1 : -1));
+    openSheet({
+      title: `${ui.ppYear === 'all' ? '全部時間' : ui.ppYear + ' 年'}飛行統計`, cls: 'sheet-lg',
+      body: `<div class="stat-tiles">
+          <div><small>航班</small><b>${st.count}</b></div><div><small>總距離</small><b>${U.fmtNum(st.distance)}<i>km</i></b></div><div><small>飛行時間</small><b>${fmtLong(st.minutes)}</b></div>
+          <div><small>長程航班</small><b>${st.longHaul}</b></div><div><small>機場</small><b>${st.airports.size}</b></div><div><small>航空公司</small><b>${st.airlines.size}</b></div>
+          <div><small>延誤總時數</small><b>${(st.delayMin / 60).toFixed(1)}<i>h</i></b></div><div><small>平均延誤</small><b>${st.avgDelay}<i>分</i></b></div><div><small>繞地球</small><b>${(st.distance / 40075).toFixed(2)}<i>圈</i></b></div>
+        </div>
+        <h5 class="sec-title">每年飛行</h5>${yRows.length ? `<ul class="bars">${yRows.map(([y, v]) => `<li><span>${y}</span><i style="--w:${v.km / Math.max(...yRows.map((r) => r[1].km)) * 100}%"></i><b>${v.n} 班・${U.fmtNum(v.km)} km</b></li>`).join('')}</ul>` : '<p class="muted">尚無資料</p>'}
+        <h5 class="sec-title">航空公司</h5>${bars(count((f) => f.airline), (k) => `${k} ${esc(window.AIRLINES[k] || '')}`)}
+        <h5 class="sec-title">機場</h5>${bars(Object.entries(st.airportCount).sort((a, b) => b[1] - a[1]), (k) => `${k} ${esc(cityOf(k))}`, '次')}
+        <h5 class="sec-title">機型</h5>${bars(Object.entries(st.aircraft).sort((a, b) => b[1] - a[1]), esc)}
+        <h5 class="sec-title">航線</h5>${bars(Object.entries(st.routes).sort((a, b) => b[1] - a[1]), esc, '次')}
+        <h5 class="sec-title">艙等</h5>${bars(count((f) => f.cabin), esc)}`,
+    });
+  }
+
+  // 錄影辨識
+  function scanSheet() {
+    let found = [];
+    openSheet({
+      title: '錄影辨識・批次匯入航班', cls: 'sheet-lg',
+      body: `<div class="scan-intro">${Illust.render('generic', 'scan-ill')}
+          <ol><li>打開舊的航班 App、訂位紀錄信件或登機證照片</li><li>用手機「螢幕錄影」慢慢往下滑過所有航班（或直接拍攝紙本登機證）</li><li>上傳影片或截圖，會自動辨識航班編號、日期、機場、時間</li></ol></div>
+        <label class="drop">${icon('video', 'big')}<b>選擇影片或截圖（可多選）</b><small>手機可直接錄影；所有辨識都在你的裝置上完成，不會上傳</small>
+          <input type="file" id="scan-file" accept="video/*,image/*" multiple></label>
+        <div id="scan-prog"></div><div id="scan-res"></div>`,
+      foot: `<label class="mini-check"><input type="checkbox" id="scan-lookup" ${S().settings.apiKey ? 'checked' : 'disabled'}> 匯入後自動查詢詳細資訊</label><button class="btn primary" data-import disabled>匯入</button>`,
+      onMount: (el, close) => {
+        const prog = el.querySelector('#scan-prog'), res = el.querySelector('#scan-res'), btn = el.querySelector('[data-import]');
+        const draw = () => {
+          res.innerHTML = found.length ? `<p class="imp-sum"><b>找到 ${found.length} 個航班</b><small>可以直接修改，取消勾選就不會匯入</small></p>
+            <div class="scan-table">${found.map((f, i) => `<div class="scan-row ${f.skip ? 'off' : ''}" data-i="${i}">
+              <input type="checkbox" data-k="use" ${f.skip ? '' : 'checked'}>
+              <input data-k="number" value="${esc(f.number)}" placeholder="航班">
+              <input data-k="date" type="date" value="${esc(f.date)}">
+              <input data-k="from" value="${esc(f.from)}" placeholder="出發" maxlength="3">
+              <input data-k="to" value="${esc(f.to)}" placeholder="抵達" maxlength="3">
+              <input data-k="depTime" type="time" value="${esc(f.depTime)}">
+              <input data-k="arrTime" type="time" value="${esc(f.arrTime)}">
+            </div>`).join('')}</div>` : '';
+          btn.disabled = !found.some((f) => !f.skip);
+          btn.textContent = `匯入 ${found.filter((f) => !f.skip).length} 班`;
+        };
+        res.oninput = res.onchange = (e) => {
+          const row = e.target.closest('[data-i]'); if (!row) return; const f = found[+row.dataset.i]; const k = e.target.dataset.k;
+          if (k === 'use') { f.skip = !e.target.checked; row.classList.toggle('off', f.skip); btn.disabled = !found.some((x) => !x.skip); btn.textContent = `匯入 ${found.filter((x) => !x.skip).length} 班`; }
+          else f[k] = k === 'from' || k === 'to' || k === 'number' ? e.target.value.toUpperCase() : e.target.value;
+        };
+        el.querySelector('#scan-file').onchange = async (e) => {
+          const files = [...e.target.files]; if (!files.length) return;
+          try {
+            found = await Importer.scanFlights(files, (msg, p) => { prog.innerHTML = `<div class="prog"><i style="--p:${Math.round(p * 100)}%"></i></div><small>${esc(msg)}</small>`; });
+            const exist = new Set(S().flights.map((f) => f.number.replace(/\s/g, '') + f.date));
+            found.forEach((f) => { if (exist.has(f.number.replace(/\s/g, '') + f.date)) f.skip = true; });
+            prog.innerHTML = found.length ? '' : '<p class="warn">沒有辨識到航班編號。請讓畫面停留久一點、字體大一點再試一次。</p>';
+            draw();
+          } catch (err) { prog.innerHTML = `<p class="warn">辨識失敗：${esc(err.message)}</p>`; }
+        };
+        btn.onclick = async () => {
+          const list = found.filter((f) => !f.skip && f.number);
+          const doLookup = el.querySelector('#scan-lookup').checked;
+          btn.disabled = true;
+          let n = 0;
+          for (const r of list) {
+            const f = { id: U.uid(), number: r.number.replace(/^([A-Z0-9]{2})\s*/, '$1 '), airline: r.number.slice(0, 2), date: r.date || U.todayStr(), from: r.from, to: r.to, depTime: r.depTime, arrTime: r.arrTime, seat: '', cabin: '經濟艙', aircraft: '', tripId: null };
+            if (doLookup && r.date) {
+              btn.textContent = `查詢中 ${++n}/${list.length}`;
+              try { applyLookup(f, await Flights.lookup(f.number, f.date)); } catch (e) { /* 查不到就保留辨識結果 */ }
+            }
+            S().flights.push(f);
+          }
+          Store.save(true); close(); route(); toast(`已匯入 ${list.length} 個航班`);
+        };
+      },
+    });
+  }
+
+  function shareStats() {
+    const past = S().flights.filter((f) => Flights.info(f).past && (ui.ppYear === 'all' || f.date.startsWith(ui.ppYear)));
+    const st = Flights.stats(past);
+    const text = `✈️ 我的${ui.ppYear === 'all' ? '' : ui.ppYear + ' 年'}飛行護照\n航班 ${st.count} 班（長程 ${st.longHaul}）\n距離 ${U.fmtNum(st.distance)} km・繞地球 ${(st.distance / 40075).toFixed(1)} 圈\n飛行時間 ${fmtLong(st.minutes)}\n機場 ${st.airports.size}・航空公司 ${st.airlines.size}`;
+    if (navigator.share) navigator.share({ text }).catch(() => {});
+    else { navigator.clipboard && navigator.clipboard.writeText(text); toast('已複製統計文字'); }
+  }
+
+  // ============ 設定 ============
+  function renderSettings() {
+    const st = S().settings;
+    $('#view').innerHTML = `
+      <header class="page-head"><div><p class="eyebrow">SETTINGS</p><h1>設定</h1></div></header>
+      <section class="set-card">
+        <h3>外觀</h3>
+        <div class="seg three">${[['light', '淺色'], ['dark', '深色'], ['auto', '跟隨系統']].map(([k, l]) => `<button class="${st.theme === k ? 'on' : ''}" data-act="set-theme" data-v="${k}">${l}</button>`).join('')}</div>
+      </section>
+      <section class="set-card">
+        <h3>航班資訊查詢</h3>
+        <p class="hint">輸入航班編號就自動帶入起降時間、機場、航廈、機型與距離，資料來自 <a href="https://aerodatabox.com/" target="_blank" rel="noopener">AeroDataBox</a>。</p>
+        <ol class="steps">
+          <li>到 <a href="https://rapidapi.com/aedbx-aedbx/api/aerodatabox" target="_blank" rel="noopener">RapidAPI 的 AeroDataBox 頁面</a> 註冊並訂閱免費方案（Basic）</li>
+          <li>複製頁面上的 <b>X-RapidAPI-Key</b> 貼到下方</li>
+        </ol>
+        <form class="form" data-form="api">
+          <label class="field"><span>API 金鑰（只存在這台裝置）</span><input name="key" type="password" value="${esc(st.apiKey)}" placeholder="貼上金鑰" autocomplete="off"></label>
+          <label class="field"><span>服務來源</span><select name="host"><option value="aerodatabox.p.rapidapi.com" ${st.apiHost.includes('rapidapi') ? 'selected' : ''}>RapidAPI</option><option value="prod.api.market/api/v1/aedbx/aerodatabox" ${st.apiHost.includes('api.market') ? 'selected' : ''}>API.market</option></select></label>
+          <div class="row-btns"><button class="btn primary">儲存</button><button type="button" class="btn ghost" data-act="test-api">測試查詢</button></div>
+        </form>
+      </section>
+      <section class="set-card">
+        <h3>資料備份</h3>
+        <p class="hint">資料存在這個瀏覽器裡。換手機或在電腦上使用時，先匯出備份檔，再到另一台裝置匯入。</p>
+        <div class="row-btns"><button class="btn ghost" data-act="backup">${icon('download')}匯出備份</button><label class="btn ghost">${icon('upload')}匯入備份<input type="file" accept=".json,application/json" data-act-change="restore" hidden></label></div>
+        <button class="link-btn danger-text" data-act="reset">清除所有資料並還原範例</button>
+      </section>
+      <section class="set-card about">
+        ${Illust.render('tokyo', 'mini-wide')}
+        <p>旅帖 TABI NOTE・天氣來自 Open-Meteo，地圖 © OpenStreetMap / CARTO，路線使用 Google 地圖。</p>
+        <p class="hint">在 iPhone Safari 按「分享 → 加入主畫面」，就能像 App 一樣全螢幕使用。</p>
+      </section>`;
+  }
+
+  // ---------- 主題 ----------
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  function applyTheme() {
+    const pref = S().settings.theme; const dark = pref === 'dark' || (pref === 'auto' && mq.matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    const m = $('meta[name=theme-color]'); if (m) m.content = dark ? '#1d1c1f' : '#ffffff';
+  }
+  mq.addEventListener && mq.addEventListener('change', applyTheme);
+  const themeBtn = () => `<button class="icon-btn" data-act="toggle-theme" aria-label="切換深淺色">${icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>`;
+
+  // ---------- 路由 ----------
+  function route() {
+    const h = location.hash || '#/';
+    const parts = h.slice(2).split('/');
+    const page = parts[0] || 'home';
+    const changed = ui.lastRoute !== h; ui.lastRoute = h;
+    $$('.tabbar a').forEach((a) => a.classList.toggle('on', a.dataset.page === (page === 'trip' ? 'home' : page)));
+    document.body.dataset.page = page;
+    const y = window.scrollY;
+    if (page === 'trip') renderTrip(parts[1]);
+    else if (page === 'passport') renderPassport();
+    else if (page === 'settings') renderSettings();
+    else renderHome();
+    if (changed) { window.scrollTo(0, 0); const v = $('#view'); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); } else window.scrollTo(0, y);
+  }
+  const curTrip = () => { const m = location.hash.match(/^#\/trip\/([^/]+)/); return m && Store.trip(m[1]); };
+
+  // ---------- 事件 ----------
+  document.addEventListener('click', async (e) => {
+    const el = e.target.closest('[data-act]'); if (!el) return;
+    const act = el.dataset.act; const t = curTrip();
+    switch (act) {
+      case 'home-tab': ui.homeTab = el.dataset.v; renderHome(); break;
+      case 'new-trip': tripEditor(); break;
+      case 'trip-tab': ui.tripTab = el.dataset.v; $$('.tabs button').forEach((b) => b.classList.toggle('on', b === el)); renderTripTab(t); break;
+      case 'trip-menu': tripMenu(t); break;
+      case 'import': importSheet(t); break;
+      case 'day': goDay(t, +el.dataset.i); break;
+      case 'day-loc': locPicker(t, t.days[ui.dayIdx[t.id]]); break;
+      case 'add-item': itemEditor(t, t.days[ui.dayIdx[t.id]]); break;
+      case 'edit-item': {
+        if (dragging || e.target.closest('a, summary, details div')) return;
+        const r = findItem(t, el.dataset.id); if (r) itemEditor(t, r.day, r.item); break;
+      }
+      case 'sort-time': { const d = t.days[ui.dayIdx[t.id]]; d.items.sort((a, b) => (a.time || '99') < (b.time || '99') ? -1 : 1); Store.save(true); fillDay(t, ui.dayIdx[t.id]); toast('已依時間排序'); break; }
+      case 'shop-toggle': { const s = t.shopping.find((x) => x.id === el.dataset.id); s.done = !s.done; Store.save(true); el.classList.add('bounce'); setTimeout(() => refreshTrip(t), 220); break; }
+      case 'shop-edit': if (e.target.closest('.link-chip')) return; shopEditor(t, t.shopping.find((x) => x.id === el.dataset.id)); break;
+      case 'shop-del': t.shopping = t.shopping.filter((x) => x.id !== el.dataset.id); Store.save(true); refreshTrip(t); break;
+      case 'goto-item': {
+        e.stopPropagation();
+        const di = t.days.findIndex((d) => d.date === el.dataset.date); if (di < 0) return;
+        ui.tripTab = 'plan'; ui.dayIdx[t.id] = di; refreshTrip(t);
+        setTimeout(() => { $('#date-strip') && $('#date-strip').scrollIntoView({ behavior: 'smooth' }); if (el.dataset.id) flashItem(el.dataset.id); }, 50);
+        break;
+      }
+      case 'book-toggle': { const r = findItem(t, el.dataset.id); r.item.booking.done = !r.item.booking.done; Store.save(true); el.classList.add('bounce'); setTimeout(() => refreshTrip(t), 220); break; }
+      case 'todo-toggle': { const x = t.todos.find((y) => y.id === el.dataset.id); x.done = !x.done; Store.save(true); el.classList.add('bounce'); setTimeout(() => refreshTrip(t), 220); break; }
+      case 'todo-edit': todoEditor(t, t.todos.find((y) => y.id === el.dataset.id)); break;
+      case 'todo-del': t.todos = t.todos.filter((y) => y.id !== el.dataset.id); Store.save(true); refreshTrip(t); break;
+      case 'add-flight-trip': flightEditor(null, { tripId: t.id, date: tripFlights(t).length ? t.end : t.start }); break;
+      case 'add-flight': flightEditor(); break;
+      case 'flight-detail': { const f = S().flights.find((x) => x.id === el.dataset.id); if (f) flightDetail(f); break; }
+      case 'pp-year': ui.ppYear = el.dataset.v; renderPassport(); break;
+      case 'stats': statsSheet(); break;
+      case 'scan': scanSheet(); break;
+      case 'share-stats': shareStats(); break;
+      case 'toggle-theme': S().settings.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; Store.save(true); applyTheme(); el.innerHTML = icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon'); if (document.body.dataset.page === 'passport') renderPassport(); break;
+      case 'set-theme': S().settings.theme = el.dataset.v; Store.save(true); applyTheme(); renderSettings(); break;
+      case 'test-api': {
+        const f = $('[data-form=api]'); S().settings.apiKey = f.key.value.trim(); S().settings.apiHost = f.host.value; Store.save(true);
+        el.disabled = true; el.textContent = '查詢中…';
+        try { const r = await Flights.lookup('CI104', U.addDays(U.todayStr(), 1)); toast(`成功！CI 104：${r.from} ${r.depTime} → ${r.to} ${r.arrTime}`); } catch (err) { lookupError(err); }
+        el.disabled = false; el.textContent = '測試查詢'; break;
+      }
+      case 'backup': download(`tabi-note-backup-${U.todayStr()}.json`, JSON.stringify(S(), null, 2), 'application/json'); break;
+      case 'reset': if (await confirmBox('清除所有旅程與航班，還原成範例資料？', '清除')) { Store.reset(); applyTheme(); route(); toast('已還原'); } break;
+      default:
+    }
+  });
+  document.addEventListener('change', async (e) => {
+    if (e.target.dataset.actChange === 'restore' && e.target.files[0]) {
+      try {
+        const data = JSON.parse(await e.target.files[0].text());
+        if (!data.trips || !data.flights) throw new Error('格式不符');
+        if (await confirmBox('用備份檔取代目前所有資料？', '取代')) { Store.replaceAll(data); applyTheme(); route(); toast('已匯入備份'); }
+      } catch (err) { toast('備份檔讀取失敗：' + err.message); }
+      e.target.value = '';
+    }
+  });
+  document.addEventListener('submit', (e) => {
+    const f = e.target.closest('[data-form]'); if (!f) return;
+    e.preventDefault(); const t = curTrip();
+    if (f.dataset.form === 'shop-add') {
+      const v = f.name.value.trim(); if (!v) return;
+      t.shopping.push({ id: U.uid(), name: v, qty: '', price: '', note: '', done: false, link: null });
+      Store.save(true); refreshTrip(t); setTimeout(() => { const i = $('[data-form=shop-add] input'); i && i.focus(); }, 30);
+    } else if (f.dataset.form === 'todo-add') {
+      const v = f.text.value.trim(); if (!v) return;
+      t.todos.push({ id: U.uid(), text: v, done: false });
+      Store.save(true); refreshTrip(t); setTimeout(() => { const i = $('[data-form=todo-add] input'); i && i.focus(); }, 30);
+    } else if (f.dataset.form === 'api') {
+      S().settings.apiKey = f.key.value.trim(); S().settings.apiHost = f.host.value; Store.save(true); toast('已儲存金鑰');
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    const t = curTrip();
+    if (!t || ui.tripTab !== 'plan' || $('#sheets').children.length || /input|textarea|select/i.test(document.activeElement.tagName)) return;
+    if (e.key === 'ArrowRight') goDay(t, ui.dayIdx[t.id] + 1, 1);
+    if (e.key === 'ArrowLeft') goDay(t, ui.dayIdx[t.id] - 1, -1);
+  });
+
+  // ---------- 啟動 ----------
+  Store.load();
+  applyTheme();
+  window.addEventListener('hashchange', route);
+  route();
+  window.App = { route, ui };
+})();

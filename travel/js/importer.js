@@ -1,0 +1,386 @@
+/* 匯入：行程檔案解析（txt / md / csv / xlsx / docx / pdf / json）與航班錄影辨識 */
+(function () {
+  const CDN = {
+    xlsx: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+    mammoth: 'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js',
+    pdf: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+    pdfWorker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
+    tesseract: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+  };
+  const loaded = {};
+  function loadScript(src) {
+    if (!loaded[src]) {
+      loaded[src] = new Promise((res, rej) => {
+        const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('無法載入 ' + src)); document.head.appendChild(s);
+      });
+    }
+    return loaded[src];
+  }
+
+  // ---------- 文字正規化 ----------
+  function normalize(s) {
+    return String(s || '')
+      .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+      .replace(/[Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+      .replace(/：/g, ':').replace(/／/g, '/').replace(/～/g, '~').replace(/ /g, ' ').replace(/\r/g, '');
+  }
+
+  // ---------- 交通方式 ----------
+  const TRANSPORT = [
+    ['plane', /飛機|航班|班機|搭機|flight|✈/i],
+    ['shinkansen', /新幹線|高鐵|高速鐵路|KTX|TGV|特急/i],
+    ['subway', /地鐵|地下鐵|捷運|metro|subway|MRT|メトロ/i],
+    ['train', /JR|電車|火車|鐵道|列車|train|Skyliner|單軌|輕軌|私鐵|京成|京急|阪急|阪神|近鐵|小田急/i],
+    ['bus', /巴士|公車|客運|bus|接駁|利木津|觀光車/i],
+    ['taxi', /計程車|taxi|uber|小黃|grab|叫車/i],
+    ['car', /開車|自駕|租車|包車|drive/i],
+    ['ship', /渡輪|遊船|搭船|ferry|郵輪|船/i],
+    ['bike', /腳踏車|單車|自行車|bike/i],
+    ['walk', /步行|走路|徒步|walk|散步/i],
+  ];
+  function detectTransport(s) { for (const [k, re] of TRANSPORT) if (re.test(s)) return k; return ''; }
+
+  // ---------- 金額 ----------
+  const CUR = [
+    [/^(¥|￥|JPY|円|日圓|日幣|日元)$/i, 'JPY'], [/^(NT\$|NTD|TWD|台幣|新台幣|元)$/i, 'TWD'], [/^(₩|KRW|韓元|韓幣|원)$/i, 'KRW'],
+    [/^(US\$|USD|美金|美元)$/i, 'USD'], [/^(€|EUR|歐元)$/i, 'EUR'], [/^(HK\$|HKD|港幣)$/i, 'HKD'], [/^(฿|THB|泰銖)$/i, 'THB'],
+    [/^(S\$|SGD|新幣)$/i, 'SGD'], [/^(£|GBP|英鎊)$/i, 'GBP'], [/^(RM|MYR|令吉)$/i, 'MYR'], [/^(₫|VND|越南盾)$/i, 'VND'], [/^\$$/, 'TWD'],
+  ];
+  const curCode = (sym) => { for (const [re, c] of CUR) if (re.test(sym.trim())) return c; return 'TWD'; };
+  const LABEL_RE = /(門票|入場券?|入園|票價|車資|車票|交通費?|纜車|餐費|午餐|晚餐|早餐|住宿|房費|費用|價格|預算|體驗|租金|租車|押金|小費|套票|周遊券|PASS|大人|成人|兒童|學生)/i;
+  function extractCosts(text) {
+    const out = []; const s = normalize(text);
+    const pre = /(NT\$|US\$|HK\$|S\$|¥|￥|₩|€|£|฿|₫|\$|JPY|TWD|NTD|KRW|USD|EUR|HKD|THB|SGD|GBP|RM)\s?([\d,]+(?:\.\d+)?)/gi;
+    const post = /([\d,]+(?:\.\d+)?)\s?(円|日圓|日幣|日元|元|韓元|원|泰銖|歐元|美金|美元|港幣|新幣|英鎊|越南盾|令吉)/g;
+    const take = (m, sym, num) => {
+      const amount = parseFloat(num.replace(/,/g, '')); if (!amount) return;
+      const before = s.slice(Math.max(0, m.index - 12), m.index);
+      const lm = before.match(new RegExp(LABEL_RE.source + '[^\\d]*$', 'i'));
+      out.push({ label: lm ? lm[1] : '費用', amount, currency: curCode(sym) });
+    };
+    let m; while ((m = pre.exec(s))) take(m, m[1], m[2]);
+    while ((m = post.exec(s))) { if (!out.some((c) => c.amount === parseFloat(m[1].replace(/,/g, '')))) take(m, m[2], m[1]); }
+    return out;
+  }
+
+  // ---------- 日期 ----------
+  const CN_NUM = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+  function cnToNum(s) {
+    if (/^\d+$/.test(s)) return +s;
+    if (s === '十') return 10;
+    if (s.startsWith('十')) return 10 + (CN_NUM[s[1]] || 0);
+    if (s.includes('十')) { const [a, b] = s.split('十'); return (CN_NUM[a] || 1) * 10 + (CN_NUM[b] || 0); }
+    return CN_NUM[s] || 0;
+  }
+  function parseDayHeader(line, trip) {
+    const s = normalize(line).replace(/^[#>*\-\s【\[（(]+/, '').trim();
+    if (!s || s.length > 60) return null;
+    if (/^\d{1,2}:\d{2}/.test(s)) return null;
+    let m, res = null, rest = s;
+    if ((m = s.match(/^(?:day|d)\s*0?(\d{1,2})\b[\s.:：、\-）)】\]]*/i))) { res = { index: +m[1] }; rest = s.slice(m[0].length); }
+    else if ((m = s.match(/^第\s*([一二三四五六七八九十\d]+)\s*天[\s.:：、\-）)】\]]*/))) { res = { index: cnToNum(m[1]) }; rest = s.slice(m[0].length); }
+    // 日期可接在 Day N 後面或單獨出現
+    const dm = rest.match(/^(?:(\d{4})[\/\-.年])?(\d{1,2})[\/\-.月](\d{1,2})日?\s*(?:[（(]?(?:週|星期|周)?[一二三四五六日天]?[）)]?|\(?(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?\)?)?[\s:：、\-）)】\]]*/i);
+    if (dm && dm[0].trim()) {
+      const mo = +dm[2], d = +dm[3];
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+        let y = dm[1] ? +dm[1] : null;
+        if (!y && trip && trip.start) { const sy = +trip.start.slice(0, 4), sm = +trip.start.slice(5, 7); y = mo < sm - 6 ? sy + 1 : sy; }
+        if (!y) y = new Date().getFullYear();
+        res = Object.assign(res || {}, { date: `${y}-${U.pad(mo)}-${U.pad(d)}` });
+        rest = rest.slice(dm[0].length);
+      }
+    }
+    if (!res) return null;
+    res.location = rest.replace(/[】\]）)]/g, '').trim();
+    return res;
+  }
+
+  function newItem(o) {
+    return Object.assign({ id: U.uid(), time: '', endTime: '', title: '', place: '', transport: '', mustGo: false, costs: [], note: '', desc: '', booking: { need: false, date: '', url: '', done: false } }, o);
+  }
+  const MUST_RE = /必去|必訪|必吃|必看|必逛|必玩|★|⭐|☆|重點|must/i;
+  const URL_RE = /https?:\/\/[^\s)）」』]+/i;
+  const BOOK_RE = /需?(?:提前)?(?:預約|預訂|訂票|訂位|購票|預購|reserve|booking)/i;
+
+  function finishItem(it) {
+    const all = [it.title, it.note, it.desc].join(' ');
+    if (!it.costs.length) it.costs = extractCosts(all);
+    // 金額已列在費用欄位，就從標題拿掉
+    it.title = it.title.replace(/[（(]?\s*(門票|票價|入場費?|費用|車資|車票|約)?\s*[:：]?\s*(NT\$|US\$|HK\$|S\$|¥|￥|₩|€|£|฿|\$|JPY|TWD|NTD|KRW|USD|EUR)\s?[\d,]+(\.\d+)?\s*[）)]?/gi, '')
+      .replace(/[（(]?\s*(門票|票價|費用|約)?\s*[\d,]+\s?(円|日圓|日幣|元|韓元|泰銖)\s*[）)]?/g, '').trim() || it.title;
+    if (MUST_RE.test(it.title)) { it.mustGo = true; it.title = it.title.replace(/[★⭐☆]/g, '').replace(/[（(【\[]?\s*(必去|必訪|必吃|必看|必逛|必玩|重點)\s*[）)】\]]?/g, '').trim(); }
+    if (!it.transport) it.transport = detectTransport(it.title + ' ' + (it._tr || ''));
+    if (!it.place) it.place = it.title.replace(/^(前往|抵達|參觀|逛|搭乘?|到)\s*/, '').replace(/[（(].*?[）)]/g, '').split(/[，,、→]/)[0].trim();
+    delete it._tr;
+    it.note = it.note.trim(); it.desc = it.desc.trim();
+    return it;
+  }
+
+  // ---------- 純文字解析 ----------
+  function parseText(text, trip) {
+    const lines = normalize(text).split('\n');
+    const days = []; let day = null, item = null;
+    const ensureDay = () => { if (!day) { day = { index: null, date: null, location: '', items: [] }; days.push(day); } return day; };
+    const ITEM_RE = /^\s*(?:[-*•・●▶►○◎■□\d]+[.)、]?\s+)?(\d{1,2}:\d{2})(?:\s*[-~–—至到]\s*(\d{1,2}:\d{2}))?\s*[|｜、,，.]?\s*(.*)$/;
+    const KV_RE = /^\s*[-*•・●○※>]?\s*(地址|地點|位置|address|交通|移動|搭乘|transport|介紹|簡介|說明|景點介紹|description|網址|連結|官網|url|link|備註|注意|note|memo|門票|費用|票價|價格|預算|預約|訂票|預訂)\s*[:：]\s*(.*)$/i;
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (/^[-=_*]{3,}$/.test(line)) continue;
+      const hdr = parseDayHeader(line, trip);
+      if (hdr) { day = { index: hdr.index || null, date: hdr.date || null, location: hdr.location || '', items: [] }; days.push(day); item = null; continue; }
+      const im = line.match(ITEM_RE);
+      if (im && +im[1].split(':')[0] < 25) {
+        ensureDay();
+        item = newItem({ time: im[1].padStart(5, '0'), endTime: im[2] ? im[2].padStart(5, '0') : '', title: im[3].trim() });
+        const u = item.title.match(URL_RE); if (u) { item.title = item.title.replace(u[0], '').trim(); item.note += u[0] + '\n'; }
+        day.items.push(item); continue;
+      }
+      const kv = line.match(KV_RE);
+      if (kv && item) {
+        const k = kv[1].toLowerCase(), v = kv[2].trim();
+        if (/地址|地點|位置|address/.test(k)) item.place = v;
+        else if (/交通|移動|搭乘|transport/.test(k)) { item._tr = v; item.transport = detectTransport(v); item.note += '交通：' + v + '\n'; }
+        else if (/介紹|簡介|說明|description/.test(k)) item.desc += v + '\n';
+        else if (/預約|訂票|預訂/.test(k)) {
+          item.booking.need = true; const u = v.match(URL_RE); if (u) item.booking.url = u[0];
+          const d = v.match(/(?:(\d{4})[\/\-.年])?(\d{1,2})[\/\-.月](\d{1,2})/); if (d) item.booking.date = `${d[1] || (trip && trip.start ? trip.start.slice(0, 4) : new Date().getFullYear())}-${U.pad(+d[2])}-${U.pad(+d[3])}`;
+          item.note += '預約：' + v + '\n';
+        } else if (/網址|連結|官網|url|link/.test(k)) { if (BOOK_RE.test(item.note + item.title)) item.booking.url = v; item.note += v + '\n'; }
+        else item.note += (/(門票|費用|票價|價格|預算)/.test(k) ? kv[1] + '：' : '') + v + '\n';
+        continue;
+      }
+      const bullet = line.match(/^\s*[-*•・●○◎■□]\s+(.+)$/);
+      if (bullet && (!item || !/^(備註|注意|※)/.test(bullet[1])) && day && (!item || bullet[1].length < 30) && !/[:：]/.test(bullet[1].slice(0, 6))) {
+        // 沒有時間的條列 → 當成新的行程點
+        item = newItem({ title: bullet[1].trim() }); day.items.push(item); continue;
+      }
+      if (item) {
+        const body = line.replace(/^[-*•・●○※>]\s*/, '');
+        if (BOOK_RE.test(body)) { item.booking.need = true; const u = body.match(URL_RE); if (u) item.booking.url = u[0]; }
+        if (body.length > 60) item.desc += body + '\n'; else item.note += body + '\n';
+      } else if (day && !day.items.length && !day.location && line.length < 20) {
+        day.location = line;
+      }
+    }
+    days.forEach((d) => d.items.forEach(finishItem));
+    return days.filter((d) => d.items.length || d.location);
+  }
+
+  // ---------- 表格（CSV / XLSX） ----------
+  const COLS = {
+    date: /^(日期|date|日子)$/i, day: /^(天數|第幾天|day|天)$/i, time: /^(時間|開始時間?|time|start)$/i, endTime: /^(結束時間?|end)$/i,
+    title: /^(行程|景點|名稱|活動|項目|內容|title|name|行程內容|地點名稱)$/i, place: /^(地點|地址|位置|address|location|place)$/i,
+    transport: /^(交通|交通方式|transport)$/i, cost: /^(費用|門票|價格|金額|花費|cost|price|預算)$/i, note: /^(備註|note|notes|memo|附註)$/i,
+    desc: /^(介紹|說明|簡介|description|景點介紹)$/i, must: /^(必去|重點|must)$/i, booking: /^(預約|訂票|預約網址|booking|需預約)$/i,
+  };
+  function parseRows(rows, trip) {
+    if (!rows.length) return [];
+    let hi = rows.findIndex((r) => r.some((c) => COLS.title.test(String(c).trim()) || COLS.time.test(String(c).trim())));
+    if (hi < 0) return parseText(rows.map((r) => r.join(' ')).join('\n'), trip);
+    const head = rows[hi].map((c) => String(c).trim()); const idx = {};
+    Object.keys(COLS).forEach((k) => { const i = head.findIndex((h) => COLS[k].test(h)); if (i >= 0) idx[k] = i; });
+    const days = []; const byKey = {}; let lastKey = 'x';
+    rows.slice(hi + 1).forEach((r) => {
+      const get = (k) => (idx[k] != null && r[idx[k]] != null ? String(r[idx[k]]).trim() : '');
+      let key = lastKey, date = null, index = null;
+      const dv = get('date');
+      if (dv) {
+        let d = dv;
+        if (/^\d{5}$/.test(d)) { const dt = new Date(Math.round((+d - 25569) * 86400000)); d = `${dt.getUTCFullYear()}-${U.pad(dt.getUTCMonth() + 1)}-${U.pad(dt.getUTCDate())}`; }
+        const h = parseDayHeader(d, trip); if (h && h.date) date = h.date; else if (/^\d{4}-\d{2}-\d{2}/.test(d)) date = d.slice(0, 10);
+        if (date) key = date;
+      }
+      const dy = get('day'); if (!date && dy) { const n = parseInt(dy.replace(/\D/g, ''), 10); if (n) { index = n; key = 'd' + n; } }
+      lastKey = key;
+      if (!byKey[key]) { byKey[key] = { date, index, location: '', items: [] }; days.push(byKey[key]); }
+      const title = get('title') || get('place'); if (!title) return;
+      let time = get('time'); if (/^0?\.\d+$/.test(time)) { const mins = Math.round(+time * 1440); time = `${U.pad(Math.floor(mins / 60))}:${U.pad(mins % 60)}`; }
+      const tm = normalize(time).match(/(\d{1,2}):(\d{2})/);
+      const it = newItem({ time: tm ? `${U.pad(+tm[1])}:${tm[2]}` : '', title, place: get('place') && get('place') !== title ? get('place') : '', note: get('note'), desc: get('desc') });
+      const et = normalize(get('endTime')).match(/(\d{1,2}):(\d{2})/); if (et) it.endTime = `${U.pad(+et[1])}:${et[2]}`;
+      const tr = get('transport'); if (tr) { it.transport = detectTransport(tr) || ''; if (!it.transport) it.note = (it.note ? it.note + '\n' : '') + '交通：' + tr; }
+      const cost = get('cost'); if (cost) { it.costs = extractCosts(cost); if (!it.costs.length && /^[\d,.]+$/.test(cost)) it.costs = [{ label: '費用', amount: +cost.replace(/,/g, ''), currency: 'JPY' }]; }
+      const must = get('must'); if (must && !/^(否|no|n|false|0|-)$/i.test(must)) it.mustGo = true;
+      const bk = get('booking'); if (bk && !/^(否|no|n|false|0|-|不需要?)$/i.test(bk)) { it.booking.need = true; const u = bk.match(URL_RE); if (u) it.booking.url = u[0]; }
+      byKey[key].items.push(finishItem(it));
+    });
+    return days.filter((d) => d.items.length);
+  }
+  function parseCSV(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+      else if (c === '"') q = true; else if (c === ',' || c === '\t') { row.push(cell); cell = ''; }
+      else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; } else if (c !== '\r') cell += c;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+
+  function parseJSON(text) {
+    const data = JSON.parse(text);
+    const arr = Array.isArray(data) ? data : data.days || [];
+    if (arr.length && arr[0].items) return arr.map((d) => ({ date: d.date || null, index: d.index || d.day || null, location: d.location && d.location.name ? d.location.name : d.location || '', items: d.items.map((x) => finishItem(newItem(Object.assign({}, x, { id: U.uid() })))) }));
+    const byKey = {}; const days = [];
+    arr.forEach((x) => { const k = x.date || 'x'; if (!byKey[k]) { byKey[k] = { date: x.date || null, items: [] }; days.push(byKey[k]); } byKey[k].items.push(finishItem(newItem(Object.assign({}, x, { id: U.uid() })))); });
+    return days;
+  }
+
+  async function readFile(file, trip) {
+    const name = file.name.toLowerCase();
+    if (/\.(xlsx|xls|ods)$/.test(name)) {
+      await loadScript(CDN.xlsx);
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      let days = [];
+      wb.SheetNames.forEach((sn) => { days = days.concat(parseRows(XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' }), trip)); });
+      return days;
+    }
+    if (/\.docx$/.test(name)) {
+      await loadScript(CDN.mammoth);
+      const r = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+      return parseText(r.value, trip);
+    }
+    if (/\.pdf$/.test(name)) {
+      await loadScript(CDN.pdf);
+      pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfWorker;
+      const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      let text = '';
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const c = await (await pdf.getPage(p)).getTextContent();
+        c.items.forEach((it) => { text += it.str + (it.hasEOL ? '\n' : ''); }); text += '\n';
+      }
+      return parseText(text, trip);
+    }
+    const text = await file.text();
+    if (/\.json$/.test(name)) return parseJSON(text);
+    if (/\.(csv|tsv)$/.test(name)) return parseRows(parseCSV(text), trip);
+    return parseText(text, trip);
+  }
+
+  // 把解析結果合併進旅程。mode: 'append' | 'replace'；fallbackDate：沒有日期標題時要放的那天
+  function mergeIntoTrip(trip, days, mode, fallbackDate) {
+    let added = 0; const touched = new Set();
+    days.forEach((pd, i) => {
+      let date = pd.date;
+      if (!date && pd.index) date = U.addDays(trip.start, pd.index - 1);
+      if (!date) date = days.length > 1 ? U.addDays(fallbackDate || trip.start, i) : (fallbackDate || trip.start);
+      if (date < trip.start) trip.start = date;
+      if (date > trip.end) trip.end = date;
+      Store.syncDays(trip);
+      const day = trip.days.find((d) => d.date === date);
+      if (mode === 'replace' && !touched.has(date)) day.items = [];
+      touched.add(date);
+      if (pd.location && !day.location) day.location = { name: pd.location };
+      day.items.push(...pd.items); added += pd.items.length;
+    });
+    return { added, days: touched.size };
+  }
+
+  // ---------- 航班文字辨識 ----------
+  const MONTHS = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, SEPT: 9, OCT: 10, NOV: 11, DEC: 12 };
+  function findDates(s, defYear) {
+    const out = []; let m;
+    const add = (i, y, mo, d) => { if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) out.push({ i, date: `${y || defYear}-${U.pad(mo)}-${U.pad(d)}` }); };
+    const r1 = /\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEPT?|OCT|NOV|DEC)[A-Z]*\.?\s+(\d{1,2})(?:ST|ND|RD|TH)?,?\s*(\d{4})?/g;
+    while ((m = r1.exec(s))) add(m.index, m[3] && +m[3], MONTHS[m[1]], +m[2]);
+    const r2 = /\b(\d{1,2})\s?(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEPT?|OCT|NOV|DEC)[A-Z]*\.?\s?(\d{4}|\d{2})?\b/g;
+    while ((m = r2.exec(s))) add(m.index, m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : null, MONTHS[m[2]], +m[1]);
+    const r3 = /\b(20\d{2})\s?[\/\-.年]\s?(\d{1,2})\s?[\/\-.月]\s?(\d{1,2})/g;
+    while ((m = r3.exec(s))) add(m.index, +m[1], +m[2], +m[3]);
+    const r4 = /(?<![\d\/])(\d{1,2})月(\d{1,2})日/g;
+    while ((m = r4.exec(s))) add(m.index, null, +m[1], +m[2]);
+    return out.sort((a, b) => a.i - b.i);
+  }
+  function findTimes(s) {
+    const out = []; let m; const re = /\b(\d{1,2}):(\d{2})\s?(AM|PM|A\.M\.|P\.M\.)?/g;
+    while ((m = re.exec(s))) {
+      let h = +m[1]; const ap = (m[3] || '').replace(/\./g, '');
+      if (ap === 'PM' && h < 12) h += 12; if (ap === 'AM' && h === 12) h = 0;
+      if (h < 24) out.push({ i: m.index, time: `${U.pad(h)}:${m[2]}` });
+    }
+    return out;
+  }
+  function parseFlightText(text, defYear) {
+    let s = normalize(text).toUpperCase()
+      .replace(/\b([A-Z])[|!]\s?(\d)/g, '$1I $2'); // OCR 常把 I 看成 | 或 l
+    s = s.replace(/\bCL\s?(\d)/g, 'CI $1').replace(/\bB[R8]\s?(\d)/g, (x) => x.replace(/^B8/, 'BR'));
+    const flights = []; let m;
+    const re = /\b([A-Z][A-Z0-9]|[0-9][A-Z])\s?(\d{1,4})\b/g;
+    while ((m = re.exec(s))) { if (window.AIRLINES[m[1]] && !/^0/.test(m[2])) flights.push({ i: m.index, end: m.index + m[0].length, code: m[1], num: m[2] }); }
+    const dates = findDates(s, defYear || new Date().getFullYear());
+    const times = findTimes(s);
+    const ports = []; const pre = /\b([A-Z]{3})\b/g;
+    while ((m = pre.exec(s))) if (window.AIRPORTS[m[1]]) ports.push({ i: m.index, code: m[1] });
+    const out = [];
+    flights.forEach((f, k) => {
+      const next = flights[k + 1] ? flights[k + 1].i : s.length;
+      const prevEnd = k ? flights[k - 1].end : 0;
+      const lo = Math.max(prevEnd, f.i - 60);
+      const after = (arr) => arr.filter((x) => x.i >= f.end && x.i < next);
+      const before = (arr) => arr.filter((x) => x.i >= lo && x.i < f.i);
+      const d = after(dates)[0] || before(dates).slice(-1)[0];
+      let ap = after(ports).map((p) => p.code); if (ap.length < 2) ap = before(ports).map((p) => p.code).concat(ap);
+      ap = ap.filter((c, i) => ap.indexOf(c) === i);
+      const tm = after(times).map((t) => t.time);
+      out.push({ number: `${f.code} ${f.num}`, airline: f.code, date: d ? d.date : '', from: ap[0] || '', to: ap[1] || '', depTime: tm[0] || '', arrTime: tm[1] || '' });
+    });
+    return out;
+  }
+
+  // 錄影/截圖 → OCR → 航班候選清單
+  async function scanFlights(files, onProgress) {
+    onProgress && onProgress('載入文字辨識引擎…', 0);
+    await loadScript(CDN.tesseract);
+    const worker = await Tesseract.createWorker('eng');
+    const found = {}; const year = new Date().getFullYear();
+    const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const tiny = document.createElement('canvas'); tiny.width = 24; tiny.height = 48; const tctx = tiny.getContext('2d', { willReadFrequently: true });
+    let lastSig = null;
+    const sig = () => { tctx.drawImage(canvas, 0, 0, 24, 48); return tctx.getImageData(0, 0, 24, 48).data; };
+    const changed = (a) => { if (!lastSig) return true; let d = 0; for (let i = 0; i < a.length; i += 4) d += Math.abs(a[i] - lastSig[i]); return d / (a.length / 4) > 6; };
+    async function ocr() {
+      const s = sig(); if (!changed(s)) return; lastSig = s;
+      const { data } = await worker.recognize(canvas);
+      parseFlightText(data.text, year).forEach((f) => {
+        const key = f.number.replace(/\s/g, '') + '|' + f.date;
+        const prev = found[key];
+        if (!prev) found[key] = f; else ['date', 'from', 'to', 'depTime', 'arrTime'].forEach((k) => { if (!prev[k] && f[k]) prev[k] = f[k]; });
+      });
+    }
+    function drawSource(src, w, h) {
+      const scale = Math.min(1, 1400 / Math.max(w, h)) * (Math.max(w, h) < 900 ? 1.6 : 1);
+      canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
+      ctx.filter = 'grayscale(1) contrast(1.25)';
+      ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+    }
+    for (let fi = 0; fi < files.length; fi++) {
+      const file = files[fi]; const url = URL.createObjectURL(file);
+      if (file.type.startsWith('image/')) {
+        const img = new Image(); img.src = url; await img.decode();
+        drawSource(img, img.naturalWidth, img.naturalHeight); lastSig = null;
+        onProgress && onProgress(`辨識圖片 ${fi + 1}/${files.length}`, (fi + 1) / files.length);
+        await ocr();
+      } else {
+        const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+        await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('無法讀取影片')); });
+        try { await v.play(); v.pause(); } catch (e) { /* iOS 需要先播放一下 */ }
+        const dur = v.duration || 1; const step = Math.max(0.6, dur / 80);
+        for (let t = 0; t < dur; t += step) {
+          v.currentTime = Math.min(t, dur - 0.05);
+          await new Promise((res) => { const h = () => { v.removeEventListener('seeked', h); res(); }; v.addEventListener('seeked', h); setTimeout(res, 1500); });
+          drawSource(v, v.videoWidth, v.videoHeight);
+          onProgress && onProgress(`辨識影片 ${fi + 1}/${files.length}：${Math.round(t)}/${Math.round(dur)} 秒・已找到 ${Object.keys(found).length} 班`, ((fi + t / dur) / files.length));
+          await ocr();
+        }
+      }
+      URL.revokeObjectURL(url);
+    }
+    await worker.terminate();
+    return Object.values(found).sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+
+  window.Importer = { readFile, parseText, parseRows, mergeIntoTrip, extractCosts, detectTransport, parseFlightText, scanFlights, loadScript };
+})();
