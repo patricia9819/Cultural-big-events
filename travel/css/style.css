@@ -777,3 +777,10 @@ body.readonly [data-act="book-toggle"], body.readonly [data-act="shop-toggle"], 
 body.readonly [data-act="shop-edit"], body.readonly .leg-edit, body.readonly form[data-form],
 body.readonly #sync-card, body.readonly .set-card:has([data-act="backup"]), body.readonly .set-card:has([data-act="test-api"]),
 body.readonly .set-card:has([data-act="test-gmap"]), body.readonly .sheet [data-edit], body.readonly .sheet [data-del] { display: none !important; }
+
+/* 分享連結 */
+.share-url { font-size: 13px; padding: 10px 12px; border-radius: 12px; background: var(--surface); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; margin: 10px 0 4px; }
+.view-msg { text-align: center; padding: 30vh 24px 0; }
+.view-msg .ico { width: 34px; height: 34px; opacity: .5; }
+.view-msg h2 { font-size: 18px; margin: 12px 0 6px; }
+body.view-only-msg .tabbar { display: none; }

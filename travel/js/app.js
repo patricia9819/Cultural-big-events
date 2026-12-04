@@ -959,17 +959,22 @@ Day 2 1/18
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   // ---------- 唯讀分享檔：把這趟行程和畫面程式打包成一個 HTML，旅伴用 Safari 打開就能看 ----------
-  async function buildSnapshot(t) {
+  // 給旅伴看的資料：只有這趟行程和它的航班，不含金鑰、同步密碼
+  function shareData(t) {
     const clone = (x) => JSON.parse(JSON.stringify(x));
     const st = S();
-    const data = {
+    const trip = clone(t); delete trip.share; delete trip.t;
+    return {
       version: 1,
-      trips: [clone(t)],
-      flights: st.flights.filter((f) => f.tripId === t.id).map(clone),
+      trips: [trip],
+      flights: st.flights.filter((f) => f.tripId === t.id).map((f) => { const c = clone(f); delete c.t; return c; }),
       airports: clone(st.airports || {}),
       deleted: {},
-      settings: { theme: st.settings.theme || 'auto', apiKey: '', apiHost: st.settings.apiHost, gmapKey: '' },
+      settings: { theme: 'auto', apiKey: '', apiHost: st.settings.apiHost, gmapKey: '' },
     };
+  }
+  async function buildSnapshot(t) {
+    const data = shareData(t);
     const text = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.text(); };
     const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'route', 'importer', 'flights', 'app'];
     const [html, css, world, ...js] = await Promise.all([
@@ -1006,12 +1011,184 @@ Day 2 1/18
     } catch (e) { toast('產生分享檔失敗：' + (e.message || '')); }
   }
 
+  // ---------- 分享連結：行程存成 GitHub 秘密 Gist，旅伴打開連結就能看最新內容 ----------
+  const GIST_FILE = 'tabi-share.json';
+  const gistBody = (t) => JSON.stringify({ app: 'tabi-note-share', version: 1, updated: new Date().toISOString(), data: shareData(t) });
+  const shareKey = (t) => JSON.stringify(shareData(t));
+  const sentKey = (id) => 'tabi-share-sent-' + id;
+  function gistErr(r, creating) {
+    if (r.status === 401) return Object.assign(new Error('同步密碼無效或已過期'), { auth: true });
+    if (r.status === 403 || (creating && r.status === 404)) return Object.assign(new Error('同步密碼還沒有開 Gists 權限'), { perm: true });
+    return new Error(`GitHub 回應 ${r.status}`);
+  }
+  async function gistSave(t) {
+    const files = { [GIST_FILE]: { content: gistBody(t) } };
+    const id = t.share && t.share.gist;
+    if (id) {
+      const r = await Sync.gh(`https://api.github.com/gists/${id}`, { method: 'PATCH', body: JSON.stringify({ files }) });
+      if (r.ok) return { id, user: t.share.user };
+      if (r.status !== 404) throw gistErr(r);
+      // 分享連結已經被刪掉 → 建一個新的
+    }
+    const r = await Sync.gh('https://api.github.com/gists', { method: 'POST', body: JSON.stringify({ description: `旅帖：${t.title}（旅伴唯讀分享）`, public: false, files }) });
+    if (!r.ok) throw gistErr(r, true);
+    const j = await r.json();
+    return { id: j.id, user: (j.owner && j.owner.login) || '' };
+  }
+  async function gistDelete(id) {
+    const r = await Sync.gh(`https://api.github.com/gists/${id}`, { method: 'DELETE' });
+    if (!r.ok && r.status !== 404) throw gistErr(r);
+    try { localStorage.removeItem(sentKey(id)); } catch (e) {}
+  }
+  const shareUrl = (s) => `${location.origin}${location.pathname.replace(/index\.html$/, '')}?view=${s.gist}${s.user ? '&u=' + s.user : ''}`;
+  async function publish(t) {
+    const key = shareKey(t);
+    const r = await gistSave(t);
+    if (!t.share || t.share.gist !== r.id) { t.share = { gist: r.id, user: r.user }; Store.save(true); }
+    try { localStorage.setItem(sentKey(r.id), key); } catch (e) {}
+    return t.share;
+  }
+  // 行程有改動（自己改或其他裝置同步過來）→ 自動更新分享內容
+  let pubTimer = null, pubBusy = false;
+  function autoPublish() {
+    if (window.TABI_READONLY || !Sync.enabled) return;
+    clearTimeout(pubTimer);
+    pubTimer = setTimeout(async () => {
+      if (pubBusy) return autoPublish();
+      pubBusy = true;
+      try {
+        for (const t of S().trips) {
+          if (!t.share || !t.share.gist) continue;
+          let sent = null; try { sent = localStorage.getItem(sentKey(t.share.gist)); } catch (e) {}
+          if (sent === shareKey(t)) continue;
+          try { await publish(t); } catch (e) { if (!e.perm) console.warn('share update failed', e); }
+        }
+      } finally { pubBusy = false; }
+    }, 2500);
+  }
+  function permSheet() {
+    openSheet({
+      title: '先開啟分享權限', cls: 'sheet-sm',
+      body: `<p class="hint">分享連結會用你的同步密碼，在 GitHub 建一份「秘密 Gist」。需要先幫同步密碼多開一個權限（只要做一次）：</p>
+        <ol class="steps">
+          <li>打開 <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">GitHub 密碼列表 ↗</a>，點你的同步密碼（例如「旅帖同步」），按 <b>Edit</b></li>
+          <li>在 <b>Permissions</b> 找到 <b>Account permissions</b>（帳號權限）→ <b>Gists</b>，改成「<b>Read and write</b>」</li>
+          <li>拉到最下面按 <b>Update</b>（密碼不會變，不用重新貼）</li>
+          <li>回到這裡，再按一次「分享給旅伴」</li>
+        </ol>`,
+      foot: '<button class="btn primary" data-close-ok>知道了</button>',
+      onMount: (el, close) => { el.querySelector('[data-close-ok]').onclick = close; },
+    });
+  }
+  async function shareLink(t) {
+    if (!Sync.enabled) {
+      openSheet({
+        title: '分享給旅伴', cls: 'sheet-sm',
+        body: `<p class="hint">分享連結要用雲端同步的密碼。請先到「設定 → 雲端同步」開啟同步，再回來分享。</p><p class="hint">沒有開同步也可以改傳檔案（AirDrop、郵件、iMessage；LINE 不能傳這種檔案）。</p>`,
+        foot: '<button class="btn ghost" data-file>改傳檔案</button><button class="btn primary" data-go>去設定</button>',
+        onMount: (el, close) => {
+          el.querySelector('[data-go]').onclick = () => { close(); location.hash = '#/settings'; };
+          el.querySelector('[data-file]').onclick = () => { close(); setTimeout(() => shareSnapshot(t), 300); };
+        },
+      });
+      return;
+    }
+    if (!(t.share && t.share.gist)) {
+      toast('正在建立分享連結…');
+      try { await publish(t); } catch (e) { if (e.perm) permSheet(); else toast('建立分享連結失敗：' + e.message); return; }
+    } else {
+      publish(t).catch(() => {}); // 先更新一次內容，不用等
+    }
+    const url = shareUrl(t.share);
+    openSheet({
+      title: '分享給旅伴', cls: 'sheet-sm',
+      body: `<p class="hint">把這個連結用 LINE 傳給旅伴。他們用 iPhone 點開就能看「${esc(t.title)}」，只能看、不能改。</p>
+        <div class="share-url" id="share-url">${esc(url)}</div>
+        <ol class="steps"><li>你之後改行程，旅伴打開同一個連結就會看到最新內容，不用再傳。</li><li>旅伴可以在 Safari 按「分享 → 加入主畫面」，之後一點就開。</li><li>拿到連結的人都能看，請只傳給旅伴。不想分享了，按「停止分享」，連結就會失效。</li></ol>`,
+      foot: `<button class="btn ghost danger-text" data-stop>停止分享</button><button class="btn ghost" data-copy>複製</button><button class="btn primary" data-send>${icon('share')}傳送</button>`,
+      onMount: (el, close) => {
+        el.querySelector('[data-copy]').onclick = async () => {
+          try { await navigator.clipboard.writeText(url); toast('已複製連結'); } catch (e) { const r = document.createRange(); r.selectNodeContents(el.querySelector('#share-url')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('請長按連結複製'); }
+        };
+        el.querySelector('[data-send]').onclick = async () => {
+          if (navigator.share) { try { await navigator.share({ title: `旅帖・${t.title}`, text: `「${t.title}」行程（只能看）`, url }); } catch (e) {} }
+          else { try { await navigator.clipboard.writeText(url); toast('已複製連結，貼到 LINE 傳給旅伴'); } catch (e) {} }
+        };
+        el.querySelector('[data-stop]').onclick = async () => {
+          if (!(await confirmBox('停止分享後，旅伴手上的連結就打不開了。之後要分享，會產生新的連結。', '停止分享'))) return;
+          try { await gistDelete(t.share.gist); } catch (e) { toast('停止分享失敗：' + e.message); return; }
+          delete t.share; Store.save(true); close(); toast('已停止分享');
+        };
+      },
+    });
+  }
+
+  // ---------- 旅伴檢視模式（打開分享連結）：從 Gist 讀行程 ----------
+  const viewCacheKey = () => 'tabi-view-' + window.TABI_VIEW;
+  let viewUpdated = '', viewOffline = false, viewLastFetch = 0;
+  function viewBanner() {
+    const d = viewUpdated ? new Date(viewUpdated) : null;
+    const when = d ? `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '';
+    return `旅伴檢視・只能看${when ? `・${when} 更新` : ''}${viewOffline ? '（離線，顯示上次的內容）' : ''}`;
+  }
+  async function fetchView() {
+    const id = window.TABI_VIEW;
+    const parse = (text) => { const j = JSON.parse(text); if (!j || !j.data) throw new Error('bad'); return j; };
+    try {
+      const r = await fetch(`https://api.github.com/gists/${id}?t=${Date.now()}`, { cache: 'no-store' });
+      if (r.status === 404) throw Object.assign(new Error('gone'), { gone: true });
+      if (!r.ok) throw new Error(String(r.status));
+      const g = await r.json(); const f = g.files && g.files[GIST_FILE];
+      if (!f) throw Object.assign(new Error('gone'), { gone: true });
+      if (!f.truncated && f.content) return parse(f.content);
+      return parse(await (await fetch(f.raw_url, { cache: 'no-store' })).text());
+    } catch (e) {
+      if (e.gone || !window.TABI_VIEW_USER) throw e;
+      // GitHub API 查詢次數用完時，改抓原始檔
+      const r = await fetch(`https://gist.githubusercontent.com/${window.TABI_VIEW_USER}/${id}/raw/${GIST_FILE}?t=${Date.now()}`, { cache: 'no-store' });
+      if (r.status === 404) throw Object.assign(new Error('gone'), { gone: true });
+      if (!r.ok) throw e;
+      return parse(await r.text());
+    }
+  }
+  async function loadView() {
+    let j = null;
+    try {
+      j = await fetchView(); viewOffline = false;
+      try { localStorage.setItem(viewCacheKey(), JSON.stringify(j)); } catch (e) {}
+    } catch (e) {
+      if (e.gone) { try { localStorage.removeItem(viewCacheKey()); } catch (x) {} return 'gone'; }
+      try { j = JSON.parse(localStorage.getItem(viewCacheKey())); } catch (x) { j = null; }
+      if (!j) return 'fail';
+      viewOffline = true;
+    }
+    viewLastFetch = Date.now();
+    viewUpdated = j.updated || '';
+    window.TABI_SNAPSHOT = j.data;
+    return 'ok';
+  }
+  function viewMessage(kind) {
+    $('#view').innerHTML = `<div class="view-msg">${icon('plane')}<h2>${kind === 'loading' ? '正在打開行程…' : kind === 'gone' ? '這個分享連結已經停止' : '現在打不開行程'}</h2>
+      <p class="hint">${kind === 'loading' ? '' : kind === 'gone' ? '請向分享的人要新的連結。' : '請確認網路後再試一次。'}</p>
+      ${kind === 'fail' ? '<button class="btn primary" onclick="location.reload()">再試一次</button>' : ''}</div>`;
+    document.body.classList.add('view-only-msg');
+  }
+  // 切回來時看看行程有沒有更新
+  async function refreshView() {
+    if (Date.now() - viewLastFetch < 60 * 1000 || $('#sheets').children.length) return;
+    const before = viewUpdated;
+    const r = await loadView();
+    if (r !== 'ok') return;
+    const bar = $('#ro-banner'); if (bar) bar.textContent = viewBanner();
+    if (viewUpdated !== before) { const y = window.scrollY; Store.load(); route(); window.scrollTo(0, y); toast('行程已更新'); }
+  }
+
   // ---------- 唯讀模式（打開分享檔時）：只能檢視，擋掉所有修改 ----------
   function setupReadonly() {
     document.body.classList.add('readonly');
     const bar = document.createElement('div');
     bar.id = 'ro-banner';
-    bar.textContent = `唯讀分享・${window.TABI_SHARED_AT || ''} 產生，只能檢視`;
+    bar.textContent = window.TABI_VIEW ? viewBanner() : `唯讀分享・${window.TABI_SHARED_AT || ''} 產生，只能檢視`;
     document.body.insertBefore(bar, document.body.firstChild);
     // 只有一趟行程時，直接打開那趟
     if ((!location.hash || location.hash === '#/') && S().trips[0]) location.hash = `#/trip/${S().trips[0].id}`;
@@ -1034,7 +1211,7 @@ Day 2 1/18
         <button data-m="import">${icon('upload')}匯入行程檔案</button>
         <button data-m="flight">${icon('plane')}新增航班</button>
         <button data-m="export">${icon('download')}匯出行程文字檔</button>
-        <button data-m="share">${icon('share')}分享唯讀檔給旅伴</button>
+        <button data-m="share">${icon('share')}分享給旅伴（只能看）</button>
         <button data-m="del" class="danger-text">${icon('trash')}刪除旅程</button></div>`,
       onMount: (el, close) => {
         el.querySelector('.menu').onclick = async (e) => {
@@ -1045,8 +1222,9 @@ Day 2 1/18
             if (m === 'import') importSheet(t);
             if (m === 'flight') flightEditor(null, { tripId: t.id, date: t.start });
             if (m === 'export') exportTripText(t);
-            if (m === 'share') shareSnapshot(t);
+            if (m === 'share') shareLink(t);
             if (m === 'del' && (await confirmBox(`確定刪除「${t.title}」？行程、必買與待辦都會一起刪除，航班會保留在飛行護照。`))) {
+              if (t.share && t.share.gist) gistDelete(t.share.gist).catch(() => {});
               S().trips = S().trips.filter((x) => x.id !== t.id); S().flights.forEach((f) => { if (f.tripId === t.id) f.tripId = null; });
               Store.save(true); location.hash = '#/';
             }
@@ -1471,6 +1649,7 @@ Day 2 1/18
         <li><b>Token name</b> 隨意填，例如「旅帖同步」；<b>Expiration</b> 選最長的期限</li>
         <li><b>Repository access</b> 選「Only select repositories」，選 <b>travel-data</b></li>
         <li><b>Permissions</b> → <b>Contents</b> 改成「Read and write」</li>
+        <li>（要分享行程給旅伴的話）<b>Account permissions</b> → <b>Gists</b> 也改成「Read and write」</li>
         <li>拉到最下面按 <b>Generate token</b>，複製 <code>github_pat_</code> 開頭的那串文字貼到下面</li>
       </ol>
       <p class="hint">建議把這串密碼存在備忘錄或密碼管理 App，之後其他裝置要用。素食地圖的同步密碼也可以用：到 <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">GitHub 密碼列表</a> 編輯它，在 Repository access 加入 travel-data。</p></details>
@@ -1656,7 +1835,7 @@ Day 2 1/18
   // ---------- 自動更新：主畫面 App 常常留著舊版，打開或切回來時檢查有沒有新版本 ----------
   let updating = false;
   async function checkUpdate(manual) {
-    if (updating || !window.APP_VERSION || window.TABI_READONLY) return;
+    if (updating || !window.APP_VERSION || (window.TABI_READONLY && !window.TABI_VIEW)) return;
     try {
       const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok) throw new Error();
@@ -1671,7 +1850,8 @@ Day 2 1/18
       toast('有新版本，正在更新…');
       if (window.Sync) Sync.flush();
       // 換一個網址重新載入，主畫面 App 才不會拿到快取裡的舊網頁
-      setTimeout(() => location.replace(`${location.pathname}?v=${encodeURIComponent(v)}${location.hash}`), 600);
+      const keep = window.TABI_VIEW ? `view=${window.TABI_VIEW}${window.TABI_VIEW_USER ? '&u=' + window.TABI_VIEW_USER : ''}&` : '';
+      setTimeout(() => location.replace(`${location.pathname}?${keep}v=${encodeURIComponent(v)}${location.hash}`), 600);
     } catch (e) { if (manual) toast('現在無法檢查更新，請確認網路'); }
   }
 
@@ -1682,24 +1862,34 @@ Day 2 1/18
   // 點兩下放大由 CSS 的 touch-action 擋掉，不攔 touchend，才不會吃掉連續快速點擊
 
   // ---------- 啟動 ----------
-  Store.load();
-  applyTheme();
-  if (window.TABI_READONLY) setupReadonly();
-  window.addEventListener('hashchange', route);
-  route();
-  let syncErrShown = false;
-  Sync.onStatus((st) => {
-    const pill = $('#sync-pill'); if (pill) { pill.className = `sync-pill s-${st}`; pill.textContent = SYNC_LABEL[st]; }
-    const line = $('#sync-line'); if (line) line.innerHTML = syncLine();
-    if (st === 'err' && !syncErrShown) { syncErrShown = true; toast(`同步失敗：${Sync.message}`); }
-    if (st === 'ok') syncErrShown = false;
-  });
-  if (!window.TABI_READONLY) Sync.init({
-    canApply: () => !$('#sheets').children.length && !dragging,
-    onApplied: () => { const y = window.scrollY; route(); window.scrollTo(0, y); },
-  });
+  function start() {
+    Store.load();
+    applyTheme();
+    if (window.TABI_READONLY) setupReadonly();
+    window.addEventListener('hashchange', route);
+    route();
+    let syncErrShown = false;
+    Sync.onStatus((st) => {
+      const pill = $('#sync-pill'); if (pill) { pill.className = `sync-pill s-${st}`; pill.textContent = SYNC_LABEL[st]; }
+      const line = $('#sync-line'); if (line) line.innerHTML = syncLine();
+      if (st === 'err' && !syncErrShown) { syncErrShown = true; toast(`同步失敗：${Sync.message}`); }
+      if (st === 'ok') { syncErrShown = false; autoPublish(); }
+    });
+    if (!window.TABI_READONLY) Sync.init({
+      canApply: () => !$('#sheets').children.length && !dragging,
+      onApplied: () => { const y = window.scrollY; route(); window.scrollTo(0, y); },
+    });
+    if (window.TABI_VIEW) {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshView(); });
+      window.addEventListener('pageshow', (e) => { if (e.persisted) refreshView(); });
+    }
+  }
+  if (window.TABI_VIEW) {
+    viewMessage('loading');
+    loadView().then((r) => { document.body.classList.remove('view-only-msg'); if (r === 'ok') start(); else viewMessage(r); });
+  } else start();
   checkUpdate();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted) checkUpdate(); });
-  window.App = { route, ui, buildSnapshot };
+  window.App = { route, ui, buildSnapshot, shareData };
 })();

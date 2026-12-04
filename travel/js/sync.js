@@ -108,5 +108,6 @@
     get last() { return meta().last || 0; }, get repo() { return repo(); },
     onStatus: (fn) => statusFns.push(fn),
     otherToken: () => ls.get('veggie-gh-token'),
+    gh: (url, o = {}) => fetch(url, Object.assign({}, o, { headers: Object.assign(headers(), o.body ? { 'Content-Type': 'application/json' } : {}, o.headers || {}) })),
   };
 })();
