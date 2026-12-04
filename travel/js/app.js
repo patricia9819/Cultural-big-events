@@ -1071,8 +1071,8 @@ Day 2 1/18
       title: '先開啟分享權限', cls: 'sheet-sm',
       body: `<p class="hint">分享連結會用你的同步密碼，在 GitHub 建一份「秘密 Gist」。需要先幫同步密碼多開一個權限（只要做一次）：</p>
         <ol class="steps">
-          <li>打開 <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">GitHub 密碼列表 ↗</a>，點你的同步密碼（例如「旅帖同步」），按 <b>Edit</b></li>
-          <li>在 <b>Permissions</b> 找到 <b>Account permissions</b>（帳號權限）→ <b>Gists</b>，改成「<b>Read and write</b>」</li>
+          <li>打開 <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">GitHub 密碼列表 ↗</a>，點你的同步密碼（例如「旅帖同步」），再按「Access on 你的帳號」右邊的 <b>Edit</b>（不要按 Regenerate token）</li>
+          <li>往下到 <b>Permissions</b>，在 <b>User permissions</b>／<b>Account</b>（帳號、使用者權限）那一區加入 <b>Gists</b>（有「Add permissions」按鈕就按它），改成「<b>Read and write</b>」</li>
           <li>拉到最下面按 <b>Update</b>（密碼不會變，不用重新貼）</li>
           <li>回到這裡，再按一次「分享給旅伴」</li>
         </ol>`,
@@ -1649,7 +1649,7 @@ Day 2 1/18
         <li><b>Token name</b> 隨意填，例如「旅帖同步」；<b>Expiration</b> 選最長的期限</li>
         <li><b>Repository access</b> 選「Only select repositories」，選 <b>travel-data</b></li>
         <li><b>Permissions</b> → <b>Contents</b> 改成「Read and write」</li>
-        <li>（要分享行程給旅伴的話）<b>Account permissions</b> → <b>Gists</b> 也改成「Read and write」</li>
+        <li>（要分享行程給旅伴的話）<b>User permissions</b>（或 Account）→ <b>Gists</b> 也改成「Read and write」</li>
         <li>拉到最下面按 <b>Generate token</b>，複製 <code>github_pat_</code> 開頭的那串文字貼到下面</li>
       </ol>
       <p class="hint">建議把這串密碼存在備忘錄或密碼管理 App，之後其他裝置要用。素食地圖的同步密碼也可以用：到 <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">GitHub 密碼列表</a> 編輯它，在 Repository access 加入 travel-data。</p></details>
