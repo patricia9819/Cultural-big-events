@@ -369,19 +369,50 @@
       title: '怎麼到這裡？', cls: 'sheet-sm',
       body: `<p class="leg-route">${prev ? `<span>${esc(prev.title)}</span>${icon('chev')}` : ''}<b>${esc(it.title)}</b></p>
         <div class="mode-grid">${LEG_MODES.map((k) => `<button type="button" class="mode-btn ${mode === k ? 'on' : ''}" data-mode="${k}"><span class="leg-badge t-${k}">${icon('m_' + k)}</span>${TRANSPORT[k][1]}</button>`).join('')}</div>
-        <label class="inline-num">交通時間 <input type="number" name="min" min="0" max="1440" inputmode="numeric" value="${it.travelMin || ''}" placeholder="—"> 分鐘</label>`,
+        <label class="inline-num">交通時間 <input type="number" name="min" min="0" max="1440" inputmode="numeric" value="${it.travelMin || ''}" placeholder="—"> 分鐘</label>
+        <p class="leg-est" id="leg-est">${prev ? '選了交通方式，會自動估算時間。' : '這是當天第一個行程。'}</p>
+        <label class="mini-check leg-reflow"><input type="checkbox" name="reflow" checked> 同時調整這一站和之後所有行程的時間</label>`,
       foot: `<button class="btn ghost" data-clear>清除</button><button class="btn primary" data-save>儲存</button>`,
       onMount: (el, close) => {
+        const minIn = el.querySelector('[name=min]'), est = el.querySelector('#leg-est');
+        let typed = false, token = 0;
+        minIn.oninput = () => { typed = true; };
+        const MODE_NOTE = { walk: '步行路線', taxi: '開車路線' };
+        const estimate = async () => {
+          if (!mode || !prev) return;
+          const my = ++token; typed = false;
+          est.className = 'leg-est busy'; est.textContent = `正在估算${TRANSPORT[mode][1]}的時間…`;
+          let r;
+          try { r = await RouteEst.estimate(prev, it, mode, tripLoc(t, d)); } catch (e) { r = { error: '現在無法估算，請確認網路' }; }
+          if (my !== token || !el.isConnected) return;
+          if (r.error) {
+            est.className = 'leg-est err';
+            est.textContent = r.missing ? `${r.error}。可以在行程裡填「地點／地址」（例如當地名稱或地址），或直接輸入時間。` : r.error;
+            return;
+          }
+          if (!typed) minIn.value = r.min;
+          const dist = r.km < 1 ? `${Math.round(r.km * 1000)} 公尺` : `${r.km.toFixed(r.km < 10 ? 1 : 0)} 公里`;
+          est.className = 'leg-est ok';
+          est.textContent = r.how === 'route' ? `${MODE_NOTE[mode]}約 ${dist}，約 ${fmtTravel(r.min)}` : `直線距離約 ${dist}，估計約 ${fmtTravel(r.min)}${/train|bus|ship|plane/.test(mode) ? '（實際依班次而定）' : ''}`;
+        };
         el.querySelector('.mode-grid').onclick = (e) => {
           const b = e.target.closest('[data-mode]'); if (!b) return;
           mode = mode === b.dataset.mode ? '' : b.dataset.mode;
           el.querySelectorAll('.mode-btn').forEach((x) => x.classList.toggle('on', x.dataset.mode === mode));
+          if (mode) estimate(); else { token++; est.className = 'leg-est'; est.textContent = ''; }
         };
-        const done = () => { Store.save(true); close(); fillDay(t, ui.dayIdx[t.id]); };
+        const done = (msg) => { Store.save(true); close(); fillDay(t, ui.dayIdx[t.id]); if (msg) toast(msg); };
         el.querySelector('[data-save]').onclick = () => {
+          const oldTravel = it.travelMin || null;
           it.transport = mode || '';
-          const m = parseInt(el.querySelector('[name=min]').value, 10); if (m > 0) it.travelMin = m; else delete it.travelMin;
-          done();
+          const m = parseInt(minIn.value, 10); if (m > 0) it.travelMin = m; else delete it.travelMin;
+          let msg = '';
+          if (el.querySelector('[name=reflow]').checked && it.travelMin) {
+            const r = RouteEst.reflow(d.items, i, oldTravel);
+            if (r.shift) msg = `已把 ${r.moved} 個行程${r.shift > 0 ? '往後' : '往前'}移 ${fmtTravel(Math.abs(r.shift))}`;
+            else if (r.moved) msg = `已排上抵達時間 ${it.time}`;
+          }
+          done(msg);
         };
         el.querySelector('[data-clear]').onclick = () => { it.transport = ''; delete it.travelMin; done(); };
       },
@@ -1416,6 +1447,12 @@ Day 2 1/18
       setTimeout(() => location.replace(`${location.pathname}?v=${encodeURIComponent(v)}${location.hash}`), 600);
     } catch (e) { if (manual) toast('現在無法檢查更新，請確認網路'); }
   }
+
+  // ---------- 固定頁面大小：擋掉 iPhone 的兩指縮放和點兩下放大（地圖本身還是可以縮放） ----------
+  const inMap = (e) => e.target && e.target.closest && e.target.closest('.leaflet-container');
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => document.addEventListener(n, (e) => { if (!inMap(e)) e.preventDefault(); }, { passive: false }));
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && !inMap(e)) e.preventDefault(); }, { passive: false });
+  // 點兩下放大由 CSS 的 touch-action 擋掉，不攔 touchend，才不會吃掉連續快速點擊
 
   // ---------- 啟動 ----------
   Store.load();

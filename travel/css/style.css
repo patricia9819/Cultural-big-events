@@ -23,7 +23,9 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; touch-action: pan-x pan-y; overflow-x: hidden; }
+/* 固定寬度：不能縮放，也不會左右晃動 */
+body { overflow-x: clip; max-width: 100vw; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.6; letter-spacing: .02em; transition: background .3s, color .3s; overscroll-behavior-y: none; }
 body.no-scroll { overflow: hidden; }
 a { color: inherit; text-decoration: none; }
@@ -711,3 +713,11 @@ body[data-page="passport"] #view { max-width: 980px; }
   .up-date { display: none; }
   .tabbar a { padding: 8px 18px 6px; }
 }
+
+/* 交通時間估算 */
+.leg-est { margin: 8px 0 0; font-size: 13.5px; color: var(--sub); line-height: 1.6; min-height: 1.6em; }
+.leg-est.busy { color: var(--primary); }
+.leg-est.ok { color: var(--ink2); }
+.leg-est.err { color: #c0796a; }
+.leg-reflow { height: auto; margin-top: 10px; font-size: 13.5px; }
+.leg-reflow input { width: 18px; height: 18px; accent-color: #8fbfae; }
