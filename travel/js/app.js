@@ -7,6 +7,7 @@
 
   // ---------- 圖示 ----------
   const ICONS = {
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', note: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/>',
     back: '<path d="M15 5l-7 7 7 7"/>', chev: '<path d="M9 5l7 7-7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
     more: '<circle class="f" cx="5" cy="12" r="1.7"/><circle class="f" cx="12" cy="12" r="1.7"/><circle class="f" cx="19" cy="12" r="1.7"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/>',
@@ -700,16 +701,53 @@
         };
         el.querySelector('[data-save]').onclick = save; f.onsubmit = (e) => { e.preventDefault(); save(); };
         const del = el.querySelector('[data-del]');
-        if (del) del.onclick = async () => {
-          if (!(await confirmBox(`刪除「${it.title}」？`))) return;
-          const o = findItem(t, it.id); if (o) o.day.items.splice(o.idx, 1);
-          t.shopping.forEach((s) => { if (s.link && s.link.itemId === it.id) s.link.itemId = null; });
-          Store.save(true); close(); refreshTrip(t);
-        };
+        if (del) del.onclick = async () => { if (await deleteItem(t, it)) close(); };
         if (isNew) setTimeout(() => f.title.focus(), 300);
       },
     });
   }
+  async function deleteItem(t, it) {
+    if (!(await confirmBox(`刪除「${it.title}」？`))) return false;
+    const o = findItem(t, it.id); if (o) o.day.items.splice(o.idx, 1);
+    t.shopping.forEach((s) => { if (s.link && s.link.itemId === it.id) s.link.itemId = null; });
+    Store.save(true); refreshTrip(t);
+    return true;
+  }
+
+  // ----- 行程點檢視：只列出有填的內容，下方是刪除、編輯 -----
+  function itemViewer(t, day, it) {
+    const di = t.days.indexOf(day), i = day.items.indexOf(it), prev = day.items[i - 1];
+    const { toMin } = RouteEst;
+    const st = toMin(it.time), en = toMin(it.endTime);
+    const stay = st != null && en != null && en > st ? en - st : 0;
+    const tr = TRANSPORT[it.transport];
+    const place = it.place || '';
+    const b = it.booking || {};
+    const costs = (it.costs || []).filter((c) => c.amount);
+    const totals = {}; costs.forEach((c) => { totals[c.currency] = (totals[c.currency] || 0) + (+c.amount || 0); });
+    const shops = t.shopping.filter((x) => x.link && x.link.itemId === it.id);
+    const row = (ic, label, html) => `<div class="iv-row"><span class="iv-ico">${icon(ic)}</span><div class="iv-body"><small>${label}</small>${html}</div></div>`;
+    const rows = [];
+    if (it.time || it.endTime) rows.push(row('clock', '時間', `<b>${esc(it.time || '--:--')}${it.endTime ? ` – ${esc(it.endTime)}` : ''}</b>${stay ? `<em>停留 ${fmtTravel(stay)}</em>` : ''}`));
+    if (tr || it.travelMin) rows.push(row('route', '怎麼到這裡', `<div class="iv-leg">${tr ? `<span class="leg-badge t-${it.transport}">${icon('m_' + it.transport)}</span><b>${tr[1]}</b>` : ''}${it.travelMin ? `<em>${fmtTravel(it.travelMin)}</em>` : ''}</div>${prev ? `<p class="iv-sub">從「${esc(prev.title)}」出發・<a href="${gmapDir(prev.place || prev.title, place || it.title, it.transport, t)}" target="_blank" rel="noopener">Google 地圖路線 ${icon('ext')}</a></p>` : ''}`));
+    if (place) rows.push(row('pin', '地點／地址', `${place !== it.title ? `<p>${esc(place)}</p>` : ''}<a class="iv-link" href="${gmapSearch(place, t)}" target="_blank" rel="noopener">${icon('map')}在 Google 地圖開啟</a>`));
+    if (costs.length) rows.push(row('ticket', '費用／門票', `<ul class="iv-costs">${costs.map((c) => `<li><span>${esc(c.label || '費用')}</span><b>${money(c)}</b></li>`).join('')}</ul>${costs.length > 1 ? `<p class="iv-sub">合計 ${Object.entries(totals).map(([k, v]) => money({ currency: k, amount: v })).join('、')}</p>` : ''}`));
+    if (b.need) rows.push(row('cal', '預約／訂票', `<b class="${b.done ? 'iv-done' : ''}">${b.done ? '已完成預約' : '需要提前預約'}</b>${b.date ? `<em>${b.done ? '' : '預約／開賣日 '}${U.fmtMD(b.date)}（${U.weekday(b.date)}）</em>` : ''}${b.url ? `<a class="iv-link" href="${esc(b.url)}" target="_blank" rel="noopener">${icon('ext')}預約網址</a>` : ''}`));
+    if (it.note) rows.push(row('note', '備註', `<p class="iv-text">${esc(it.note).replace(/\n/g, '<br>')}</p>`));
+    if (it.desc) rows.push(row('list', '景點介紹', `<p class="iv-text">${esc(it.desc).replace(/\n/g, '<br>')}</p>`));
+    if (shops.length) rows.push(row('bag', '必買', `<div class="iv-shops">${shops.map((x) => `<span class="${x.done ? 'done' : ''}">${x.done ? icon('check') : ''}${esc(x.name)}</span>`).join('')}</div>`));
+    openSheet({
+      title: it.title || '未命名行程', cls: 'sheet-sm item-view',
+      body: `<p class="iv-day">DAY ${di + 1}・${U.fmtMD(day.date)}（${U.weekday(day.date)}）${it.mustGo ? `<span class="must-badge">${icon('star')}必去</span>` : ''}</p>
+        ${rows.length ? `<div class="iv">${rows.join('')}</div>` : '<p class="iv-empty">還沒有填其他資訊，按「編輯」加上時間、地點或備註。</p>'}`,
+      foot: `<button class="btn ghost danger-text" data-del>${icon('trash')}刪除</button><button class="btn primary" data-edit>${icon('edit')}編輯</button>`,
+      onMount: (el, close) => {
+        el.querySelector('[data-edit]').onclick = () => { close(); setTimeout(() => itemEditor(t, day, it), 300); };
+        el.querySelector('[data-del]').onclick = async () => { if (await deleteItem(t, it)) close(); };
+      },
+    });
+  }
+
   function insertByTime(day, it) {
     if (!it.time) { day.items.push(it); return; }
     const i = day.items.findIndex((x) => x.time && x.time > it.time);
@@ -1410,7 +1448,7 @@ Day 2 1/18
       }
       case 'edit-item': {
         if (dragging || e.target.closest('a, summary, details div')) return;
-        const r = findItem(t, el.dataset.id); if (r) itemEditor(t, r.day, r.item); break;
+        const r = findItem(t, el.dataset.id); if (r) itemViewer(t, r.day, r.item); break;
       }
       case 'sort-time': { const d = t.days[ui.dayIdx[t.id]]; d.items.sort((a, b) => (a.time || '99') < (b.time || '99') ? -1 : 1); Store.save(true); fillDay(t, ui.dayIdx[t.id]); toast('已依時間排序'); break; }
       case 'shop-toggle': { const s = t.shopping.find((x) => x.id === el.dataset.id); s.done = !s.done; Store.save(true); el.classList.add('bounce'); setTimeout(() => refreshTrip(t), 220); break; }

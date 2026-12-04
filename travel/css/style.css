@@ -730,3 +730,34 @@ body[data-page="passport"] #view { max-width: 980px; }
 .stay-chips .chip { background: var(--surface); color: var(--ink2); padding: 5px 11px; font-size: 13px; border-color: var(--line); }
 .stay-chips .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); transform: none; }
 .stay-field .hint { display: block; margin-top: 6px; }
+
+/* 行程點檢視 */
+.iv-day { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; font-size: 13.5px; letter-spacing: .08em; color: var(--sub); }
+.iv { display: flex; flex-direction: column; }
+.iv-row { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 13px 0; border-top: 1px solid var(--line); }
+.iv-row:first-child { border-top: 0; padding-top: 4px; }
+.iv-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: var(--surface); color: var(--ink2); }
+.iv-ico .ico { width: 18px; height: 18px; }
+.iv-body { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.iv-body > small { font-size: 12.5px; color: var(--sub); letter-spacing: .06em; }
+.iv-body b { font-size: 16px; font-weight: 600; color: var(--ink); }
+.iv-body em { font-style: normal; font-size: 13.5px; color: var(--ink2); }
+.iv-body p { margin: 0; color: var(--ink); line-height: 1.7; }
+.iv-text { white-space: normal; overflow-wrap: anywhere; }
+.iv-sub { font-size: 13px; color: var(--sub) !important; }
+.iv-sub a, .iv-link { color: var(--primary); text-decoration: none; }
+.iv-link { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; margin-top: 2px; }
+.iv-link .ico, .iv-sub .ico { width: 14px; height: 14px; }
+.iv-leg { display: flex; align-items: center; gap: 8px; }
+.iv-leg .leg-badge { width: 28px; height: 28px; box-shadow: none; }
+.iv-leg .leg-badge .ico { width: 16px; height: 16px; }
+.iv-costs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.iv-costs li { display: flex; justify-content: space-between; gap: 10px; }
+.iv-costs li b { font-size: 15px; }
+.iv-done { color: #6e9e8c !important; }
+.iv-shops { display: flex; flex-wrap: wrap; gap: 6px; }
+.iv-shops span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: var(--surface); font-size: 13.5px; }
+.iv-shops span.done { color: var(--sub); text-decoration: line-through; }
+.iv-shops .ico { width: 13px; height: 13px; }
+.iv-empty { color: var(--sub); text-align: center; padding: 18px 0; }
+.item-view .sheet-foot .btn .ico { width: 17px; height: 17px; vertical-align: -3px; margin-right: 4px; }
