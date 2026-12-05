@@ -42,7 +42,7 @@
   // 一層紙：先畫一份往右下錯開的影子，再畫本體；p-pan 讓整層跟著鏡頭移動
   function layer(f, inner, shadow = true) {
     const d = N(-PAN * f);
-    return `<g class="p-pan" style="--d:${d}px">${shadow ? `<g class="p-sh" transform="translate(1.4 2)">${inner}</g>` : ''}${inner}</g>`;
+    return `<g class="p-mx" style="--k:${f}"><g class="p-pan" style="--d:${d}px">${shadow ? `<g class="p-sh" transform="translate(1.4 2)">${inner}</g>` : ''}${inner}</g></g>`;
   }
   const X = (u, f) => 240 + u * PAN * f; // 鏡頭在 u（0 東京 → 1 橫濱）時，畫面中間在這層的位置
 
@@ -246,8 +246,8 @@
   const bike = () => O(0, -3, 3, 'none', ` style="stroke:${C.dark};stroke-width:.7"`) + O(9, -3, 3, 'none', ` style="stroke:${C.dark};stroke-width:.7"`) + Q('M0 -3 L4 -8 L9 -3 M4 -8 L8 -8', C.dark, 0.7) + person(5, -6, C.green, { s: 0.75 });
   function train(kind) {
     if (kind === 'shink') {
-      return P('M0 0 L60 0 Q78 0 84 -5 Q76 -10 60 -10 L0 -10 Z', C.white) + R(0, -4, 72, 1.6, C.blue) + R(0, -2, 76, 0.8, C.blue) + lit(R(4, -8, 54, 2, C.light2)) + R(62, -9, 8, 2.6, C.navy) +
-        P('M-84 0 L-2 0 L-2 -10 L-84 -10 Z', C.white) + R(-84, -4, 82, 1.6, C.blue) + lit(R(-80, -8, 74, 2, C.light2));
+      return P('M0 0 L60 0 Q78 0 84 -5 Q76 -10 60 -10 L0 -10 Z', C.white) + R(0, -4, 72, 1.6, C.sky) + R(0, -2, 76, 0.8, C.sky) + lit(R(4, -8, 54, 2, C.light2)) + R(62, -9, 8, 2.6, C.navy) +
+        P('M-84 0 L-2 0 L-2 -10 L-84 -10 Z', C.white) + R(-84, -4, 82, 1.6, C.sky) + lit(R(-80, -8, 74, 2, C.light2));
     }
     const col = kind === 'yamanote' ? '#A3C79A' : '#9CCBE0';
     let s = ''; for (let i = 0; i < 4; i++) s += RR(-i * 30, -10, 28, 10, 1.6, C.silver) + R(-i * 30, -5, 28, 2, col) + lit(R(-i * 30 + 3, -8.4, 22, 2.6, C.light2));
@@ -442,6 +442,18 @@
       layer(0.9, railLayer()) +
       layer(1, nearLayer()) +
       R(0, 0, W, H, '#6A6CA8', ' class="p-night p-n2"');
+  }
+
+  // 給其他紙雕全景（北海道…）共用的工具
+  window.PaperKit = { C, N, rng, R, RR, P, O, E, L, Q, G, at, rp, lit, edge, person, lamp, bench, bollard, bareTree, lightTree, pine, cloudBlob, gull, taxi, signal, vending, mailbox, reeds, ship, moving };
+  // 滑鼠移動 → 各層視差（手機沒有滑鼠就不動）
+  if (!window.__pmx) {
+    window.__pmx = 1; let raf = 0, mx = 0, my = 0;
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      mx = (e.clientX / innerWidth) * 2 - 1; my = (e.clientY / innerHeight) * 2 - 1;
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; const st = document.documentElement.style; st.setProperty('--mx', mx.toFixed(3)); st.setProperty('--my', my.toFixed(3)); });
+    }, { passive: true });
   }
 
   Illust.register('tokyoyoko', '東京・橫濱 冬夜', ['橫濱', '横浜', 'yokohama'], draw, { vb: `0 0 ${W} ${H}`, cls: 'paper' });

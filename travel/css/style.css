@@ -915,3 +915,14 @@ body.view-only-msg .tabbar { display: none; }
 .vh-week li span { width: 3em; color: var(--sub); }
 .vh-week li b { font-weight: 500; }
 .vh-week li.on b, .vh-week li.on span { font-weight: 700; color: inherit; }
+
+/* 紙雕：滑鼠視差（越近的層移動越多）、飄雪、蒸氣 */
+.ill.paper .p-mx { transform: translate(calc(var(--mx, 0) * var(--k) * -14px), calc(var(--my, 0) * var(--k) * -4px)); transition: transform .6s cubic-bezier(.2, .7, .3, 1); }
+.p-snow { animation: pSnow 14s linear infinite; }
+.p-snow2 { animation: pSnow 22s linear infinite; }
+.p-snow3 { animation: pSnow 9s linear infinite; }
+.ill.paper .p-steam { transform-box: fill-box; transform-origin: bottom center; animation: pSteam 3.6s ease-out infinite; }
+.ill.paper .p-flick { animation: pFlick 1.8s ease-in-out infinite alternate; }
+@keyframes pSnow { from { transform: translateY(-300px); } to { transform: translateY(0); } }
+@keyframes pSteam { 0% { transform: translateY(0) scale(.6); opacity: 0; } 20% { opacity: .85; } 100% { transform: translateY(-16px) scale(1.5); opacity: 0; } }
+@keyframes pFlick { from { opacity: .65; } to { opacity: 1; } }
