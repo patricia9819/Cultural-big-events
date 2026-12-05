@@ -897,7 +897,7 @@
   // 日曆選日期：點出發日、再點回程日，中間自動連成一條
   function rangeCal(box, startIn, endIn) {
     let view = (startIn.value || U.todayStr()).slice(0, 7); // 'YYYY-MM'
-    let picking = 'start';
+    let picking = 'start', open = false; // 月曆先收起來，點了出發日或回程日才打開
     const md = (s) => `${U.fmtMD(s)}（${U.weekday(s)}）`;
     const draw = () => {
       const s = startIn.value, e = endIn.value;
@@ -911,24 +911,41 @@
         cells += `<button type="button" class="cal-d ${cls}" data-d="${ds}"><span>${d}</span></button>`;
       }
       const n = s && e ? U.diffDays(s, e) + 1 : 0;
+      box.classList.toggle('open', open);
       box.innerHTML = `
         <div class="cal-sum">
-          <div class="${picking === 'start' ? 'on' : ''}"><small>出發</small><b>${s ? md(s) : '—'}</b></div>
+          <button type="button" data-pick="start" class="${open && picking === 'start' ? 'on' : ''}"><small>出發日</small><b class="${s ? '' : 'ph'}">${s ? md(s) : '選擇日期'}</b></button>
           <i>${icon('plane')}</i>
-          <div class="${picking === 'end' ? 'on' : ''}"><small>回程</small><b>${picking === 'end' ? '點選回程日' : e ? md(e) : '—'}</b></div>
-          <em>${picking === 'end' ? '' : n ? `共 ${n} 天${n > 1 ? `・${n - 1} 晚` : ''}` : ''}</em>
+          <button type="button" data-pick="end" class="${open && picking === 'end' ? 'on' : ''}"><small>回程日</small><b class="${e && !(open && picking === 'end') ? '' : 'ph'}">${open && picking === 'end' ? '點選回程日' : e ? md(e) : '選擇日期'}</b></button>
+          <em>${open && picking === 'end' ? '' : n ? `共 ${n} 天${n > 1 ? `・${n - 1} 晚` : ''}` : ''}</em>
         </div>
+        ${open ? `<div class="cal-body">
         <div class="cal-head"><button type="button" class="icon-btn sm" data-mv="-1" aria-label="上個月">${icon('back')}</button><b>${y} 年 ${m} 月</b><button type="button" class="icon-btn sm cal-next" data-mv="1" aria-label="下個月">${icon('back')}</button></div>
         <div class="cal-week">${['日', '一', '二', '三', '四', '五', '六'].map((w) => `<span>${w}</span>`).join('')}</div>
-        <div class="cal-grid">${cells}</div>`;
+        <div class="cal-grid">${cells}</div></div>` : ''}`;
     };
+    // 給儲存按鈕用：還沒選日期時打開月曆
+    box.openCal = () => { open = true; picking = startIn.value ? 'end' : 'start'; draw(); };
     box.onclick = (ev) => {
       const mv = ev.target.closest('[data-mv]');
       if (mv) { const [y, m] = view.split('-').map(Number); const d = new Date(y, m - 1 + +mv.dataset.mv, 1); view = `${d.getFullYear()}-${U.pad(d.getMonth() + 1)}`; draw(); return; }
+      const pk = ev.target.closest('[data-pick]');
+      if (pk) {
+        const want = pk.dataset.pick === 'end' && startIn.value ? 'end' : 'start';
+        if (open && picking === want) { open = false; draw(); return; } // 再點一次收起來
+        open = true; picking = want;
+        const target = want === 'end' ? endIn.value || startIn.value : startIn.value;
+        if (target) view = target.slice(0, 7);
+        draw(); return;
+      }
       const c = ev.target.closest('[data-d]'); if (!c) return;
       const d = c.dataset.d;
-      if (picking === 'start' || d < startIn.value) { startIn.value = d; endIn.value = d; picking = 'end'; }
-      else { if (U.diffDays(startIn.value, d) > 89) { toast('旅程最長 90 天'); return; } endIn.value = d; picking = 'start'; }
+      if (picking === 'start') {
+        startIn.value = d;
+        if (!endIn.value || endIn.value < d || U.diffDays(d, endIn.value) > 89) endIn.value = '';
+        picking = 'end';
+      } else if (d < startIn.value) { startIn.value = d; endIn.value = ''; }
+      else { if (U.diffDays(startIn.value, d) > 89) { toast('旅程最長 90 天'); return; } endIn.value = d; open = false; }
       draw();
     };
     draw();
@@ -936,7 +953,7 @@
   function tripEditor(t) {
     const isNew = !t;
     const today = U.todayStr();
-    t = t || { id: U.uid(), title: '', destination: '', theme: '', start: U.addDays(today, 30), end: U.addDays(today, 34), city: null, days: [], shopping: [], todos: [], createdAt: Date.now() };
+    t = t || { id: U.uid(), title: '', destination: '', theme: '', start: '', end: '', city: null, days: [], shopping: [], todos: [], createdAt: Date.now() };
     let theme = t.theme || '';
     openSheet({
       title: isNew ? '新增旅程' : '編輯旅程', cls: 'sheet-lg',
@@ -944,7 +961,7 @@
         <div class="trip-preview" id="trip-preview">${Illust.render(theme || Illust.detect(t.destination + t.title))}</div>
         <label class="field"><span>旅程標題</span><input name="title" required value="${esc(t.title)}" placeholder="例如：京都賞楓五日"></label>
         <label class="field"><span>目的地城市（用來顯示天氣、選插圖）</span><input name="destination" value="${esc(t.destination)}" placeholder="例如：京都"></label>
-        <div class="field"><span>旅行日期（在日曆上點出發日，再點回程日）</span>
+        <div class="field"><span>旅行日期</span>
           <input type="hidden" name="start" value="${t.start}"><input type="hidden" name="end" value="${t.end}">
           <div class="range-cal" id="range-cal"></div></div>
         <div class="field"><span>插圖主題</span><div class="theme-grid">
@@ -961,6 +978,7 @@
         rangeCal(el.querySelector('#range-cal'), f.start, f.end);
         el.querySelector('[data-save]').onclick = async () => {
           if (!f.title.value.trim()) { f.title.focus(); toast('請輸入旅程標題'); return; }
+          if (!f.start.value || !f.end.value) { toast(f.start.value ? '請選擇回程日' : '請選擇出發日'); el.querySelector('#range-cal').openCal(); return; }
           if (f.end.value < f.start.value) { toast('回程日不能早於出發日'); return; }
           if (U.diffDays(f.start.value, f.end.value) > 90) { toast('旅程最長 90 天'); return; }
           const destChanged = f.destination.value.trim() !== t.destination;
