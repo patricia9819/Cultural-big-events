@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05T09:11:14+00:00",
+ "updated": "2026-12-05T13:45:43+00:00",
  "demo": false,
  "errors": [],
  "places": [
@@ -16,7 +16,7 @@
     "大阪素食"
    ],
    "category": "複合大樓",
-   "details_at": 1796461871
+   "details_at": 1796478341
   },
   {
    "id": "6924387106382718213",
@@ -1261,9 +1261,9 @@
    "note": "全素可去五辛",
    "address": "日本〒150-0041 Tokyo, Shibuya, Jinnan, 1 Chome−22−7 岩本ビル 3F",
    "lat": 35.661125,
-   "lng": 139.701048,
+   "lng": 139.70101309999998,
    "fid": "0x60188ca8749c6ad5:0x81f4524b4461190c",
-   "gmaps": "https://www.google.com/maps/search/Milan%20Nataraj/@35.661125,139.701048,18z",
+   "gmaps": "https://www.google.com/maps/search/Milan%20Nataraj/@35.661125,139.70101309999998,18z",
    "lists": [
     "東京素食"
    ],
@@ -3782,10 +3782,10 @@
    "name": "咲璽季(SAIJIKI)～素食VEGAN ～台灣料理",
    "note": "",
    "address": "Tennoji Park Villa, 105号, 1 Chome-1-10 Sanno, Nishinari Ward, Osaka, 557-0001日本",
-   "lat": 34.6481598,
-   "lng": 135.50773949999999,
+   "lat": 34.6754009,
+   "lng": 135.8537044,
    "fid": "0x6000ddc5a469cdef:0x89a36ae320ebe2a5",
-   "gmaps": "https://www.google.com/maps/search/%E5%92%B2%E7%92%BD%E5%AD%A3%28SAIJIKI%29%EF%BD%9E%E7%B4%A0%E9%A3%9FVEGAN%20%EF%BD%9E%E5%8F%B0%E7%81%A3%E6%96%99%E7%90%86/@34.6481598,135.50773949999999,18z",
+   "gmaps": "https://www.google.com/maps/search/%E5%92%B2%E7%92%BD%E5%AD%A3%28SAIJIKI%29%EF%BD%9E%E7%B4%A0%E9%A3%9FVEGAN%20%EF%BD%9E%E5%8F%B0%E7%81%A3%E6%96%99%E7%90%86/@34.6754009,135.8537044,18z",
    "lists": [
     "大阪素食"
    ],
@@ -4159,7 +4159,7 @@
    ],
    "website": "https://kobe-shashinkan.jp/cenotaph/chuou/chuou19.html",
    "category": "文化地標",
-   "details_at": 1796461871
+   "details_at": 1796478341
   },
   {
    "id": "6924440485097646101",
