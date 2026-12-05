@@ -745,7 +745,8 @@
           <label class="inline-num">交通時間 <input type="number" name="travelMin" min="0" max="1440" inputmode="numeric" value="${it.travelMin || ''}" placeholder="—"> 分鐘</label></div>
         ${jelly('mustGo', it.mustGo, '⭐ 標記為「必去」')}
         <div class="field"><span>費用／門票</span><div id="cost-list">${(it.costs.length ? it.costs : []).map(costRow).join('')}</div><button type="button" class="link-btn" data-add-cost>${icon('plus')}新增一筆費用</button></div>
-        <label class="field"><span>備註</span><textarea name="note" rows="3" placeholder="營業時間、注意事項…">${esc(it.note)}</textarea></label>
+        <label class="field"><span>營業時間</span><textarea name="hours" rows="2" placeholder="例：10:00–17:00，週一休">${esc(it.hours || '')}</textarea></label>
+        <label class="field"><span>備註</span><textarea name="note" rows="3" placeholder="注意事項…">${esc(it.note)}</textarea></label>
         <label class="field"><span>景點介紹（點擊才展開）</span><textarea name="desc" rows="3" placeholder="比較長的介紹放這裡">${esc(it.desc)}</textarea></label>
         <div class="book-box ${it.booking.need ? 'open' : ''}">
           ${jelly('bookNeed', it.booking.need, '🎫 需要提前預約／訂票？')}
@@ -799,7 +800,7 @@
           it.title = f.title.value.trim(); it.time = f.time.value; it.endTime = f.endTime.value; it.place = f.place.value.trim();
           const on = el.querySelector('#tr-chips .on'); it.transport = on ? on.dataset.tr : '';
           const tm = parseInt(f.travelMin.value, 10); if (tm > 0) it.travelMin = tm; else delete it.travelMin;
-          it.mustGo = f.mustGo.checked; it.note = f.note.value.trim(); it.desc = f.desc.value.trim();
+          it.mustGo = f.mustGo.checked; it.note = f.note.value.trim(); it.desc = f.desc.value.trim(); { const h = f.hours.value.trim(); if (h !== (it.hours || '')) delete it.hoursAuto; it.hours = h; }
           it.costs = $$('.cost-row', el).map((r) => ({ label: r.querySelector('[name=clabel]').value.trim(), amount: parseFloat(r.querySelector('[name=camount]').value.replace(/,/g, '')), currency: r.querySelector('[name=ccur]').value })).filter((c) => c.amount);
           if (it.costs[0]) t.costCurrency = it.costs[0].currency;
           it.booking = { need: f.bookNeed.checked, date: f.bookDate.value, time: f.bookTime.value, kind: f.bookKind.value, url: f.bookUrl.value.trim(), note: f.bookNote.value.trim(), done: f.bookDone.checked };
@@ -855,6 +856,7 @@
     if (it.time || it.endTime) rows.push(row('clock', '時間', `<b>${esc(it.time || '--:--')}${it.endTime ? ` – ${esc(it.endTime)}` : ''}</b>${stay ? `<em>停留 ${fmtTravel(stay)}</em>` : ''}`));
     if (tr || it.travelMin) rows.push(row('route', '怎麼到這裡', `<div class="iv-leg">${tr ? `<span class="leg-badge t-${it.transport}">${icon('m_' + it.transport)}</span><b>${tr[1]}</b>` : ''}${it.travelMin ? `<em>${fmtTravel(it.travelMin)}</em>` : ''}</div>${prev ? `<p class="iv-sub">從「${esc(prev.title)}」出發・<a href="${gmapDir(prev.place || prev.title, place || it.title, it.transport, t)}" target="_blank" rel="noopener">Google 地圖路線 ${icon('ext')}</a></p>` : ''}`));
     if (place) rows.push(row('pin', '地點／地址', `${place !== it.title ? `<p>${esc(place)}</p>` : ''}<a class="iv-link" href="${gmapSearch(place, t)}" target="_blank" rel="noopener">${icon('map')}在 Google 地圖開啟</a>`));
+    if (it.hours) rows.push(row('c_shop', '營業時間', `<p class="iv-text">${esc(it.hours).replace(/\n/g, '<br>')}</p>${it.hoursAuto ? '<p class="iv-sub">網路查到的資料，出發前建議再到官網或 Google 地圖確認</p>' : ''}`));
     if (costs.length) rows.push(row('ticket', '費用／門票', `<ul class="iv-costs">${costs.map((c) => `<li><span>${esc(c.label || '費用')}</span><b>${money(c)}</b></li>`).join('')}</ul>${costs.length > 1 ? `<p class="iv-sub">合計 ${Object.entries(totals).map(([k, v]) => money({ currency: k, amount: v })).join('、')}</p>` : ''}`));
     if (b.need) rows.push(row('cal', '預約／訂票', `<b class="${b.done ? 'iv-done' : ''}">${b.done ? '已完成預約' : '需要提前預約'}</b>${b.date || b.time ? `<em>${bookWhen(b, true)}</em>` : ''}${b.note ? `<span class="iv-sub">${esc(b.note).replace(/\n/g, '<br>')}</span>` : ''}${b.url ? `<a class="iv-link" href="${esc(b.url)}" target="_blank" rel="noopener">${icon('ext')}預約網址</a>` : ''}`));
     if (it.note) rows.push(row('note', '備註', `<p class="iv-text">${esc(it.note).replace(/\n/g, '<br>')}</p>`));
@@ -1100,6 +1102,7 @@ Day 2 1/18
         it.costs.forEach((c) => { s += `  ${c.label || '費用'}：${money(c)}\n`; });
         if (it.booking.need) s += `  預約：${it.booking.date || ''}${it.booking.time ? ' ' + it.booking.time : ''}${it.booking.kind === 'from' ? ' 起開放' : it.booking.kind === 'by' ? ' 前' : ''} ${it.booking.url || ''}${it.booking.note ? ' ' + it.booking.note.replace(/\n/g, ' ') : ''}\n`;
         if (it.note) s += it.note.split('\n').map((l) => `  備註：${l}\n`).join('');
+        if (it.hours) s += `  營業時間：${it.hours.replace(/\n/g, ' ')}\n`;
         if (it.desc) s += `  介紹：${it.desc.replace(/\n/g, ' ')}\n`;
       });
       s += '\n';
@@ -2074,6 +2077,69 @@ Day 2 1/18
       [/AQUA\s*CiTY/i, 'アクアシティお台場 東京都港区台場1-7-1'],
     ],
   };
+  // 營業時間（2027/1 東京・橫濱行程；機場、飯店不加）
+  const HOURS_FIX = [
+    [/八幡宮/, '6:00–20:30（10～3 月）\n境內自由參觀，御守授與所約 8:30–16:30'],
+    [/小町通/, '商店街全天可逛，店家多為 10:00–18:00（各店不同）'],
+    [/Monyeo/i, '查不到確切營業時間，建議出發前到 Google 地圖確認'],
+    [/鎌倉高校前|鐮倉高校前/, '平交道拍照點，全天'],
+    [/江島神社/, '鳥居、境內全天；奉安殿等 8:30–17:00'],
+    [/稚兒|稚児/, '全天（天黑後岩場較危險，退潮時較好走）'],
+    [/科金|コッキング/, '9:00–20:00（最後入園 19:30）'],
+    [/海蠟燭|シーキャンドル/, '10:00–20:00（最後入場 19:30）'],
+    [/RUCY/i, '店家時間查不到；JOINUS 商場 10:00–21:00，餐廳 11:00–23:00'],
+    [/外交官/, '9:30–17:00\n每月第 4 個週三休（1/19 為週二，正常開）'],
+    [/元町/, '商店街全天，店家多為 10:30–19:00；不少店週一休'],
+    [/M.?s\s*Table/i, '11:00–20:00（部分資料寫到 22:00，L.O. 21:15）\n週一休'],
+    [/海洋塔|マリンタワー/, '10:00–22:00（最後入場 21:30）'],
+    [/冰川(?!神社)|氷川丸/, '10:00–17:00（最後入館 16:30）\n週一休（遇假日改隔天）'],
+    [/紅磚|赤レンガ/, '2 號館 11:00–20:00（部分餐廳較晚）'],
+    [/萬國橋|万国橋/, '全天'],
+    [/日本丸/, '帆船日本丸 10:00–17:00（最後入館 16:30），週一休\n碼頭、夜景全天'],
+    [/AFURI/i, '11:00–23:00（L.O. 22:30），無休'],
+    [/小網神社/, '境內全天；授與所約 9:00–17:00'],
+    [/真武/, '週一 11:00–翌 2:30\n週二～四、日 11:00–翌 4:30\n週五、六 11:00–翌 6:30\n無休'],
+    [/PARCO/i, '購物 11:00–21:00\n餐廳 11:30–23:00'],
+    [/SHIBUYA\s*SKY/i, '10:00–22:30（最後入場 21:20）\n天候不佳時頂樓露天區會關閉'],
+    [/LOFT/i, '11:00–21:00'],
+    [/米蘭|ナタラジ/, '午餐 11:30–17:00\n晚餐 17:00–23:00（L.O. 22:30），無休'],
+    [/C-?Pla/i, '10:00–23:00'],
+    [/NANAKO|七々子/i, '查不到確切營業時間；川越和服店多為 10:00–17:00，還衣時間請先跟店家確認'],
+    [/熊野神社/, '境內全天；社務所 9:00–17:00'],
+    [/大正浪漫/, '街道全天，店家多為 10:00–17:00'],
+    [/星巴克|スターバックス/, '8:00–20:00（開幕時資料，可能已調整）'],
+    [/時之鐘|時の鐘/, '全天（每天 6:00、12:00、15:00、18:00 敲鐘）'],
+    [/幸壽司|幸寿司|幸すし/, '週二～五 11:30–15:00、17:00–22:00\n週六日 11:00–15:30、17:00–21:00\n週一休'],
+    [/一番街|一香街|藏造|蔵造/, '街道全天，店家多為 10:00–17:00'],
+    [/冰川神社|氷川神社/, '境內全天；社務所 8:00–18:00'],
+    [/HEE/, '查不到確切營業時間；晴空塔城餐廳樓層多為 11:00–23:00'],
+    [/晴空塔(?!城)|スカイツリー/, '10:00–22:00（最後入場 21:00）'],
+    [/濱松町|浜松町/, '車站拍照點，全天'],
+    [/淺草寺|浅草寺|雷門/, '雷門全天\n本堂 6:30–17:00（10～3 月）'],
+    [/悅納|Injoy/i, '11:00–14:00、17:00–19:00\n週三休'],
+    [/CRUISE|水上巴士|水上バス/i, '依當日航班時刻，直通船約 55 分鐘\n冬季班次較少，請先上官網查時刻表'],
+    [/DECKS|デックス/i, '商店 11:00–20:00（假日至 21:00）\n餐廳 11:00–23:00'],
+    [/台場神社/, '依 AQUA CiTY 營業時間（約 11:00–21:00）'],
+    [/自由女神/, '全天'],
+    [/Green\s*Asia/i, '查不到店家時間；AQUA CiTY 餐廳 11:00–23:00'],
+    [/AQUA\s*CiTY/i, '商店 11:00–21:00\n餐廳 11:00–23:00'],
+    [/T.?s\s*Tan|たんたん/i, '約 7:30–21:00（依機場營業時間，出發前確認）'],
+  ];
+  const NO_HOURS = /機場|空港|航廈|飯店|酒店|ホテル|旅館|HOTEL|INN/i;
+  function fixHours() {
+    let n = 0;
+    S().trips.forEach((t) => (t.days || []).forEach((d) => {
+      if (!(d.date >= PLACE_FIX.from && d.date <= PLACE_FIX.to)) return;
+      (d.items || []).forEach((it) => {
+        if (it.hours || it.hoursV) return;
+        const ti = it.title || '';
+        if (NO_HOURS.test(ti) && !/Tan|たんたん/i.test(ti)) return;
+        const r = HOURS_FIX.find(([re]) => re.test(ti)); if (!r) return;
+        it.hours = r[1]; it.hoursAuto = 1; it.hoursV = 1; n++;
+      });
+    }));
+    return n;
+  }
   function fixPlaces() {
     let n = 0;
     S().trips.forEach((t) => (t.days || []).forEach((d) => {
@@ -2086,6 +2152,7 @@ Day 2 1/18
     }));
     // 東京・橫濱這趟換上新的紙雕全景主圖（只換一次，之後自己改插圖不會被蓋掉）
     S().trips.forEach((t) => { if (t.start === PLACE_FIX.from && !t.illV) { if (!t.theme || t.theme === 'tokyo') t.theme = 'tokyoyoko'; t.illV = 1; n++; } });
+    n += fixHours();
     if (n) Store.save(true);
   }
 
