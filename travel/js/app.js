@@ -43,6 +43,46 @@
     m_bike: '<circle cx="5.8" cy="16" r="3.6"/><circle cx="18.2" cy="16" r="3.6"/><path d="M5.8 16l3.8-7h6.3l2.3 7M9.6 9l3.6 7H5.8M14 5.8h3.2"/>',
     m_plane: '<path class="f" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 00-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>',
   });
+  // 行程類別圖示（沒有其他資訊的卡片右邊會顯示）
+  Object.assign(ICONS, {
+    c_hotel: '<path d="M3 19V6M3 15h18v4M21 15v-2.5a3 3 0 00-3-3h-7V15"/><circle cx="7" cy="11.5" r="2"/>',
+    c_shop: '<path d="M5 11v9h14v-9"/><path d="M3.5 10L5 5h14l1.5 5a2.3 2.3 0 01-4.2 1.3 2.4 2.4 0 01-4.3 0 2.4 2.4 0 01-4.3 0A2.3 2.3 0 013.5 10z"/><path d="M10 20v-4.5h4V20"/>',
+    c_street: '<path d="M3 20h18M4.5 20V9.5l3.5-3 3.5 3V20M12.5 20V7l3.5-3 3.5 3v13"/><path d="M7 12h2M7 15.5h2M15 10h2M15 13.5h2"/>',
+    c_shrine: '<path d="M3 5.2c3.5 1 14.5 1 18 0M5 9.2h14M7 6.4V21M17 6.4V21M12 6.2v3"/>',
+    c_temple: '<path d="M3.5 9.5L12 4l8.5 5.5M5.5 9.5h13M7 9.5V14M17 9.5V14M3 14h18M6 14v6M18 14v6M10 20v-3.5h4V20"/>',
+    c_food: '<path d="M3 11h18a9 9 0 01-18 0z"/><path d="M8 20.5h8M13.5 3l-2.5 7M18.5 3.5L14.5 10"/>',
+    c_cafe: '<path d="M4 9h12v5a5 5 0 01-5 5H9a5 5 0 01-5-5V9z"/><path d="M16 10h1.5a2.5 2.5 0 010 5H16M8 3.5v3M12 3.5v3"/>',
+    c_tower: '<path d="M12 2v3M8.5 21L11 5h2l2.5 16M6.5 21h11M9.8 11h4.4M9.2 15.5h5.6"/>',
+    c_light: '<path d="M9 21l1-12h4l1 12M7.5 21h9M9.5 9h5l-.5-3h-4zM12 6V4M5 6.5l2 .8M19 6.5l-2 .8"/>',
+    c_garden: '<path d="M12 21v-5.5"/><path d="M12 15.5a5.5 5.5 0 01-5.5-5.5c0-3 2.5-6 5.5-7 3 1 5.5 4 5.5 7a5.5 5.5 0 01-5.5 5.5z"/><path d="M7 21h10"/>',
+    c_bridge: '<path d="M2.5 14.5h19M3 14.5c3-6.5 15-6.5 18 0M7 14.5V20M17 14.5V20M12 10v4.5M2.5 20h19"/>',
+    c_sea: '<path d="M3 15c2 0 2-2 4.5-2S9.5 15 12 15s2-2 4.5-2 2.5 2 4.5 2M3 19.5c2 0 2-2 4.5-2s2 2 4.5 2 2-2 4.5-2 2.5 2 4.5 2"/><circle cx="16.5" cy="7" r="3"/>',
+    c_house: '<path d="M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-5h4v5"/>',
+    c_kimono: '<path d="M8 3l4 5 4-5 4.5 3.5-2 4-2.5-1.2V21H8V9.3l-2.5 1.2-2-4z"/><path d="M8 13.5h8"/>',
+    c_toy: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M10 8.5h.01"/>',
+  });
+  const CATS = [
+    ['c_hotel', /飯店|酒店|旅館|民宿|hotel|inn\b|ホテル|旅店|伍德/i],
+    ['c_food', /料理|餐|拉麵|ラーメン|壽司|寿司|麵|食堂|燒肉|焼肉|Tantan|たんたん|Table|AFURI|Green Asia|Injoy|Monyeo|咲弥|咬彌|ナタラジ|娜塔拉吉|restaurant|レストラン/i],
+    ['c_cafe', /咖啡|星巴克|スターバックス|cafe|coffee|starbucks|カフェ|喫茶/i],
+    ['c_toy', /C-?Pla|扭蛋|ガチャ/i],
+    ['plane', /機場|空港|航廈|airport|terminal/i],
+    ['m_train', /站|駅|station/i],
+    ['c_kimono', /和服|着物|浴衣|kimono/i],
+    ['bag', /PARCO|LOFT|百貨|AQUA\s*CiTY台場$|DECKS|購物|mall|outlet|109|ロフト|アクアシティお台場 東京/i],
+    ['c_street', /商店街|街道|通り|夢通|小町通|商店|ストリート/],
+    ['c_shrine', /神社|八幡宮|鳥居|神宮/],
+    ['c_temple', /寺|雷門/],
+    ['c_light', /燈塔|灯台|シーキャンドル/],
+    ['c_tower', /(塔|タワー|SKY|スカイツリー|觀景台|展望|鐘)(?!城)/i],
+    ['c_garden', /花園|公園|苑|庭園|garden|park/i],
+    ['c_bridge', /橋/],
+    ['m_ship', /船|CRUISE|碼頭|乗船|水上バス|冰川|氷川丸|日本丸/i],
+    ['c_sea', /淵|海灘|海岸|ビーチ|beach/i],
+    ['c_house', /館|之家|の家|博物|美術|倉庫|museum/i],
+    ['c_shop', /店|shop|store/i],
+  ];
+  const itemCat = (it) => { const s = `${it.title || ''} ${it.place || ''}`; const c = CATS.find(([, re]) => re.test(s)); return c ? c[0] : 'pin'; };
   const icon = (n, c = '') => `<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 
   const TRANSPORT = {
@@ -377,14 +417,17 @@
         </div>
       </div>` : '';
     const longNote = it.note && (it.note.length > 52 || it.note.split('\n').length > 2);
+    // 沒有備註、介紹、費用、預約、必買的卡片：名稱上下置中，右邊放類別圖示
+    const bare = !it.note && !it.desc && !(it.costs || []).length && !b.need && !shops.length;
     return `<li class="tl-item ${it.mustGo ? 'must' : ''} ${leg ? 'has-leg' : ''}" data-id="${it.id}">
       ${leg}
       <div class="tl-time">${it.time ? `<b>${esc(it.time)}</b>` : '<b class="muted">--:--</b>'}${it.endTime ? `<small>${esc(it.endTime)}</small>` : ''}${stayText(it) ? `<small class="tl-stay">${icon('clock')}${stayText(it)}</small>` : ''}</div>
       <div class="tl-rail"><span class="tl-dot"></span></div>
-      <div class="tl-card" data-act="edit-item" data-id="${it.id}">
+      <div class="tl-card ${bare ? 'bare' : ''}" data-act="edit-item" data-id="${it.id}">
         <div class="tl-head">
           <h4>${esc(it.title || '未命名行程')}</h4>
           ${it.mustGo ? `<span class="must-badge">${icon('star')}必去</span>` : ''}
+          ${bare ? `<span class="tl-cat" aria-hidden="true">${icon(itemCat(it))}</span>` : ''}
           <span class="grip" aria-hidden="true">${icon('grip')}</span>
         </div>
         ${(it.costs || []).length ? `<div class="costs">${it.costs.map((c) => `<span class="cost"><em>${esc(c.label || '費用')}</em>${money(c)}</span>`).join('')}</div>` : ''}
