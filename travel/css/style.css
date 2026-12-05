@@ -401,7 +401,7 @@ sup { font-size: 10px; color: var(--accent); }
 .book-box { border-radius: 18px; background: var(--surface); }
 .book-box .jelly-row { background: transparent; }
 .book-fields { max-height: 0; overflow: hidden; padding: 0 14px; transition: max-height .5s var(--bounce), padding .3s; }
-.book-box.open .book-fields { max-height: 280px; padding-bottom: 14px; }
+.book-box.open .book-fields { max-height: 560px; padding-bottom: 14px; }
 .book-fields .field input { background: var(--card); }
 .book-fields .row2, .book-fields > .field { margin-top: 10px; }
 .mini-check { display: flex; align-items: center; gap: 8px; font-size: 14px; height: 46px; color: var(--ink); }
@@ -861,3 +861,10 @@ body.view-only-msg .tabbar { display: none; }
 .tl-card.bare .tl-head { align-items: center; }
 .tl-cat { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--sub); }
 .tl-cat .ico { width: 17px; height: 17px; }
+
+/* 預約時間：截止／開放 */
+.book-kind { display: flex; gap: 6px; flex-wrap: wrap; }
+.book-kind button { flex: 1 1 140px; padding: 9px 10px; border-radius: 14px; font-size: 13.5px; background: var(--card); border: 1.5px solid var(--line); color: var(--sub); transition: all .3s var(--bounce); }
+.book-kind button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.book-fields textarea { background: var(--card); }
+.book-note { display: block; color: var(--sub); white-space: pre-line; }
