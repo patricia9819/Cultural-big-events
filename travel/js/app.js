@@ -894,6 +894,45 @@
   }
 
   // ----- 旅程編輯 -----
+  // 日曆選日期：點出發日、再點回程日，中間自動連成一條
+  function rangeCal(box, startIn, endIn) {
+    let view = (startIn.value || U.todayStr()).slice(0, 7); // 'YYYY-MM'
+    let picking = 'start';
+    const md = (s) => `${U.fmtMD(s)}（${U.weekday(s)}）`;
+    const draw = () => {
+      const s = startIn.value, e = endIn.value;
+      const [y, m] = view.split('-').map(Number);
+      const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = first.getDay();
+      let cells = '';
+      for (let i = 0; i < lead; i++) cells += '<span class="cal-x"></span>';
+      for (let d = 1; d <= days; d++) {
+        const ds = `${y}-${U.pad(m)}-${U.pad(d)}`;
+        const cls = [ds === s ? 'start' : '', ds === e ? 'end' : '', s && e && ds > s && ds < e ? 'in' : '', ds === U.todayStr() ? 'today' : '', ds < U.todayStr() ? 'past' : ''].join(' ');
+        cells += `<button type="button" class="cal-d ${cls}" data-d="${ds}"><span>${d}</span></button>`;
+      }
+      const n = s && e ? U.diffDays(s, e) + 1 : 0;
+      box.innerHTML = `
+        <div class="cal-sum">
+          <div class="${picking === 'start' ? 'on' : ''}"><small>出發</small><b>${s ? md(s) : '—'}</b></div>
+          <i>${icon('plane')}</i>
+          <div class="${picking === 'end' ? 'on' : ''}"><small>回程</small><b>${picking === 'end' ? '點選回程日' : e ? md(e) : '—'}</b></div>
+          <em>${picking === 'end' ? '' : n ? `共 ${n} 天${n > 1 ? `・${n - 1} 晚` : ''}` : ''}</em>
+        </div>
+        <div class="cal-head"><button type="button" class="icon-btn sm" data-mv="-1" aria-label="上個月">${icon('back')}</button><b>${y} 年 ${m} 月</b><button type="button" class="icon-btn sm cal-next" data-mv="1" aria-label="下個月">${icon('back')}</button></div>
+        <div class="cal-week">${['日', '一', '二', '三', '四', '五', '六'].map((w) => `<span>${w}</span>`).join('')}</div>
+        <div class="cal-grid">${cells}</div>`;
+    };
+    box.onclick = (ev) => {
+      const mv = ev.target.closest('[data-mv]');
+      if (mv) { const [y, m] = view.split('-').map(Number); const d = new Date(y, m - 1 + +mv.dataset.mv, 1); view = `${d.getFullYear()}-${U.pad(d.getMonth() + 1)}`; draw(); return; }
+      const c = ev.target.closest('[data-d]'); if (!c) return;
+      const d = c.dataset.d;
+      if (picking === 'start' || d < startIn.value) { startIn.value = d; endIn.value = d; picking = 'end'; }
+      else { if (U.diffDays(startIn.value, d) > 89) { toast('旅程最長 90 天'); return; } endIn.value = d; picking = 'start'; }
+      draw();
+    };
+    draw();
+  }
   function tripEditor(t) {
     const isNew = !t;
     const today = U.todayStr();
@@ -905,7 +944,9 @@
         <div class="trip-preview" id="trip-preview">${Illust.render(theme || Illust.detect(t.destination + t.title))}</div>
         <label class="field"><span>旅程標題</span><input name="title" required value="${esc(t.title)}" placeholder="例如：京都賞楓五日"></label>
         <label class="field"><span>目的地城市（用來顯示天氣、選插圖）</span><input name="destination" value="${esc(t.destination)}" placeholder="例如：京都"></label>
-        <div class="row2"><label class="field"><span>出發日</span><input type="date" name="start" required value="${t.start}"></label><label class="field"><span>回程日</span><input type="date" name="end" required value="${t.end}"></label></div>
+        <div class="field"><span>旅行日期（在日曆上點出發日，再點回程日）</span>
+          <input type="hidden" name="start" value="${t.start}"><input type="hidden" name="end" value="${t.end}">
+          <div class="range-cal" id="range-cal"></div></div>
         <div class="field"><span>插圖主題</span><div class="theme-grid">
           <button type="button" class="theme-opt ${!theme ? 'on' : ''}" data-theme=""><span class="auto">AUTO</span><small>依目的地</small></button>
           ${Illust.THEMES.map(([k, l]) => `<button type="button" class="theme-opt ${theme === k ? 'on' : ''}" data-theme="${k}">${Illust.render(k, 'mini')}<small>${l}</small></button>`).join('')}
@@ -917,7 +958,7 @@
         const preview = () => { $('#trip-preview', el).innerHTML = Illust.render(theme || Illust.detect(f.destination.value + f.title.value)); };
         f.destination.oninput = f.title.oninput = () => { if (!theme) preview(); };
         el.querySelector('.theme-grid').onclick = (e) => { const b = e.target.closest('[data-theme]'); if (!b) return; theme = b.dataset.theme; $$('.theme-opt', el).forEach((x) => x.classList.toggle('on', x === b)); preview(); };
-        f.start.onchange = () => { if (f.end.value < f.start.value) f.end.value = U.addDays(f.start.value, 3); };
+        rangeCal(el.querySelector('#range-cal'), f.start, f.end);
         el.querySelector('[data-save]').onclick = async () => {
           if (!f.title.value.trim()) { f.title.focus(); toast('請輸入旅程標題'); return; }
           if (f.end.value < f.start.value) { toast('回程日不能早於出發日'); return; }
