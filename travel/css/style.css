@@ -27,7 +27,7 @@ html { -webkit-text-size-adjust: 100%; touch-action: pan-x pan-y; overflow-x: hi
 /* 固定寬度：不能縮放，也不會左右晃動 */
 body { overflow-x: clip; max-width: 100vw; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.6; letter-spacing: .02em; transition: background .3s, color .3s; overscroll-behavior-y: none; }
-body.no-scroll { overflow: hidden; }
+body.no-scroll { overflow: hidden; position: fixed; left: 0; right: 0; width: 100%; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 input, select, textarea { font: inherit; color: inherit; }
@@ -852,3 +852,6 @@ body.view-only-msg .tabbar { display: none; }
 .hero-bar { z-index: 2; }
 @media (prefers-reduced-motion: reduce) { .ill.paper * { animation: none !important; } }
 .ill.paper .p-sh .p-lit, .ill.paper .p-sh .p-tw, .ill.paper .p-sh .p-glow { display: none; }
+
+.tl-time .tl-stay { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; margin-top: 4px; font-size: 11px; white-space: nowrap; color: var(--sub); }
+.tl-stay .ico { width: 11px; height: 11px; flex: none; }
