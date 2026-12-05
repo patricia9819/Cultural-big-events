@@ -2125,7 +2125,7 @@ Day 2 1/18
     [/自由女神/, '全天'],
     [/Green\s*Asia/i, '查不到店家時間；AQUA CiTY 餐廳 11:00–23:00'],
     [/AQUA\s*CiTY/i, '商店 11:00–21:00\n餐廳 11:00–23:00'],
-    [/T.?s\s*Tan|たんたん/i, '約 7:30–21:00（依機場營業時間，出發前確認）'],
+    [/T.?s\s*Tan|たんたん/i, '每天 07:30–21:00（Google 地圖）'],
   ];
   // 素食地圖（同網站 /veggie/）的餐廳營業時間：每週各天、來自 Google 地圖
   const Veggie = (() => {
@@ -2167,17 +2167,20 @@ Day 2 1/18
       <details class="vh-week"><summary>一週營業時間</summary><ul>${order.map((d) => `<li class="${d === dow ? 'on' : ''}"><span>週${WEEK[d]}</span><b>${esc(byDay(d) || '—')}</b></li>`).join('')}</ul></details>
       <p class="iv-sub">資料來自素食地圖（Google 地圖），實際以店家公告為準</p>`;
   }
+  const HOURS_V = 2;
   const NO_HOURS = /機場|空港|航廈|飯店|酒店|ホテル|旅館|HOTEL|INN/i;
   function fixHours() {
     let n = 0;
     S().trips.forEach((t) => (t.days || []).forEach((d) => {
       if (!(d.date >= PLACE_FIX.from && d.date <= PLACE_FIX.to)) return;
       (d.items || []).forEach((it) => {
-        if (it.hours || it.hoursV) return;
+        // 自動填的會跟著版本更新；自己改過的（沒有 hoursAuto）不動
+        if (it.hours ? !(it.hoursAuto && (it.hoursV || 0) < HOURS_V) : it.hoursV) return;
         const ti = it.title || '';
         if (NO_HOURS.test(ti) && !/Tan|たんたん/i.test(ti)) return;
         const r = HOURS_FIX.find(([re]) => re.test(ti)); if (!r) return;
-        it.hours = r[1]; it.hoursAuto = 1; it.hoursV = 1; n++;
+        if (it.hours === r[1]) { it.hoursV = HOURS_V; return; }
+        it.hours = r[1]; it.hoursAuto = 1; it.hoursV = HOURS_V; n++;
       });
     }));
     return n;
