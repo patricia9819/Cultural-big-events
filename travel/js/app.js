@@ -100,6 +100,13 @@
     const m = b - a; if (!(m > 0)) return '';
     return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? `${m % 60}m` : ''}` : `${m}m`;
   };
+  // 預約時間的說法：kind = 'by'（這個時間前要完成）、'from'（這個時間起開放預約）、''（只記日期）
+  const bookWhen = (b, full) => {
+    if (!b.date && !b.time) return '';
+    const when = `${b.date ? (full ? `${U.fmtMD(b.date)}（${U.weekday(b.date)}）` : U.fmtMD(b.date)) : ''}${b.time ? ' ' + esc(b.time) : ''}`.trim();
+    if (b.done) return when;
+    return b.kind === 'from' ? `${when} 起開放預約` : b.kind === 'by' ? `${when} 前要完成` : `預約／開賣 ${when}`;
+  };
   const fmtTravel = (m) => (m >= 60 ? `${Math.floor(m / 60)} 小時${m % 60 ? ` ${m % 60} 分` : ''}` : `${m} 分鐘`);
   const money = (c) => `${CUR[c.currency] || c.currency + ' '}${Number(c.amount).toLocaleString('en-US')}`;
 
@@ -431,7 +438,7 @@
           <span class="grip" aria-hidden="true">${icon('grip')}</span>
         </div>
         ${(it.costs || []).length ? `<div class="costs">${it.costs.map((c) => `<span class="cost"><em>${esc(c.label || '費用')}</em>${money(c)}</span>`).join('')}</div>` : ''}
-        ${b.need ? `<div class="book-badge ${b.done ? 'done' : ''}">${icon(b.done ? 'check' : 'ticket')}${b.done ? '已完成預約' : '需提前預約／訂票'}${b.date ? `<span>・${U.fmtMD(b.date)}${b.time ? ' ' + esc(b.time) : ''} ${b.done ? '' : '前'}</span>` : ''}${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener">預約連結 ${icon('ext')}</a>` : ''}</div>` : ''}
+        ${b.need ? `<div class="book-badge ${b.done ? 'done' : ''}">${icon(b.done ? 'check' : 'ticket')}${b.done ? '已完成預約' : '需提前預約／訂票'}${b.date || b.time ? `<span>・${bookWhen(b)}</span>` : ''}${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener">預約連結 ${icon('ext')}</a>` : ''}</div>` : ''}
         ${it.note ? `<div class="tl-note ${longNote ? 'clamp' : ''}"><p>${esc(it.note).replace(/\n/g, '<br>')}</p>${longNote ? '<button type="button" class="more-btn" data-act="toggle-note">展開全文</button>' : ''}</div>` : ''}
         ${it.desc ? `<details class="tl-desc"><summary>景點介紹</summary><div>${esc(it.desc).replace(/\n/g, '<br>')}</div></details>` : ''}
         ${shops.length ? `<div class="tl-shop">${icon('bag')}${shops.map((s) => `<span class="${s.done ? 'done' : ''}">${esc(s.name)}</span>`).join('')}</div>` : ''}
@@ -655,8 +662,8 @@
             <button class="chk ${b.done ? 'on' : ''}" data-act="book-toggle" data-id="${it.id}" aria-label="完成預約">${icon('check')}</button>
             <div class="cl-main" data-act="book-edit" data-id="${it.id}" role="button" tabindex="0" aria-label="編輯${esc(it.title)}">
               <b>${esc(it.title)}</b>
-              <small>DAY ${di + 1}・${U.fmtMD(d.date)} ${esc(it.time || '')}${b.date ? `・預約日 ${U.fmtMD(b.date)}${b.time ? ' ' + esc(b.time) : ''}` : ''}</small>
-              ${!b.done && left != null ? `<span class="due ${left < 0 ? 'over' : left <= 7 ? 'soon' : ''}">${left < 0 ? `已過 ${-left} 天` : left === 0 ? '今天要預約' : `還有 ${left} 天`}</span>` : ''}
+              <small>DAY ${di + 1}・${U.fmtMD(d.date)} ${esc(it.time || '')}${b.date || b.time ? `・${bookWhen(b)}` : ''}</small>${b.note ? `<small class="book-note">${esc(b.note)}</small>` : ''}
+              ${!b.done && left != null ? `${b.kind === 'from' ? `<span class="due ${left <= 0 ? 'soon' : left <= 7 ? 'soon' : ''}">${left < 0 ? '已開放，可以預約' : left === 0 ? '今天開放預約' : `${left} 天後開放`}</span>` : `<span class="due ${left < 0 ? 'over' : left <= 7 ? 'soon' : ''}">${left < 0 ? `已過 ${-left} 天` : left === 0 ? '今天要預約' : `還有 ${left} 天`}</span>`}` : ''}
             </div>
             ${b.url ? `<a class="icon-btn sm" href="${esc(b.url)}" target="_blank" rel="noopener" aria-label="預約網址">${icon('ext')}</a>` : ''}
             <button class="icon-btn sm" data-act="goto-item" data-date="${d.date}" data-id="${it.id}" aria-label="在行程中查看" title="在行程中查看">${icon('cal')}</button>
@@ -718,7 +725,7 @@
     const isNew = !it;
     const top0 = isNew ? null : itemTop(it.id); // 點進來前，這個行程在畫面上的位置
     it = it ? JSON.parse(JSON.stringify(it)) : { id: U.uid(), time: '', endTime: '', title: '', place: '', transport: '', mustGo: false, costs: [], note: '', desc: '', booking: { need: false, date: '', url: '', done: false } };
-    it.booking = Object.assign({ need: false, date: '', time: '', url: '', done: false }, it.booking || {});
+    it.booking = Object.assign({ need: false, date: '', time: '', kind: '', url: '', note: '', done: false }, it.booking || {});
     const { toMin, toTime } = RouteEst;
     const stay0 = toMin(it.time) != null && toMin(it.endTime) != null && toMin(it.endTime) >= toMin(it.time) ? toMin(it.endTime) - toMin(it.time) : '';
     const costRow = (c = { label: '', amount: '', currency: 'JPY' }) => `<div class="cost-row"><input name="clabel" placeholder="項目（門票）" value="${esc(c.label)}"><input name="camount" inputmode="decimal" placeholder="金額" value="${esc(c.amount)}"><select name="ccur">${Object.keys(CUR).map((k) => `<option value="${k}" ${c.currency === k ? 'selected' : ''}>${k}</option>`).join('')}</select><button type="button" class="icon-btn sm" data-rm-cost aria-label="移除">${icon('close')}</button></div>`;
@@ -745,8 +752,11 @@
           <div class="book-fields">
             <div class="row2"><label class="field"><span>預約／開賣日期</span><input type="date" name="bookDate" value="${esc(it.booking.date)}"></label>
             <label class="field"><span>時間</span><input type="time" name="bookTime" value="${esc(it.booking.time || '')}"></label></div>
+            <div class="field"><span>這個時間是</span><input type="hidden" name="bookKind" value="${esc(it.booking.kind || '')}">
+              <div class="book-kind">${[['by', '截止・之前要訂好'], ['from', '開放・這時起才能訂']].map(([k, l]) => `<button type="button" data-kind="${k}" class="${it.booking.kind === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
             <label class="mini-check"><input type="checkbox" name="bookDone" ${it.booking.done ? 'checked' : ''}> 已完成預約</label>
             <label class="field"><span>預約網址</span><input type="url" name="bookUrl" value="${esc(it.booking.url)}" placeholder="https://"></label>
+            <label class="field"><span>預約備註</span><textarea name="bookNote" rows="2" placeholder="例如：每月 1 日開放下個月、限 4 人、要先註冊會員">${esc(it.booking.note || '')}</textarea></label>
           </div>
         </div>
         <label class="field"><span>日期</span><select name="date">${t.days.map((d, i) => `<option value="${d.date}" ${d.date === day.date ? 'selected' : ''}>DAY ${i + 1}・${U.fmtMD(d.date)}（${U.weekday(d.date)}）</option>`).join('')}</select></label>
@@ -757,6 +767,11 @@
         el.querySelector('#tr-chips').onclick = (e) => { const b = e.target.closest('[data-tr]'); if (!b) return; const on = b.classList.contains('on'); $$('.chip', el).forEach((c) => c.classList.remove('on')); if (!on) b.classList.add('on'); };
         el.querySelector('[data-add-cost]').onclick = () => { el.querySelector('#cost-list').insertAdjacentHTML('beforeend', costRow({ label: '門票', amount: '', currency: (t.costCurrency || 'JPY') })); };
         el.querySelector('#cost-list').onclick = (e) => { const b = e.target.closest('[data-rm-cost]'); if (b) b.parentElement.remove(); };
+        el.querySelector('.book-kind').onclick = (e) => {
+          const k = e.target.closest('[data-kind]'); if (!k) return;
+          f.bookKind.value = f.bookKind.value === k.dataset.kind ? '' : k.dataset.kind; // 再按一次取消
+          el.querySelectorAll('.book-kind [data-kind]').forEach((x) => x.classList.toggle('on', x.dataset.kind === f.bookKind.value));
+        };
         f.bookNeed.onchange = () => el.querySelector('.book-box').classList.toggle('open', f.bookNeed.checked);
         // 停留時間 ↔ 開始、結束時間互相連動
         const hint = el.querySelector('#stay-hint');
@@ -787,7 +802,7 @@
           it.mustGo = f.mustGo.checked; it.note = f.note.value.trim(); it.desc = f.desc.value.trim();
           it.costs = $$('.cost-row', el).map((r) => ({ label: r.querySelector('[name=clabel]').value.trim(), amount: parseFloat(r.querySelector('[name=camount]').value.replace(/,/g, '')), currency: r.querySelector('[name=ccur]').value })).filter((c) => c.amount);
           if (it.costs[0]) t.costCurrency = it.costs[0].currency;
-          it.booking = { need: f.bookNeed.checked, date: f.bookDate.value, time: f.bookTime.value, url: f.bookUrl.value.trim(), done: f.bookDone.checked };
+          it.booking = { need: f.bookNeed.checked, date: f.bookDate.value, time: f.bookTime.value, kind: f.bookKind.value, url: f.bookUrl.value.trim(), note: f.bookNote.value.trim(), done: f.bookDone.checked };
           const target = t.days.find((d) => d.date === f.date.value) || day;
           const old = findItem(t, it.id);
           const oldEnd = old && old.day === target ? old.day.items[old.idx].endTime : null;
@@ -841,7 +856,7 @@
     if (tr || it.travelMin) rows.push(row('route', '怎麼到這裡', `<div class="iv-leg">${tr ? `<span class="leg-badge t-${it.transport}">${icon('m_' + it.transport)}</span><b>${tr[1]}</b>` : ''}${it.travelMin ? `<em>${fmtTravel(it.travelMin)}</em>` : ''}</div>${prev ? `<p class="iv-sub">從「${esc(prev.title)}」出發・<a href="${gmapDir(prev.place || prev.title, place || it.title, it.transport, t)}" target="_blank" rel="noopener">Google 地圖路線 ${icon('ext')}</a></p>` : ''}`));
     if (place) rows.push(row('pin', '地點／地址', `${place !== it.title ? `<p>${esc(place)}</p>` : ''}<a class="iv-link" href="${gmapSearch(place, t)}" target="_blank" rel="noopener">${icon('map')}在 Google 地圖開啟</a>`));
     if (costs.length) rows.push(row('ticket', '費用／門票', `<ul class="iv-costs">${costs.map((c) => `<li><span>${esc(c.label || '費用')}</span><b>${money(c)}</b></li>`).join('')}</ul>${costs.length > 1 ? `<p class="iv-sub">合計 ${Object.entries(totals).map(([k, v]) => money({ currency: k, amount: v })).join('、')}</p>` : ''}`));
-    if (b.need) rows.push(row('cal', '預約／訂票', `<b class="${b.done ? 'iv-done' : ''}">${b.done ? '已完成預約' : '需要提前預約'}</b>${b.date || b.time ? `<em>${b.done ? '' : '預約／開賣 '}${b.date ? `${U.fmtMD(b.date)}（${U.weekday(b.date)}）` : ''}${b.time ? ' ' + esc(b.time) : ''}</em>` : ''}${b.url ? `<a class="iv-link" href="${esc(b.url)}" target="_blank" rel="noopener">${icon('ext')}預約網址</a>` : ''}`));
+    if (b.need) rows.push(row('cal', '預約／訂票', `<b class="${b.done ? 'iv-done' : ''}">${b.done ? '已完成預約' : '需要提前預約'}</b>${b.date || b.time ? `<em>${bookWhen(b, true)}</em>` : ''}${b.note ? `<span class="iv-sub">${esc(b.note).replace(/\n/g, '<br>')}</span>` : ''}${b.url ? `<a class="iv-link" href="${esc(b.url)}" target="_blank" rel="noopener">${icon('ext')}預約網址</a>` : ''}`));
     if (it.note) rows.push(row('note', '備註', `<p class="iv-text">${esc(it.note).replace(/\n/g, '<br>')}</p>`));
     if (it.desc) rows.push(row('list', '景點介紹', `<p class="iv-text">${esc(it.desc).replace(/\n/g, '<br>')}</p>`));
     if (shops.length) rows.push(row('bag', '必買', `<div class="iv-shops">${shops.map((x) => `<span class="${x.done ? 'done' : ''}">${x.done ? icon('check') : ''}${esc(x.name)}</span>`).join('')}</div>`));
@@ -1024,7 +1039,7 @@ Day 2 1/18
         if (it.place && it.place !== it.title) s += `  地址：${it.place}\n`;
         if (it.transport || it.travelMin) s += `  交通：${it.transport ? TRANSPORT[it.transport][1] : ''}${it.travelMin ? ' 約 ' + fmtTravel(it.travelMin) : ''}\n`;
         it.costs.forEach((c) => { s += `  ${c.label || '費用'}：${money(c)}\n`; });
-        if (it.booking.need) s += `  預約：${it.booking.date || ''}${it.booking.time ? ' ' + it.booking.time : ''} ${it.booking.url || ''}\n`;
+        if (it.booking.need) s += `  預約：${it.booking.date || ''}${it.booking.time ? ' ' + it.booking.time : ''}${it.booking.kind === 'from' ? ' 起開放' : it.booking.kind === 'by' ? ' 前' : ''} ${it.booking.url || ''}${it.booking.note ? ' ' + it.booking.note.replace(/\n/g, ' ') : ''}\n`;
         if (it.note) s += it.note.split('\n').map((l) => `  備註：${l}\n`).join('');
         if (it.desc) s += `  介紹：${it.desc.replace(/\n/g, ' ')}\n`;
       });

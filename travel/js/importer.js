@@ -148,6 +148,7 @@
         else if (/預約|訂票|預訂/.test(k)) {
           item.booking.need = true; const u = v.match(URL_RE); if (u) item.booking.url = u[0];
           const d = v.match(/(?:(\d{4})[\/\-.年])?(\d{1,2})[\/\-.月](\d{1,2})/); if (d) item.booking.date = `${d[1] || (trip && trip.start ? trip.start.slice(0, 4) : new Date().getFullYear())}-${U.pad(+d[2])}-${U.pad(+d[3])}`;
+          if (/開放|開賣|開始|起/.test(v)) item.booking.kind = 'from'; else if (/前|截止|以前/.test(v)) item.booking.kind = 'by';
           item.note += '預約：' + v + '\n';
         } else if (/網址|連結|官網|url|link/.test(k)) { if (BOOK_RE.test(item.note + item.title)) item.booking.url = v; item.note += v + '\n'; }
         else item.note += (/(門票|費用|票價|價格|預算)/.test(k) ? kv[1] + '：' : '') + v + '\n';
