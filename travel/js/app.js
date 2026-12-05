@@ -856,7 +856,9 @@
     if (it.time || it.endTime) rows.push(row('clock', '時間', `<b>${esc(it.time || '--:--')}${it.endTime ? ` – ${esc(it.endTime)}` : ''}</b>${stay ? `<em>停留 ${fmtTravel(stay)}</em>` : ''}`));
     if (tr || it.travelMin) rows.push(row('route', '怎麼到這裡', `<div class="iv-leg">${tr ? `<span class="leg-badge t-${it.transport}">${icon('m_' + it.transport)}</span><b>${tr[1]}</b>` : ''}${it.travelMin ? `<em>${fmtTravel(it.travelMin)}</em>` : ''}</div>${prev ? `<p class="iv-sub">從「${esc(prev.title)}」出發・<a href="${gmapDir(prev.place || prev.title, place || it.title, it.transport, t)}" target="_blank" rel="noopener">Google 地圖路線 ${icon('ext')}</a></p>` : ''}`));
     if (place) rows.push(row('pin', '地點／地址', `${place !== it.title ? `<p>${esc(place)}</p>` : ''}<a class="iv-link" href="${gmapSearch(place, t)}" target="_blank" rel="noopener">${icon('map')}在 Google 地圖開啟</a>`));
-    if (it.hours) rows.push(row('c_shop', '營業時間', `<p class="iv-text">${esc(it.hours).replace(/\n/g, '<br>')}</p>${it.hoursAuto ? '<p class="iv-sub">網路查到的資料，出發前建議再到官網或 Google 地圖確認</p>' : ''}`));
+    const veg = Veggie.find(it);
+    if (veg) rows.push(row('c_shop', '營業時間', veggieHoursHtml(veg, day.date, it.hours && !it.hoursAuto ? it.hours : '')));
+    else if (it.hours) rows.push(row('c_shop', '營業時間', `<p class="iv-text">${esc(it.hours).replace(/\n/g, '<br>')}</p>${it.hoursAuto ? '<p class="iv-sub">網路查到的資料，出發前建議再到官網或 Google 地圖確認</p>' : ''}`));
     if (costs.length) rows.push(row('ticket', '費用／門票', `<ul class="iv-costs">${costs.map((c) => `<li><span>${esc(c.label || '費用')}</span><b>${money(c)}</b></li>`).join('')}</ul>${costs.length > 1 ? `<p class="iv-sub">合計 ${Object.entries(totals).map(([k, v]) => money({ currency: k, amount: v })).join('、')}</p>` : ''}`));
     if (b.need) rows.push(row('cal', '預約／訂票', `<b class="${b.done ? 'iv-done' : ''}">${b.done ? '已完成預約' : '需要提前預約'}</b>${b.date || b.time ? `<em>${bookWhen(b, true)}</em>` : ''}${b.note ? `<span class="iv-sub">${esc(b.note).replace(/\n/g, '<br>')}</span>` : ''}${b.url ? `<a class="iv-link" href="${esc(b.url)}" target="_blank" rel="noopener">${icon('ext')}預約網址</a>` : ''}`));
     if (it.note) rows.push(row('note', '備註', `<p class="iv-text">${esc(it.note).replace(/\n/g, '<br>')}</p>`));
@@ -2125,6 +2127,46 @@ Day 2 1/18
     [/AQUA\s*CiTY/i, '商店 11:00–21:00\n餐廳 11:00–23:00'],
     [/T.?s\s*Tan|たんたん/i, '約 7:30–21:00（依機場營業時間，出發前確認）'],
   ];
+  // 素食地圖（同網站 /veggie/）的餐廳營業時間：每週各天、來自 Google 地圖
+  const Veggie = (() => {
+    const KEY = 'tabi-veggie-hours';
+    let list = null;
+    try { list = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    const ALIAS = [
+      [/Monyeo|モニョ/i, 'モニョ'], [/RUCY/i, 'RUCY+R'], [/M.?s\s*Table/i, "M's Table"], [/AFURI/i, 'AFURI 橫濱'],
+      [/真武|Shinbu/i, 'Shinbu Sakiya'], [/米蘭|Milan|ナタラジ/i, 'Milan Nataraj'], [/幸壽司|幸寿司|幸すし/, '幸壽司'],
+      [/Injoy|悅納|悦納/i, 'Injoy'], [/Green\s*Asia/i, 'Green Asia'],
+    ];
+    const norm = (x) => String(x || '').normalize('NFKC').toLowerCase().replace(/[\s'’・.,，、()（）\-–+]/g, '');
+    function load() {
+      return fetch('../veggie/places.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+        if (!d || !Array.isArray(d.places)) return;
+        list = d.places.filter((x) => Array.isArray(x.hours) && x.hours.length).map((x) => ({ name: x.name, hours: x.hours.map((h) => [h.day, h.text]), phone: x.phone || '' }));
+        try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+      }).catch(() => {});
+    }
+    function find(it) {
+      if (!list || !it) return null;
+      const ti = (it.title || '') + ' ' + (it.place || '');
+      const a = ALIAS.find(([re]) => re.test(ti));
+      if (a) return list.find((x) => x.name.includes(a[1])) || null;
+      // 其他行程：名稱完全一樣才算（避免連鎖店對到別家分店）
+      const n = norm(it.title);
+      return n.length >= 4 ? list.find((x) => norm(x.name) === n) || null : null;
+    }
+    return { load, find };
+  })();
+  const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+  function veggieHoursHtml(v, date, extra) {
+    const dow = date ? new Date(date + 'T00:00:00').getDay() : -1; // 0=日
+    const byDay = (d) => (v.hours.find((h) => h[0] % 7 === d) || [])[1] || '';
+    const today = dow >= 0 ? byDay(dow) : '';
+    const closed = /休/.test(today);
+    const order = [1, 2, 3, 4, 5, 6, 0];
+    return `${extra ? `<p class="iv-text">${esc(extra).replace(/\n/g, '<br>')}</p>` : ''}${today ? `<p class="vh-today${closed ? ' closed' : ''}"><span>${+date.slice(5, 7)}/${+date.slice(8)}（${WEEK[dow]}）</span><b>${closed ? '公休' : esc(today)}</b></p>` : ''}
+      <details class="vh-week"><summary>一週營業時間</summary><ul>${order.map((d) => `<li class="${d === dow ? 'on' : ''}"><span>週${WEEK[d]}</span><b>${esc(byDay(d) || '—')}</b></li>`).join('')}</ul></details>
+      <p class="iv-sub">資料來自素食地圖（Google 地圖），實際以店家公告為準</p>`;
+  }
   const NO_HOURS = /機場|空港|航廈|飯店|酒店|ホテル|旅館|HOTEL|INN/i;
   function fixHours() {
     let n = 0;
@@ -2160,6 +2202,7 @@ Day 2 1/18
   function start() {
     Store.load();
     if (!window.TABI_READONLY) fixPlaces();
+    Veggie.load();
     applyTheme();
     if (window.TABI_READONLY) setupReadonly();
     window.addEventListener('hashchange', route);

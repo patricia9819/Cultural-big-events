@@ -900,3 +900,18 @@ body.view-only-msg .tabbar { display: none; }
 .cal-d.start span, .cal-d.end span { background: var(--ink); color: var(--bg); font-weight: 600; }
 .cal-grid > :nth-child(7n+1).in { border-radius: 20px 0 0 20px; }
 .cal-grid > :nth-child(7n).in { border-radius: 0 20px 20px 0; }
+
+/* 營業時間（素食地圖資料） */
+.vh-today { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 4px; }
+.vh-today span { color: var(--sub); font-size: .9em; }
+.vh-today b { font-size: 1.08em; }
+.vh-today.closed b { color: #c0533f; }
+.vh-week summary { cursor: pointer; color: var(--sub); font-size: .88em; margin: 2px 0; list-style: none; }
+.vh-week summary::-webkit-details-marker { display: none; }
+.vh-week summary::after { content: ' ▾'; }
+.vh-week[open] summary::after { content: ' ▴'; }
+.vh-week ul { list-style: none; margin: 4px 0 6px; padding: 0; font-size: .9em; }
+.vh-week li { display: flex; gap: 12px; padding: 3px 0; }
+.vh-week li span { width: 3em; color: var(--sub); }
+.vh-week li b { font-weight: 500; }
+.vh-week li.on b, .vh-week li.on span { font-weight: 700; color: inherit; }
