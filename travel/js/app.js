@@ -53,6 +53,13 @@
   // 卡片之間可以選的交通方式（舊資料裡的其他方式仍照樣顯示）
   const LEG_MODES = ['walk', 'train', 'bus', 'taxi', 'plane', 'ship'];
   const CUR = { JPY: '¥', TWD: 'NT$', KRW: '₩', USD: 'US$', EUR: '€', HKD: 'HK$', THB: '฿', SGD: 'S$', GBP: '£', MYR: 'RM', VND: '₫', CNY: 'CN¥', AUD: 'A$' };
+  // 時間欄的停留時間：1h30m、45m
+  const stayText = (it) => {
+    if (!it.time || !it.endTime) return '';
+    const [a, b] = [it.time, it.endTime].map((s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; });
+    const m = b - a; if (!(m > 0)) return '';
+    return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? `${m % 60}m` : ''}` : `${m}m`;
+  };
   const fmtTravel = (m) => (m >= 60 ? `${Math.floor(m / 60)} 小時${m % 60 ? ` ${m % 60} 分` : ''}` : `${m} 分鐘`);
   const money = (c) => `${CUR[c.currency] || c.currency + ' '}${Number(c.amount).toLocaleString('en-US')}`;
 
@@ -63,6 +70,20 @@
     const t = $('#toast'); t.textContent = msg; t.classList.add('show');
     clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600);
   }
+  // 視窗打開時把背景固定住：內容不用捲動時，滑動也不會帶動後面的行程表
+  let lockY = null;
+  function lockScroll() {
+    if (lockY !== null) return;
+    lockY = window.scrollY;
+    document.body.style.top = `-${lockY}px`;
+    document.body.classList.add('no-scroll');
+  }
+  function unlockScroll() {
+    if (lockY === null) return;
+    const y = lockY; lockY = null;
+    document.body.classList.remove('no-scroll'); document.body.style.top = '';
+    window.scrollTo(0, y);
+  }
   function openSheet({ title, body, foot = '', cls = '', onMount, onClose }) {
     const root = $('#sheets');
     const wrap = document.createElement('div');
@@ -72,11 +93,11 @@
       <header class="sheet-head"><h3>${esc(title)}</h3><button class="icon-btn" data-close aria-label="關閉">${icon('close')}</button></header>
       <div class="sheet-body">${body}</div>${foot ? `<footer class="sheet-foot">${foot}</footer>` : ''}</section>`;
     root.appendChild(wrap);
-    document.body.classList.add('no-scroll');
+    lockScroll();
     requestAnimationFrame(() => wrap.classList.add('open'));
     const close = () => {
       wrap.classList.remove('open'); wrap.classList.add('closing');
-      setTimeout(() => { wrap.remove(); if (!$('#sheets').children.length) { document.body.classList.remove('no-scroll'); if (window.Sync) Sync.flush(); } onClose && onClose(); }, 280);
+      setTimeout(() => { wrap.remove(); if (!$('#sheets').children.length) { unlockScroll(); if (window.Sync) Sync.flush(); } onClose && onClose(); }, 280);
     };
     wrap.querySelector('.sheet-backdrop').onclick = close;
     wrap.querySelector('[data-close]').onclick = close;
@@ -358,7 +379,7 @@
     const longNote = it.note && (it.note.length > 52 || it.note.split('\n').length > 2);
     return `<li class="tl-item ${it.mustGo ? 'must' : ''} ${leg ? 'has-leg' : ''}" data-id="${it.id}">
       ${leg}
-      <div class="tl-time">${it.time ? `<b>${esc(it.time)}</b>` : '<b class="muted">--:--</b>'}${it.endTime ? `<small>${esc(it.endTime)}</small>` : ''}</div>
+      <div class="tl-time">${it.time ? `<b>${esc(it.time)}</b>` : '<b class="muted">--:--</b>'}${it.endTime ? `<small>${esc(it.endTime)}</small>` : ''}${stayText(it) ? `<small class="tl-stay">${icon('clock')}${stayText(it)}</small>` : ''}</div>
       <div class="tl-rail"><span class="tl-dot"></span></div>
       <div class="tl-card" data-act="edit-item" data-id="${it.id}">
         <div class="tl-head">
@@ -366,7 +387,6 @@
           ${it.mustGo ? `<span class="must-badge">${icon('star')}必去</span>` : ''}
           <span class="grip" aria-hidden="true">${icon('grip')}</span>
         </div>
-        ${place ? `<p class="tl-place"><a href="${gmapSearch(place, t)}" target="_blank" rel="noopener" class="gmap-inline" title="在 Google 地圖開啟">${icon('map')}</a>${esc(place)}</p>` : ''}
         ${(it.costs || []).length ? `<div class="costs">${it.costs.map((c) => `<span class="cost"><em>${esc(c.label || '費用')}</em>${money(c)}</span>`).join('')}</div>` : ''}
         ${b.need ? `<div class="book-badge ${b.done ? 'done' : ''}">${icon(b.done ? 'check' : 'ticket')}${b.done ? '已完成預約' : '需提前預約／訂票'}${b.date ? `<span>・${U.fmtMD(b.date)}${b.time ? ' ' + esc(b.time) : ''} ${b.done ? '' : '前'}</span>` : ''}${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener">預約連結 ${icon('ext')}</a>` : ''}</div>` : ''}
         ${it.note ? `<div class="tl-note ${longNote ? 'clamp' : ''}"><p>${esc(it.note).replace(/\n/g, '<br>')}</p>${longNote ? '<button type="button" class="more-btn" data-act="toggle-note">展開全文</button>' : ''}</div>` : ''}
