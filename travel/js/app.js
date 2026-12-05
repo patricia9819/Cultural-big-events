@@ -2065,7 +2065,7 @@ Day 2 1/18
       [/幸壽司|幸寿司/, '幸寿司 埼玉県川越市'],
       [/藏造|蔵造|一番街|一香街/, '川越一番街 蔵造りの町並み 埼玉県川越市幸町'],
       [/冰川神社|氷川神社/, '川越氷川神社 埼玉県川越市宮下町2-11-3'],
-      [/HEE/, 'HEE 東京ソラマチ 東京都墨田区押上1-1-2'],
+      [/HEE|宙寅屋/, '宙寅屋 東京ソラマチ 東京都墨田区押上1-1-2 1F'],
       [/晴空塔|スカイツリー/, '東京スカイツリー 東京都墨田区押上1-1-2'],
       // 1/22 淺草、台場
       [/濱松町|浜松町/, '浜松町駅 東京都港区浜松町2丁目'],
@@ -2114,7 +2114,7 @@ Day 2 1/18
     [/幸壽司|幸寿司|幸すし/, '週二～五 11:30–15:00、17:00–22:00\n週六日 11:00–15:30、17:00–21:00\n週一休'],
     [/一番街|一香街|藏造|蔵造/, '街道全天，店家多為 10:00–17:00'],
     [/冰川神社|氷川神社/, '境內全天；社務所 8:00–18:00'],
-    [/HEE/, '查不到確切營業時間；晴空塔城餐廳樓層多為 11:00–23:00'],
+    [/宙寅屋/, '每天 10:00–22:00'],
     [/晴空塔(?!城)|スカイツリー/, '10:00–22:00（最後入場 21:00）'],
     [/濱松町|浜松町/, '車站拍照點，全天'],
     [/淺草寺|浅草寺|雷門/, '雷門全天\n本堂 6:30–17:00（10～3 月）'],
@@ -2135,7 +2135,7 @@ Day 2 1/18
     const ALIAS = [
       [/Monyeo|モニョ/i, 'モニョ'], [/RUCY/i, 'RUCY+R'], [/M.?s\s*Table/i, "M's Table"], [/AFURI/i, 'AFURI 橫濱'],
       [/真武|Shinbu/i, 'Shinbu Sakiya'], [/米蘭|Milan|ナタラジ/i, 'Milan Nataraj'], [/幸壽司|幸寿司|幸すし/, '幸壽司'],
-      [/Injoy|悅納|悦納/i, 'Injoy'], [/Green\s*Asia/i, 'Green Asia'],
+      [/Injoy|悅納|悦納/i, 'Injoy'], [/宙寅屋/, '宙寅屋'], [/Green\s*Asia/i, 'Green Asia'],
     ];
     const norm = (x) => String(x || '').normalize('NFKC').toLowerCase().replace(/[\s'’・.,，、()（）\-–+]/g, '');
     function load() {
@@ -2167,10 +2167,20 @@ Day 2 1/18
       <details class="vh-week"><summary>一週營業時間</summary><ul>${order.map((d) => `<li class="${d === dow ? 'on' : ''}"><span>週${WEEK[d]}</span><b>${esc(byDay(d) || '—')}</b></li>`).join('')}</ul></details>
       <p class="iv-sub">資料來自素食地圖（Google 地圖），實際以店家公告為準</p>`;
   }
-  const HOURS_V = 2;
+  const HOURS_V = 3;
   const NO_HOURS = /機場|空港|航廈|飯店|酒店|ホテル|旅館|HOTEL|INN/i;
   function fixHours() {
     let n = 0;
+    // 1/21 晚餐 HEE → 宙寅屋（素食地圖上的晴空塔城店）
+    S().trips.forEach((t) => (t.days || []).forEach((d) => {
+      if (!(d.date >= PLACE_FIX.from && d.date <= PLACE_FIX.to)) return;
+      (d.items || []).forEach((it) => {
+        if (!/^\s*HEE/i.test(it.title || '')) return;
+        it.title = '宙寅屋晴空塔城店'; it.place = '宙寅屋 東京ソラマチ 東京都墨田区押上1-1-2 1F'; delete it.geo;
+        if (it.hoursAuto || !it.hours) { it.hours = ''; delete it.hoursV; }
+        n++;
+      });
+    }));
     S().trips.forEach((t) => (t.days || []).forEach((d) => {
       if (!(d.date >= PLACE_FIX.from && d.date <= PLACE_FIX.to)) return;
       (d.items || []).forEach((it) => {
