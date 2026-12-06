@@ -61,14 +61,14 @@
   function detect(text) {
     const s = String(text || '').toLowerCase();
     for (const [key, , words] of THEMES) if (words.some((w) => s.includes(w.toLowerCase()))) return key;
-    return 'generic';
+    return extra.world ? 'world' : 'generic'; // 對不到目的地：用「環遊世界」
   }
 
   // 其他檔案加進來的插圖（例如紙雕全景），可以有自己的畫布大小和樣式
   const extra = {};
   function register(key, label, words, draw, opts = {}) {
     extra[key] = Object.assign({ vb: '0 0 400 240', cls: '' }, opts, { draw });
-    THEMES.unshift([key, label, words]);
+    if (!opts.hidden) THEMES.unshift([key, label, words]);
   }
 
   function render(theme, cls = '') {
