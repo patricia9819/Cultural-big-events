@@ -211,7 +211,7 @@
   // iPhone 主畫面打開的 App 裡，一般外部連結會在 App 內的小瀏覽器開；標了 data-safari 的連結改用 Safari 開新頁
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('a[data-safari]');
-    if (!a || !navigator.standalone || !/^https:/.test(a.href)) return;
+    if (!a || !navigator.standalone || !/^https?:/.test(a.href)) return;
     e.preventDefault();
     location.href = 'x-safari-' + a.href; // 直接交給 Safari，App 這邊不再開
   });
@@ -241,7 +241,7 @@
         <div class="wx-foot"><button class="link-btn" data-act="day-loc">${icon('pin')}更換地點</button><a href="${weatherLink(loc)}" target="_blank" rel="noopener" data-safari>完整天氣預報 ${icon('ext')}</a></div>
       </div>`;
     } catch (e) {
-      el.innerHTML = `<div class="wx wx-err">天氣資料暫時無法取得 <a href="${weatherLink(loc)}" target="_blank" rel="noopener">開啟天氣網站 ${icon('ext')}</a></div>`;
+      el.innerHTML = `<div class="wx wx-err">天氣資料暫時無法取得 <a href="${weatherLink(loc)}" target="_blank" rel="noopener" data-safari>開啟天氣網站 ${icon('ext')}</a></div>`;
     }
   }
 
@@ -445,7 +445,7 @@
           <span class="grip" aria-hidden="true">${icon('grip')}</span>
         </div>
         ${(it.costs || []).length ? `<div class="costs">${it.costs.map((c) => `<span class="cost"><em>${esc(c.label || '費用')}</em>${money(c)}</span>`).join('')}</div>` : ''}
-        ${b.need ? `<div class="book-badge ${b.done ? 'done' : ''}">${icon(b.done ? 'check' : 'ticket')}${b.done ? '已完成預約' : '需提前預約／訂票'}${b.date || b.time ? `<span>・${bookWhen(b)}</span>` : ''}${b.note ? `<p class="book-note">${esc(b.note).replace(/\n/g, '<br>')}</p>` : ''}${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener">預約連結 ${icon('ext')}</a>` : ''}</div>` : ''}
+        ${b.need ? `<div class="book-badge ${b.done ? 'done' : ''}">${icon(b.done ? 'check' : 'ticket')}${b.done ? '已完成預約' : '需提前預約／訂票'}${b.date || b.time ? `<span>・${bookWhen(b)}</span>` : ''}${b.note ? `<p class="book-note">${esc(b.note).replace(/\n/g, '<br>')}</p>` : ''}${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener" data-safari>預約連結 ${icon('ext')}</a>` : ''}</div>` : ''}
         ${it.note ? `<div class="tl-note ${longNote ? 'clamp' : ''}"><p>${esc(it.note).replace(/\n/g, '<br>')}</p>${longNote ? '<button type="button" class="more-btn" data-act="toggle-note">展開全文</button>' : ''}</div>` : ''}
         ${it.desc ? `<details class="tl-desc"><summary>景點介紹</summary><div>${esc(it.desc).replace(/\n/g, '<br>')}</div></details>` : ''}
         ${shops.length ? `<div class="tl-shop">${icon('bag')}${shops.map((s) => `<span class="${s.done ? 'done' : ''}">${esc(s.name)}</span>`).join('')}</div>` : ''}
@@ -672,7 +672,7 @@
               <small>DAY ${di + 1}・${U.fmtMD(d.date)} ${esc(it.time || '')}${b.date || b.time ? `・${bookWhen(b)}` : ''}</small>${b.note ? `<small class="book-note">${esc(b.note)}</small>` : ''}
               ${!b.done && left != null ? `${b.kind === 'from' ? `<span class="due ${left <= 0 ? 'soon' : left <= 7 ? 'soon' : ''}">${left < 0 ? '已開放，可以預約' : left === 0 ? '今天開放預約' : `${left} 天後開放`}</span>` : `<span class="due ${left < 0 ? 'over' : left <= 7 ? 'soon' : ''}">${left < 0 ? `已過 ${-left} 天` : left === 0 ? '今天要預約' : `還有 ${left} 天`}</span>`}` : ''}
             </div>
-            ${b.url ? `<a class="icon-btn sm" href="${esc(b.url)}" target="_blank" rel="noopener" aria-label="預約網址">${icon('ext')}</a>` : ''}
+            ${b.url ? `<a class="icon-btn sm" href="${esc(b.url)}" target="_blank" rel="noopener" data-safari aria-label="預約網址">${icon('ext')}</a>` : ''}
             <button class="icon-btn sm" data-act="goto-item" data-date="${d.date}" data-id="${it.id}" aria-label="在行程中查看" title="在行程中查看">${icon('cal')}</button>
           </li>`; }).join('')}</ul>` : `<p class="hint">在行程裡打開「需要提前預約／訂票」開關，就會自動出現在這裡。</p>`}
       </section>
@@ -867,7 +867,7 @@
     if (veg) rows.push(row('c_shop', '營業時間', veggieHoursHtml(veg, day.date, it.hours && !it.hoursAuto ? it.hours : '')));
     else if (it.hours) rows.push(row('c_shop', '營業時間', `<p class="iv-text">${esc(it.hours).replace(/\n/g, '<br>')}</p>${it.hoursAuto ? '<p class="iv-sub">網路查到的資料，出發前建議再到官網或 Google 地圖確認</p>' : ''}`));
     if (costs.length) rows.push(row('ticket', '費用／門票', `<ul class="iv-costs">${costs.map((c) => `<li><span>${esc(c.label || '費用')}</span><b>${money(c)}</b></li>`).join('')}</ul>${costs.length > 1 ? `<p class="iv-sub">合計 ${Object.entries(totals).map(([k, v]) => money({ currency: k, amount: v })).join('、')}</p>` : ''}`));
-    if (b.need) rows.push(row('cal', '預約／訂票', `<b class="${b.done ? 'iv-done' : ''}">${b.done ? '已完成預約' : '需要提前預約'}</b>${b.date || b.time ? `<em>${bookWhen(b, true)}</em>` : ''}${b.note ? `<span class="iv-sub">${esc(b.note).replace(/\n/g, '<br>')}</span>` : ''}${b.url ? `<a class="iv-link" href="${esc(b.url)}" target="_blank" rel="noopener">${icon('ext')}預約網址</a>` : ''}`));
+    if (b.need) rows.push(row('cal', '預約／訂票', `<b class="${b.done ? 'iv-done' : ''}">${b.done ? '已完成預約' : '需要提前預約'}</b>${b.date || b.time ? `<em>${bookWhen(b, true)}</em>` : ''}${b.note ? `<span class="iv-sub">${esc(b.note).replace(/\n/g, '<br>')}</span>` : ''}${b.url ? `<a class="iv-link" href="${esc(b.url)}" target="_blank" rel="noopener" data-safari>${icon('ext')}預約網址</a>` : ''}`));
     if (it.note) rows.push(row('note', '備註', `<p class="iv-text">${esc(it.note).replace(/\n/g, '<br>')}</p>`));
     if (it.desc) rows.push(row('list', '景點介紹', `<p class="iv-text">${esc(it.desc).replace(/\n/g, '<br>')}</p>`));
     if (shops.length) rows.push(row('bag', '必買', `<div class="iv-shops">${shops.map((x) => `<span class="${x.done ? 'done' : ''}">${x.done ? icon('check') : ''}${esc(x.name)}</span>`).join('')}</div>`));
