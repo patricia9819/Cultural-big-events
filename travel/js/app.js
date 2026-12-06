@@ -321,7 +321,7 @@
       <div class="trip-hero">
         ${Illust.render(t.theme || Illust.detect(t.destination + t.title), 'hero-ill')}
         <div class="hero-bar">
-          <a class="icon-btn glass" href="#/" aria-label="返回">${icon('back')}</a>
+          <a class="icon-btn glass hero-back" href="#/" aria-label="返回">${icon('back')}</a>
           <div class="hero-actions">
             <button class="icon-btn glass" data-act="import" aria-label="匯入行程">${icon('upload')}</button>
             <button class="icon-btn glass" data-act="trip-menu" aria-label="更多">${icon('more')}</button>
@@ -1350,6 +1350,7 @@ Day 2 1/18
   // ---------- 唯讀模式（打開分享檔時）：只能檢視，擋掉所有修改 ----------
   function setupReadonly() {
     document.body.classList.add('readonly');
+    if (window.TABI_VIEW) document.body.classList.add('view-link');
     const bar = document.createElement('div');
     bar.id = 'ro-banner';
     bar.textContent = window.TABI_VIEW ? viewBanner() : `唯讀分享・${window.TABI_SHARED_AT || ''} 產生，只能檢視`;
@@ -1871,6 +1872,8 @@ Day 2 1/18
     const h = location.hash || '#/';
     const parts = h.slice(2).split('/');
     const page = parts[0] || 'home';
+    // 旅伴打開分享連結：只看得到這趟行程，沒有旅程首頁、旅行護照、設定
+    if (window.TABI_VIEW && page !== 'trip' && S().trips[0]) { location.replace(`#/trip/${S().trips[0].id}`); return; }
     const changed = ui.lastRoute !== h; ui.lastRoute = h;
     $$('.tabbar a').forEach((a) => a.classList.toggle('on', a.dataset.page === (page === 'trip' ? 'home' : page)));
     document.body.dataset.page = page;
