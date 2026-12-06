@@ -945,3 +945,9 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 .pp-card.aircraft { padding-bottom: 132px; }
 .pp-card.aircraft > :not(.pp-plane-wrap) { position: relative; z-index: 1; }
 .pp-card.aircraft .pp-plane-wrap { width: 210px; right: 10px; bottom: 6px; }
+/* 環遊世界：風車、櫻花瓣、纜車來回 */
+.ill.paper .p-mill { transform-box: fill-box; transform-origin: center; animation: spin 9s linear infinite; }
+.p-petal { animation: pPetal 9s linear infinite; }
+.p-cab2 { animation: pCab 16s ease-in-out infinite alternate; }
+@keyframes pPetal { 0% { transform: translate(0, -46px); opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(22px, 4px); opacity: 0; } }
+.mini-wide.paper { border: none; height: auto; aspect-ratio: 2.4 / 1; }
