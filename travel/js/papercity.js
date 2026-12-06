@@ -456,5 +456,5 @@
     }, { passive: true });
   }
 
-  Illust.register('tokyoyoko', '東京・橫濱 冬夜', ['橫濱', '横浜', 'yokohama'], draw, { vb: `0 0 ${W} ${H}`, cls: 'paper' });
+  Illust.register('tokyoyoko', '東京・橫濱 冬夜', ['東京', 'tokyo', '橫濱', '横浜', 'yokohama', '鎌倉'], draw, { vb: `0 0 ${W} ${H}`, cls: 'paper' });
 })();

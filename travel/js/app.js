@@ -2216,6 +2216,8 @@ Day 2 1/18
       });
     }));
     // 東京・橫濱這趟換上新的紙雕全景主圖（只換一次，之後自己改插圖不會被蓋掉）
+    // 已經移除的舊插圖主題：改回「依目的地」
+    S().trips.forEach((t) => { if (t.theme && !Illust.THEMES.some(([k]) => k === t.theme)) { t.theme = ''; n++; } });
     S().trips.forEach((t) => { if (t.start === PLACE_FIX.from && !t.illV) { if (!t.theme || t.theme === 'tokyo') t.theme = 'tokyoyoko'; t.illV = 1; n++; } });
     n += fixHours();
     if (n) Store.save(true);
