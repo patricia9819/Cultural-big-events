@@ -208,6 +208,17 @@
     local.forEach((a) => { if (!seen.has(a.city)) { seen.add(a.city); res.push({ name: a.city, sub: '內建城市', lat: a.lat, lon: a.lon, tz: a.tz }); } });
     return res;
   }
+  // iPhone 主畫面打開的 App 裡，一般外部連結會在 App 內的小瀏覽器開；標了 data-safari 的連結改用 Safari 開新頁
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a[data-safari]');
+    if (!a || !navigator.standalone || !/^https:/.test(a.href)) return;
+    e.preventDefault();
+    const url = a.href; let left = false;
+    const onHide = () => { if (document.hidden) left = true; };
+    document.addEventListener('visibilitychange', onHide);
+    location.href = 'x-safari-' + url;
+    setTimeout(() => { document.removeEventListener('visibilitychange', onHide); if (!left) window.open(url, '_blank'); }, 900);
+  });
   function weatherLink(loc) { return `https://weather.com/zh-TW/weather/tenday/l/${(+loc.lat).toFixed(3)},${(+loc.lon).toFixed(3)}`; }
 
   async function fillWeather(el, loc, date) {
@@ -231,7 +242,7 @@
           ${dayHtml}
         </div>
         <div class="wx-strip">${strip}</div>
-        <div class="wx-foot"><button class="link-btn" data-act="day-loc">${icon('pin')}更換地點</button><a href="${weatherLink(loc)}" target="_blank" rel="noopener">完整天氣預報 ${icon('ext')}</a></div>
+        <div class="wx-foot"><button class="link-btn" data-act="day-loc">${icon('pin')}更換地點</button><a href="${weatherLink(loc)}" target="_blank" rel="noopener" data-safari>完整天氣預報 ${icon('ext')}</a></div>
       </div>`;
     } catch (e) {
       el.innerHTML = `<div class="wx wx-err">天氣資料暫時無法取得 <a href="${weatherLink(loc)}" target="_blank" rel="noopener">開啟天氣網站 ${icon('ext')}</a></div>`;
@@ -438,7 +449,7 @@
           <span class="grip" aria-hidden="true">${icon('grip')}</span>
         </div>
         ${(it.costs || []).length ? `<div class="costs">${it.costs.map((c) => `<span class="cost"><em>${esc(c.label || '費用')}</em>${money(c)}</span>`).join('')}</div>` : ''}
-        ${b.need ? `<div class="book-badge ${b.done ? 'done' : ''}">${icon(b.done ? 'check' : 'ticket')}${b.done ? '已完成預約' : '需提前預約／訂票'}${b.date || b.time ? `<span>・${bookWhen(b)}</span>` : ''}${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener">預約連結 ${icon('ext')}</a>` : ''}${b.note ? `<p class="book-note">${esc(b.note).replace(/\n/g, '<br>')}</p>` : ''}</div>` : ''}
+        ${b.need ? `<div class="book-badge ${b.done ? 'done' : ''}">${icon(b.done ? 'check' : 'ticket')}${b.done ? '已完成預約' : '需提前預約／訂票'}${b.date || b.time ? `<span>・${bookWhen(b)}</span>` : ''}${b.note ? `<p class="book-note">${esc(b.note).replace(/\n/g, '<br>')}</p>` : ''}${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener">預約連結 ${icon('ext')}</a>` : ''}</div>` : ''}
         ${it.note ? `<div class="tl-note ${longNote ? 'clamp' : ''}"><p>${esc(it.note).replace(/\n/g, '<br>')}</p>${longNote ? '<button type="button" class="more-btn" data-act="toggle-note">展開全文</button>' : ''}</div>` : ''}
         ${it.desc ? `<details class="tl-desc"><summary>景點介紹</summary><div>${esc(it.desc).replace(/\n/g, '<br>')}</div></details>` : ''}
         ${shops.length ? `<div class="tl-shop">${icon('bag')}${shops.map((s) => `<span class="${s.done ? 'done' : ''}">${esc(s.name)}</span>`).join('')}</div>` : ''}
