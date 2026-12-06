@@ -213,11 +213,7 @@
     const a = e.target.closest && e.target.closest('a[data-safari]');
     if (!a || !navigator.standalone || !/^https:/.test(a.href)) return;
     e.preventDefault();
-    const url = a.href; let left = false;
-    const onHide = () => { if (document.hidden) left = true; };
-    document.addEventListener('visibilitychange', onHide);
-    location.href = 'x-safari-' + url;
-    setTimeout(() => { document.removeEventListener('visibilitychange', onHide); if (!left) window.open(url, '_blank'); }, 900);
+    location.href = 'x-safari-' + a.href; // 直接交給 Safari，App 這邊不再開
   });
   function weatherLink(loc) { return `https://weather.com/zh-TW/weather/tenday/l/${(+loc.lat).toFixed(3)},${(+loc.lon).toFixed(3)}`; }
 
