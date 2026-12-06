@@ -1140,7 +1140,7 @@ Day 2 1/18
   async function buildSnapshot(t) {
     const data = shareData(t);
     const text = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.text(); };
-    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'papercity', 'paperhokkaido', 'papertainan', 'paperworld', 'route', 'importer', 'flights', 'app'];
+    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'papercity', 'paperhokkaido', 'papertainan', 'paperworld', 'a330', 'route', 'importer', 'flights', 'app'];
     const [html, css, world, ...js] = await Promise.all([
       text('index.html'), text('css/style.css'), text('js/world.js'), ...JS_FILES.map((n) => text(`js/${n}.js`)),
     ]);
@@ -1460,7 +1460,7 @@ Day 2 1/18
       <div class="pp-duo">
         <section class="pp-card aircraft">
           <h3>最常搭的機型</h3><b class="pp-big">${st.topAircraft ? esc(st.topAircraft[0]) : '—'}</b><small>${st.topAircraft ? st.topAircraft[1] + ' 班' : '新增航班時填入機型'}</small>
-          <svg class="pp-plane" viewBox="0 0 200 80"><g class="a-fly"><path d="M10 44 L140 44 L176 22 L186 26 L166 48 L186 70 L176 74 L140 52 L10 52 Q-2 48 10 44 Z" fill="#fff"/><path d="M60 44 L92 8 L108 8 L96 44 Z M64 52 L92 80 L108 80 L96 52 Z" fill="#C9C0D9"/></g></svg>
+          <div class="pp-plane-wrap">${window.A330_SVG || ''}</div>
         </section>
         <section class="pp-card mini-stats">
           <div><small>最常去的機場</small><b>${st.topAirport ? `${st.topAirport[0]}` : '—'}</b><em>${st.topAirport ? `${esc(cityOf(st.topAirport[0]))}・${st.topAirport[1]} 次` : ''}</em></div>

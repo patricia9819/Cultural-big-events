@@ -937,3 +937,11 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 @keyframes pLsway { from { transform: translateX(-6px); } to { transform: translateX(6px); } }
 @keyframes pFlow { from { transform: translateY(-3px); opacity: .3; } 50% { opacity: 1; } to { transform: translateY(5px); opacity: .3; } }
 .trip-preview:has(.paper) { border: none; }
+/* 飛行護照：A330-300 紙雕插圖 */
+.pp-plane-wrap { position: absolute; right: 6px; bottom: 4px; width: 200px; pointer-events: none; }
+.pp-a330 { width: 100%; height: auto; display: block; animation: ppFloat 6s ease-in-out infinite; }
+@keyframes ppFloat { 0%, 100% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(-3px, -4px) rotate(-.6deg); } }
+@media (prefers-reduced-motion: reduce) { .pp-a330 { animation: none; } }
+.pp-card.aircraft { padding-bottom: 132px; }
+.pp-card.aircraft > :not(.pp-plane-wrap) { position: relative; z-index: 1; }
+.pp-card.aircraft .pp-plane-wrap { width: 210px; right: 10px; bottom: 6px; }
