@@ -1099,3 +1099,5 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 .wx-mini small, .wx-day small, .wx-now small, .wx-loc { opacity: .92; }
 .wx.skeleton span { background: rgba(255, 255, 255, .35); }
 [data-theme="dark"] .wx { filter: brightness(.9); }
+.day-count { letter-spacing: .06em; }
+.day-head .map-btn { margin-left: 0; flex: none; margin-bottom: 2px; }

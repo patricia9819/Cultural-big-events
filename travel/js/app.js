@@ -402,8 +402,8 @@
     panel.dataset.date = d.date;
     panel.innerHTML = `
       <div class="day-head">
-        <div><p class="eyebrow">DAY ${idx + 1} · ${U.weekdayEn(d.date)}</p><h2>${U.fmtFull(d.date)}</h2></div>
-        <div class="day-sum">${d.items.length} 個行程${mustN ? `・<span class="must-mini">必去 ${mustN}</span>` : ''}${d.items.length ? `<button type="button" class="map-btn" data-act="day-map">${icon('map')}地圖</button>` : ''}</div>
+        <div><p class="eyebrow">DAY ${idx + 1} · ${U.weekdayEn(d.date)}<span class="day-count"> ・ ${d.items.length} 個行程${mustN ? ` ・ <span class="must-mini">必去 ${mustN}</span>` : ''}</span></p><h2>${U.fmtFull(d.date)}</h2></div>
+        ${d.items.length ? `<button type="button" class="map-btn" data-act="day-map">${icon('map')}地圖</button>` : ''}
       </div>
       <div class="wx-box" id="wx-box"></div>
       ${Object.keys(totals).length ? `<div class="day-cost">${icon('ticket')}<span>今日預算</span>${Object.entries(totals).map(([c, a]) => `<b>${money({ currency: c, amount: a })}</b>`).join('')}</div>` : ''}
