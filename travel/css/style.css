@@ -1068,3 +1068,11 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
   .trip-hero .hero-full { display: block; width: 100%; height: auto; }
   .trip-hero:has(.paper)::after { z-index: 1; }
 }
+
+/* 天氣線條圖示 */
+.wxi { width: 1.25em; height: 1.25em; vertical-align: -.3em; display: inline-block; }
+.wx-ico .wxi { width: 54px; height: 54px; display: block; }
+.wx-mini span { display: block; height: 30px; }
+.wx-mini .wxi { width: 30px; height: 30px; vertical-align: 0; }
+.wx-day small .wxi { width: 18px; height: 18px; vertical-align: -4px; }
+.wx-day .nw { white-space: nowrap; }
