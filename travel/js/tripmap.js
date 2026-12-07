@@ -154,7 +154,7 @@
   function purgeExpired() {
     let n = 0;
     (Store.state.trips || []).forEach((t) => t.days.forEach((d) => d.items.forEach((it) => { if (expired(it.geo) && has(it.geo)) { delete it.geo.lat; delete it.geo.lon; n++; } })));
-    if (n) Store.save(true);
+    if (n) Store.saveQuiet();
     return n;
   }
 
@@ -258,7 +258,7 @@
         }
         busy.hidden = true;
         if (my !== st.token) return;
-        if (changed && !ro()) Store.save(true);
+        if (changed && !ro()) Store.saveQuiet();
         st.sig = sigOf();
         render(true);
       }
