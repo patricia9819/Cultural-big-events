@@ -2039,6 +2039,7 @@ Day 2 1/18
       try {
         const data = JSON.parse(await e.target.files[0].text());
         if (!data.trips || !data.flights) throw new Error('格式不符');
+        if (!data.settings) data.settings = S().settings; // 雲端版本的檔案沒有設定：保留這台的金鑰
         if (await confirmBox('用備份檔取代目前所有資料？', '取代')) { Store.replaceAll(data); applyTheme(); route(); toast('已匯入備份'); }
       } catch (err) { toast('備份檔讀取失敗：' + err.message); }
       e.target.value = '';
