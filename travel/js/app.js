@@ -204,20 +204,25 @@
     }
     return { code, prob };
   }
-  // 多個模式的回應：欄位會加上 _模式名稱；逐筆取 JMA 的值，沒有就用一般模式
-  function preferModel(j) {
-    const P = '_jma_seamless', B = '_best_match';
+  // 綜合多個預報模式：溫度、雨量、雲量、濕度取平均（商業天氣服務也是混合多個模式），
+  // 天氣代碼、白天/夜晚、降雨機率用 Open-Meteo 預設模式（best_match）的
+  const WX_MODELS = ['best_match', 'ecmwf_ifs025', 'gfs_seamless', 'icon_seamless', 'jma_seamless'];
+  const WX_PICK = ['weather_code', 'is_day', 'precipitation_probability', 'precipitation_probability_max'];
+  function blendModels(j, models) {
     ['current', 'hourly', 'daily'].forEach((sec) => {
       const o = j[sec]; if (!o) return;
-      Object.keys(o).forEach((k) => {
-        if (!k.endsWith(P) && !k.endsWith(B)) return;
-        const name = k.slice(0, -(k.endsWith(P) ? P : B).length);
+      const names = new Set();
+      Object.keys(o).forEach((k) => models.forEach((m) => { if (k.endsWith('_' + m)) names.add(k.slice(0, -m.length - 1)); }));
+      names.forEach((name) => {
         if (name in o) return;
-        const a = o[name + P], b = o[name + B];
-        o[name] = Array.isArray(a) || Array.isArray(b) ? (a || b).map((_, i) => (a && a[i] != null ? a[i] : b ? b[i] : null)) : a != null ? a : b;
+        const vals = models.map((m) => o[name + '_' + m]).filter((v) => v !== undefined);
+        const order = WX_PICK.includes(name) ? vals : null; // best_match 排第一
+        const one = (arr) => { if (order) return arr.find((v) => v != null) ?? null; const nums = arr.filter((v) => typeof v === 'number'); return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null; };
+        const arr = vals.find(Array.isArray);
+        o[name] = arr ? arr.map((_, i) => one(vals.map((v) => (Array.isArray(v) ? v[i] : null)))) : one(vals);
       });
     });
-    if (!j.daily || !j.daily.temperature_2m_max) throw new Error('weather');
+    if (!j.daily || !j.daily.temperature_2m_max || j.daily.temperature_2m_max[0] == null) throw new Error('weather');
     return j;
   }
   const wxCache = {};
@@ -227,9 +232,10 @@
     if (c && Date.now() - c.t < 30 * 60000) return c.p;
     const base = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,is_day&hourly=weather_code,precipitation,precipitation_probability,cloud_cover&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16`;
     const get = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error('weather'); return r.json(); });
-    // 日本境內：優先用日本氣象廳（JMA）的模式，日本的天氣預報都以它為準；它沒有的（降雨機率、16 天後段）用一般模式補
-    const inJapan = lat > 24 && lat < 46 && lon > 122.5 && lon < 146;
-    const p = inJapan ? get(base + '&models=jma_seamless,best_match').then(preferModel).catch(() => get(base)) : get(base);
+    // JMA 只涵蓋日本附近；其他地方不用
+    const inJapan = lat > 20 && lat < 50 && lon > 118 && lon < 150;
+    const models = WX_MODELS.filter((m) => inJapan || m !== 'jma_seamless');
+    const p = get(base + '&models=' + models.join(',')).then((j) => blendModels(j, models)).catch(() => get(base));
     wxCache[k] = { t: Date.now(), p }; p.then((v) => { if (wxCache[k]) wxCache[k].v = v; }).catch(() => delete wxCache[k]);
     return p;
   }
