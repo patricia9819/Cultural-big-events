@@ -176,16 +176,40 @@
 
   // ---------- 天氣（Open-Meteo，免金鑰） ----------
   // 天氣代碼 → [圖示 SVG, 說明]；雷雨但降雨機率低時用「可能有雷雨」
-  const WX = (c, prob) => {
-    const r = WxIcon.code(c);
+  const WX = (c, prob, night) => {
+    const r = WxIcon.code(c, night);
     return c === 95 && prob != null && prob < 50 ? [WxIcon.svg('tstorms'), '可能有雷雨'] : r;
   };
+  // Open-Meteo 每日的 weather_code 是「當天最糟的一小時」（只下一小時毛毛雨整天就算雨），
+  // 跟手機天氣 App 的「代表天氣」差很多。改用白天 7–20 點的逐時資料自己判斷
+  function dayWx(w, i) {
+    const date = w.daily.time[i], h = w.hourly || {};
+    const fallback = { code: w.daily.weather_code[i], prob: w.daily.precipitation_probability_max[i] };
+    if (!h.time) return fallback;
+    const idx = [];
+    h.time.forEach((t, k) => { if (t.startsWith(date)) { const hr = +t.slice(11, 13); if (hr >= 7 && hr <= 20) idx.push(k); } });
+    if (idx.length < 6 || idx.some((k) => h.weather_code[k] == null)) return fallback;
+    const wet = idx.filter((k) => (h.precipitation[k] || 0) >= 0.2 && h.weather_code[k] >= 51);
+    const sum = idx.reduce((a, k) => a + (h.precipitation[k] || 0), 0);
+    const probs = idx.map((k) => h.precipitation_probability[k]).filter((v) => v != null);
+    const prob = probs.length ? Math.max(...probs) : fallback.prob;
+    let code;
+    if (wet.length >= 2 || sum >= 1) {
+      if (idx.some((k) => h.weather_code[k] >= 95)) code = Math.max(...idx.map((k) => h.weather_code[k]));
+      else { const cnt = {}; wet.forEach((k) => (cnt[h.weather_code[k]] = (cnt[h.weather_code[k]] || 0) + 1)); code = +Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x] || y - x)[0] || fallback.code; }
+    } else if (idx.filter((k) => h.weather_code[k] === 45 || h.weather_code[k] === 48).length >= 4) code = 45;
+    else {
+      const cc = idx.reduce((a, k) => a + (h.cloud_cover[k] || 0), 0) / idx.length;
+      code = cc < 20 ? 0 : cc < 45 ? 1 : cc < 75 ? 2 : 3;
+    }
+    return { code, prob };
+  }
   const wxCache = {};
   function getWeather(lat, lon) {
     const k = `${(+lat).toFixed(2)},${(+lon).toFixed(2)}`;
     const c = wxCache[k];
     if (c && Date.now() - c.t < 30 * 60000) return c.p;
-    const p = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16`)
+    const p = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,is_day&hourly=weather_code,precipitation,precipitation_probability,cloud_cover&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16`)
       .then((r) => { if (!r.ok) throw new Error('weather'); return r.json(); });
     wxCache[k] = { t: Date.now(), p }; p.then((v) => { if (wxCache[k]) wxCache[k].v = v; }).catch(() => delete wxCache[k]);
     return p;
@@ -225,12 +249,13 @@
     if (!hit) el.innerHTML = `<div class="wx skeleton"><span></span><span></span></div>`;
     try {
       const w = hit || await getWeather(loc.lat, loc.lon);
-      const [ci, ct] = WX(w.current.weather_code);
+      const [ci, ct] = WX(w.current.weather_code, null, w.current.is_day === 0);
       const di = w.daily.time.indexOf(date);
+      const dw = w.daily.time.map((_, i) => dayWx(w, i));
       const dayHtml = di >= 0
-        ? `<div class="wx-day"><small>${U.fmtMD(date)} 預報</small><b>${Math.round(w.daily.temperature_2m_max[di])}° <em>/ ${Math.round(w.daily.temperature_2m_min[di])}°</em></b><small><span class="nw">${WX(w.daily.weather_code[di], w.daily.precipitation_probability_max[di]).join(' ')}</span> <span class="nw">降雨 ${w.daily.precipitation_probability_max[di] ?? '–'}%</span></small></div>`
+        ? `<div class="wx-day"><small>${U.fmtMD(date)} 預報</small><b>${Math.round(w.daily.temperature_2m_max[di])}° <em>/ ${Math.round(w.daily.temperature_2m_min[di])}°</em></b><small><span class="nw">${WX(dw[di].code, dw[di].prob).join(' ')}</span> <span class="nw">降雨 ${dw[di].prob ?? '–'}%</span></small></div>`
         : `<div class="wx-day"><small>${U.fmtMD(date)} 預報</small><b class="wx-na">${date < w.daily.time[0] ? '已過' : '尚未開放'}</b><small>${date < w.daily.time[0] ? '' : `出發前 16 天可看`}</small></div>`;
-      const strip = w.daily.time.slice(0, 7).map((d, i) => `<div class="wx-mini ${d === date ? 'on' : ''}"><small>${i === 0 ? '今天' : '週' + U.weekday(d)}</small><span>${WX(w.daily.weather_code[i], w.daily.precipitation_probability_max[i])[0]}</span><b>${Math.round(w.daily.temperature_2m_max[i])}°</b><small>${Math.round(w.daily.temperature_2m_min[i])}°</small></div>`).join('');
+      const strip = w.daily.time.slice(0, 7).map((d, i) => `<div class="wx-mini ${d === date ? 'on' : ''}"><small>${i === 0 ? '今天' : '週' + U.weekday(d)}</small><span>${WX(dw[i].code, dw[i].prob)[0]}</span><b>${Math.round(w.daily.temperature_2m_max[i])}°</b><small>${Math.round(w.daily.temperature_2m_min[i])}°</small></div>`).join('');
       el.innerHTML = `<div class="wx">
         <div class="wx-main">
           <div class="wx-now"><span class="wx-ico">${ci}</span><div><p class="wx-loc">${icon('pin')}${esc(loc.name || '')}・現在</p><b class="wx-temp">${Math.round(w.current.temperature_2m)}°</b><small>${ct}・體感 ${Math.round(w.current.apparent_temperature)}°・濕度 ${w.current.relative_humidity_2m}%</small></div></div>
