@@ -320,6 +320,7 @@
     $('#view').innerHTML = `
       <div class="trip-hero">
         ${Illust.render(t.theme || Illust.detect(t.destination + t.title), 'hero-ill')}
+        ${Illust.render(t.theme || Illust.detect(t.destination + t.title), 'hero-full').replace('xMidYMid slice', 'xMidYMid meet').replace(/viewBox="[\d.-]+ [\d.-]+ ([\d.]+) ([\d.]+)"/, (m, w, h) => `${m} style="aspect-ratio:${w}/${h}"`)}
         <div class="hero-bar">
           <a class="icon-btn glass hero-back" href="#/" aria-label="返回">${icon('back')}</a>
           <div class="hero-actions">
