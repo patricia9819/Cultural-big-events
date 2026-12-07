@@ -204,13 +204,32 @@
     }
     return { code, prob };
   }
+  // 多個模式的回應：欄位會加上 _模式名稱；逐筆取 JMA 的值，沒有就用一般模式
+  function preferModel(j) {
+    const P = '_jma_seamless', B = '_best_match';
+    ['current', 'hourly', 'daily'].forEach((sec) => {
+      const o = j[sec]; if (!o) return;
+      Object.keys(o).forEach((k) => {
+        if (!k.endsWith(P) && !k.endsWith(B)) return;
+        const name = k.slice(0, -(k.endsWith(P) ? P : B).length);
+        if (name in o) return;
+        const a = o[name + P], b = o[name + B];
+        o[name] = Array.isArray(a) || Array.isArray(b) ? (a || b).map((_, i) => (a && a[i] != null ? a[i] : b ? b[i] : null)) : a != null ? a : b;
+      });
+    });
+    if (!j.daily || !j.daily.temperature_2m_max) throw new Error('weather');
+    return j;
+  }
   const wxCache = {};
   function getWeather(lat, lon) {
     const k = `${(+lat).toFixed(2)},${(+lon).toFixed(2)}`;
     const c = wxCache[k];
     if (c && Date.now() - c.t < 30 * 60000) return c.p;
-    const p = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,is_day&hourly=weather_code,precipitation,precipitation_probability,cloud_cover&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16`)
-      .then((r) => { if (!r.ok) throw new Error('weather'); return r.json(); });
+    const base = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,is_day&hourly=weather_code,precipitation,precipitation_probability,cloud_cover&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16`;
+    const get = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error('weather'); return r.json(); });
+    // 日本境內：優先用日本氣象廳（JMA）的模式，日本的天氣預報都以它為準；它沒有的（降雨機率、16 天後段）用一般模式補
+    const inJapan = lat > 24 && lat < 46 && lon > 122.5 && lon < 146;
+    const p = inJapan ? get(base + '&models=jma_seamless,best_match').then(preferModel).catch(() => get(base)) : get(base);
     wxCache[k] = { t: Date.now(), p }; p.then((v) => { if (wxCache[k]) wxCache[k].v = v; }).catch(() => delete wxCache[k]);
     return p;
   }
