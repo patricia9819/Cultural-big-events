@@ -67,7 +67,17 @@
   // 依時區猜旅行的國家，讓 Google 優先在這個國家找地名
   const TZ_REGION = { 'Asia/Tokyo': 'jp', 'Asia/Seoul': 'kr', 'Asia/Taipei': 'tw', 'Asia/Hong_Kong': 'hk', 'Asia/Macau': 'mo', 'Asia/Shanghai': 'cn', 'Asia/Bangkok': 'th', 'Asia/Singapore': 'sg', 'Asia/Kuala_Lumpur': 'my', 'Asia/Ho_Chi_Minh': 'vn', 'Asia/Manila': 'ph', 'Asia/Jakarta': 'id', 'Europe/London': 'gb', 'Europe/Paris': 'fr', 'Europe/Berlin': 'de', 'Europe/Rome': 'it', 'Europe/Madrid': 'es', 'Europe/Amsterdam': 'nl', 'Europe/Zurich': 'ch', 'Europe/Vienna': 'at', 'Europe/Prague': 'cz', 'America/New_York': 'us', 'America/Los_Angeles': 'us', 'America/Chicago': 'us', 'America/Vancouver': 'ca', 'America/Toronto': 'ca', 'Australia/Sydney': 'au', 'Australia/Melbourne': 'au', 'Pacific/Auckland': 'nz' };
   let region = '';
+  // 同一段路、同一種方式、同一個出發時間，這次開啟期間只查一次（Google 條款不允許長期儲存路線內容，只放記憶體）
+  const memo = new Map();
   async function googleRoute(key, origin, destination, travelMode, when) {
+    const mk = [origin, destination, travelMode, when || '', region].join('|');
+    if (memo.has(mk)) return memo.get(mk);
+    if (window.GUsage && !GUsage.can('routes', true)) return null;
+    const r = await googleRoute0(key, origin, destination, travelMode, when);
+    memo.set(mk, r);
+    return r;
+  }
+  async function googleRoute0(key, origin, destination, travelMode, when) {
     const body = { origin: { address: origin }, destination: { address: destination }, travelMode, languageCode: 'zh-TW', units: 'METRIC' };
     if (region) body.regionCode = region;
     if (travelMode === 'TRANSIT' && when) body.departureTime = when;
@@ -79,6 +89,7 @@
         body: JSON.stringify(body),
       });
     } catch (e) { throw Object.assign(new Error('連不上 Google 地圖，請確認網路'), { google: true }); }
+    if (window.GUsage) GUsage.hit('routes');
     if (r.status === 400 || r.status === 403 || r.status === 401) {
       let msg = ''; try { const j = await r.json(); msg = (j.error && j.error.message) || ''; } catch (e) {}
       if (/API key|PERMISSION|referer|not authorized|disabled|billing/i.test(msg) || r.status !== 400) throw Object.assign(new Error('Google 地圖金鑰不能用：' + (msg.slice(0, 90) || r.status)), { google: true, key: true });
@@ -128,7 +139,7 @@
     const center = ctx.center;
     if (!from || !to) return { error: '這是當天第一個行程，沒有起點可以估算' };
     const key = Store.state.settings.gmapKey;
-    if (key && GMODE[mode]) {
+    if (key && GMODE[mode] && (!window.GUsage || GUsage.can('routes', true))) {
       const g = await viaGoogle(key, from, to, mode, ctx); // 金鑰錯誤會直接丟出錯誤，讓使用者知道
       if (g) return g;
     }

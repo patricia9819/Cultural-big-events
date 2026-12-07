@@ -372,12 +372,13 @@
   // ----- 每日行程 -----
   function renderPlan(t, body) {
     const idx = ui.dayIdx[t.id];
-    body.innerHTML = `
+    body.innerHTML = `<div class="plan-wrap"><div class="plan-main">
       <div class="date-strip" id="date-strip">
         ${t.days.map((d, i) => { const dt = U.parseDate(d.date); return `<button class="date-pill ${i === idx ? 'on' : ''}" data-act="day" data-i="${i}">
           <span class="dp-d">DAY ${i + 1}</span><b>${dt.getDate()}</b><span class="dp-w">${dt.getMonth() + 1}月・${U.weekday(d.date)}</span>${d.items.some((x) => x.mustGo) ? '<i class="dp-dot"></i>' : ''}</button>`; }).join('')}
       </div>
-      <div class="day-viewport" id="day-viewport"><div class="day-panel" id="day-panel"></div></div>`;
+      <div class="day-viewport" id="day-viewport"><div class="day-panel" id="day-panel"></div></div></div>
+      <aside class="plan-map" id="plan-map" aria-label="行程地圖"></aside></div>`;
     fillDay(t, idx);
     centerPill(false);
     bindSwipe(t);
@@ -402,7 +403,7 @@
     panel.innerHTML = `
       <div class="day-head">
         <div><p class="eyebrow">DAY ${idx + 1} · ${U.weekdayEn(d.date)}</p><h2>${U.fmtFull(d.date)}</h2></div>
-        <div class="day-sum">${d.items.length} 個行程${mustN ? `・<span class="must-mini">必去 ${mustN}</span>` : ''}</div>
+        <div class="day-sum">${d.items.length} 個行程${mustN ? `・<span class="must-mini">必去 ${mustN}</span>` : ''}${d.items.length ? `<button type="button" class="map-btn" data-act="day-map">${icon('map')}地圖</button>` : ''}</div>
       </div>
       <div class="wx-box" id="wx-box"></div>
       ${Object.keys(totals).length ? `<div class="day-cost">${icon('ticket')}<span>今日預算</span>${Object.entries(totals).map(([c, a]) => `<b>${money({ currency: c, amount: a })}</b>`).join('')}</div>` : ''}
@@ -415,7 +416,68 @@
       </div>`;
     fillWeather($('#wx-box'), loc, d.date);
     initSortable(t, d);
+    syncMap(t, idx);
   }
+  // ----- 行程地圖：電腦版固定在右邊；手機版按「地圖」開啟 -----
+  const deskMQ = window.matchMedia('(min-width: 1100px)');
+  function syncMap(t, idx) {
+    const slot = $('#plan-map');
+    if (!window.TripMap || !slot || !deskMQ.matches) return; // 手機版不建立地圖，也不會呼叫任何地圖 API
+    TripMap.attach(slot, t, idx);
+  }
+  deskMQ.addEventListener('change', () => { const t = curTrip(); if (t && ui.tripTab === 'plan') syncMap(t, ui.dayIdx[t.id]); });
+  let hoverId = '';
+  document.addEventListener('mouseover', (e) => {
+    if (!window.TripMap || !TripMap.desk || !deskMQ.matches) return;
+    const li = e.target.closest && e.target.closest('#timeline .tl-item'); const id = li ? li.dataset.id : '';
+    if (id && id !== hoverId) TripMap.desk.pulse(id);
+    hoverId = id;
+  });
+  function mapSheet(t, idx) {
+    let m = null;
+    openSheet({
+      title: `DAY ${idx + 1} 地圖`, cls: 'sheet-map', body: '<div class="tm-sheet"></div>',
+      onMount: (el) => { m = TripMap.mount(el.querySelector('.tm-sheet'), t, idx, { sheet: true }); },
+      onClose: () => { if (m) m.destroy(); },
+    });
+  }
+  // 從地圖搜尋結果加入行程：選哪一天、放在哪裡、幾點
+  function addPlaceSheet(t, idx, p, done) {
+    const opts = (d) => [`<option value="end">放在最後</option>`, `<option value="0">放在最前面</option>`, ...d.items.map((it, i) => `<option value="${i + 1}">放在「${esc(it.title || '未命名行程')}」之後</option>`)].join('');
+    openSheet({
+      title: '加入行程', cls: 'sheet-sm',
+      body: `<form class="form" id="addp-form"><p class="addp-name"><b>${esc(p.name)}</b>${p.addr ? `<small>${esc(p.addr)}</small>` : ''}</p>
+        <label class="field"><span>哪一天</span><select name="day">${t.days.map((d, i) => `<option value="${i}" ${i === idx ? 'selected' : ''}>DAY ${i + 1}・${U.fmtMD(d.date)}（${U.weekday(d.date)}）</option>`).join('')}</select></label>
+        <label class="field"><span>放在哪裡</span><select name="pos">${opts(t.days[idx])}</select></label>
+        <label class="field"><span>開始時間（可不填）</span><input type="time" name="time"></label></form>`,
+      foot: `<button class="btn primary" data-save>加入</button>`,
+      onMount: (el, close) => {
+        const f = el.querySelector('#addp-form');
+        f.day.onchange = () => { f.pos.innerHTML = opts(t.days[+f.day.value]); };
+        el.querySelector('[data-save]').onclick = () => {
+          const di = +f.day.value, d = t.days[di];
+          const place = [p.name, p.addr].filter(Boolean).join(' ').slice(0, 160);
+          const it = { id: U.uid(), time: f.time.value || '', endTime: '', title: p.name, place, transport: '', mustGo: false, costs: [], note: '', desc: '', booking: { need: false, date: '', url: '', done: false },
+            geo: Object.assign({ q: place, lat: p.lat, lon: p.lon }, p.src === 'g' ? { g: 1, pid: p.id, at: Date.now() } : {}) };
+          const pos = f.pos.value === 'end' ? d.items.length : +f.pos.value;
+          d.items.splice(pos, 0, it);
+          Store.save(true); close();
+          if (di !== ui.dayIdx[t.id]) goDay(t, di); else fillDay(t, di);
+          toast(`已加入 DAY ${di + 1}`);
+          done && done(di);
+        };
+      },
+    });
+  }
+  if (window.TripMap) {
+    TripMap.init({
+      esc, icon, itemCat, TRANSPORT, toast, fmtTravel, gmapSearch,
+      focusItem: (id) => { const li = $(`#timeline .tl-item[data-id="${id}"]`); if (!li) return; li.scrollIntoView({ block: 'center', behavior: 'smooth' }); li.classList.remove('map-hl'); void li.offsetWidth; li.classList.add('map-hl'); },
+      editItem: (t, di, id) => { const d = t.days[di]; const it = d && d.items.find((x) => x.id === id); if (it) itemEditor(t, d, it); },
+      addPlace: addPlaceSheet,
+    });
+  }
+  window.TABI_TOAST = (m) => toast(m);
   function itemRow(t, d, it, i) {
     const prev = d.items[i - 1];
     const tr = TRANSPORT[it.transport];
@@ -1140,7 +1202,7 @@ Day 2 1/18
   async function buildSnapshot(t) {
     const data = shareData(t);
     const text = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.text(); };
-    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'papercity', 'paperhokkaido', 'papertainan', 'paperworld', 'a330', 'route', 'importer', 'flights', 'app'];
+    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'papercity', 'paperhokkaido', 'papertainan', 'paperworld', 'a330', 'gusage', 'route', 'importer', 'flights', 'tripmap', 'app'];
     const [html, css, world, ...js] = await Promise.all([
       text('index.html'), text('css/style.css'), text('js/world.js'), ...JS_FILES.map((n) => text(`js/${n}.js`)),
     ]);
@@ -1765,8 +1827,8 @@ Day 2 1/18
         <p class="hint">加入 Google 地圖金鑰後，選交通方式時會用 Google 地圖計算走路、開車的時間，中文地名也找得到。沒有金鑰時，會改用免費的 OpenStreetMap 估算。</p>
         <ol class="steps">
           <li>到 <a href="https://console.cloud.google.com/google/maps-apis/start" target="_blank" rel="noopener">Google Cloud 的 Google Maps Platform</a> 登入，建立專案並設定帳單（要綁信用卡；每月有免費額度，自己排行程用不完）</li>
-          <li>在「API 和服務」啟用 <b>Routes API</b></li>
-          <li>到「憑證」建立 <b>API 金鑰</b>。建議設定限制：「網站」填 <code>patricia9819.github.io/*</code>，「API」只勾 Routes API</li>
+          <li>在「API 和服務」啟用 <b>Routes API</b> 和 <b>Places API (New)</b>（行程地圖的搜尋和定位要用）</li>
+          <li>到「憑證」建立 <b>API 金鑰</b>。建議設定限制：「網站」填 <code>patricia9819.github.io/*</code>，「API」只勾 Routes API 和 Places API (New)</li>
           <li>把金鑰貼到下方，按「測試」</li>
         </ol>
         <p class="hint">註：Google 沒有開放日本的電車、巴士班次給 API，所以日本的列車和巴士會依路程估算；要看實際班次，在交通方式視窗按「在 Google 地圖看路線和時間」。</p>
@@ -1774,6 +1836,14 @@ Day 2 1/18
           <label class="field"><span>Google 地圖金鑰（只存在這台裝置）</span><input name="key" type="password" value="${esc(st.gmapKey || '')}" placeholder="AIza…" autocomplete="off"></label>
           <div class="row-btns"><button class="btn primary">儲存</button><button type="button" class="btn ghost" data-act="test-gmap">測試</button></div>
         </form>
+        ${window.GUsage ? `<form class="form gusage" data-form="glimit">
+          <h4>本月用量（${GUsage.month()}，只算這台裝置）</h4>
+          <table class="gu-table"><thead><tr><th>項目</th><th>已用</th><th>每月上限</th></tr></thead><tbody>
+          ${GUsage.stats().map((x) => `<tr class="${x.count >= x.limit ? 'over' : x.count >= x.limit * 0.9 ? 'near' : ''}"><td>${esc(x.name)}<i class="gu-bar"><b style="width:${Math.min(100, x.limit ? (x.count / x.limit) * 100 : 100).toFixed(1)}%"></b></i></td><td>${x.count}</td><td><input name="${x.sku}" type="number" min="0" inputmode="numeric" value="${x.limit}"></td></tr>`).join('')}
+          </tbody></table>
+          <p class="hint">達到上限後會自動停止呼叫 Google，改用免費的 OpenStreetMap 或畫直線；背景自動定位在 90% 時就先停，留額度給你自己按的搜尋。預設上限都遠低於 Google 每月的免費額度。</p>
+          <div class="row-btns"><button class="btn ghost">儲存上限</button></div>
+        </form>` : ''}
       </section>
       <section class="set-card">
         <h3>資料備份</h3>
@@ -1897,6 +1967,7 @@ Day 2 1/18
       case 'trip-menu': tripMenu(t); break;
       case 'import': importSheet(t); break;
       case 'day': goDay(t, +el.dataset.i); break;
+      case 'day-map': if (window.TripMap) mapSheet(t, ui.dayIdx[t.id]); break;
       case 'day-loc': locPicker(t, t.days[ui.dayIdx[t.id]]); break;
       case 'add-item': itemEditor(t, t.days[ui.dayIdx[t.id]]); break;
       case 'pick-leg': {
@@ -1986,6 +2057,8 @@ Day 2 1/18
       Store.save(true); refreshTrip(t); setTimeout(() => { const i = $('[data-form=todo-add] input'); i && i.focus(); }, 30);
     } else if (f.dataset.form === 'sync') {
       connectSync(f.token.value);
+    } else if (f.dataset.form === 'glimit') {
+      GUsage.stats().forEach((x) => GUsage.setLimit(x.sku, f[x.sku].value)); toast('已儲存用量上限'); renderSettings();
     } else if (f.dataset.form === 'gmap') {
       S().settings.gmapKey = f.key.value.trim(); Store.save(true); toast(S().settings.gmapKey ? '已儲存 Google 地圖金鑰' : '已移除 Google 地圖金鑰');
     } else if (f.dataset.form === 'api') {
@@ -2226,7 +2299,7 @@ Day 2 1/18
   // ---------- 啟動 ----------
   function start() {
     Store.load();
-    if (!window.TABI_READONLY) fixPlaces();
+    if (!window.TABI_READONLY) { fixPlaces(); if (window.TripMap) TripMap.purgeExpired(); }
     Veggie.load();
     applyTheme();
     if (window.TABI_READONLY) setupReadonly();
