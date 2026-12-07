@@ -406,5 +406,8 @@
   function draw(id) {
     return sky(id) + layer(0.15, farLayer(), false) + layer(0.4, midLayer()) + layer(0.7, railLayer()) + layer(1, nearLayer());
   }
-  Illust.register('world', '環遊世界', [], draw, { vb: `0 0 ${W} ${H}`, cls: 'paper', hidden: true });
+  void draw; // 舊的紙雕版本保留備用
+  // 「環遊世界」改用插畫圖檔；分享檔不在同一個網址，用 TABI_ASSET_BASE 指回 App 的位置
+  const photo = () => `<rect class="n" width="1140" height="1024" fill="#FEFEFE"/><image href="${window.TABI_ASSET_BASE || ''}img/world.webp?v=1" width="1140" height="1024"/>`;
+  Illust.register('world', '環遊世界', [], photo, { vb: '0 40 1140 970', cls: 'photo', hidden: true });
 })();

@@ -1055,3 +1055,7 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 .tm-retry { margin: 6px 0 2px; padding: 6px 12px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 12.5px; }
 .tm-panel { position: absolute; z-index: 650; left: 12px; top: 112px; width: min(300px, calc(100% - 24px)); max-height: calc(100% - 130px); overflow: auto; padding: 12px 14px; border-radius: 18px; background: var(--card); box-shadow: var(--shadow); border: 1px solid var(--line); font-size: 13.5px; }
 .tm-panel .tm-misslist { max-height: none; }
+
+/* 環遊世界：插畫圖檔。設定頁顯示整張，卡片和頁首裁中間 */
+.mini-wide.photo { border: none; height: auto; aspect-ratio: 1140 / 970; background: #FEFEFE; }
+[data-theme="dark"] .ill.photo { filter: brightness(.86) saturate(.9); }
