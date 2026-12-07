@@ -1076,3 +1076,26 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 .wx-mini .wxi { width: 30px; height: 30px; vertical-align: 0; }
 .wx-day small .wxi { width: 18px; height: 18px; vertical-align: -4px; }
 .wx-day .nw { white-space: nowrap; }
+
+/* 天氣卡片：莫蘭迪＋馬卡龍柔霧漸層，白色前景 */
+.wx {
+  --wx-sh: rgba(52, 66, 98, .38);
+  color: #FFFFFF; border: none;
+  background:
+    radial-gradient(120% 70% at 18% 0%, rgba(210, 211, 222, .95) 0%, rgba(210, 211, 222, 0) 60%),
+    radial-gradient(90% 70% at 92% 18%, rgba(187, 187, 210, .9) 0%, rgba(187, 187, 210, 0) 65%),
+    radial-gradient(110% 80% at 10% 78%, rgba(137, 158, 184, .85) 0%, rgba(137, 158, 184, 0) 70%),
+    radial-gradient(120% 90% at 88% 100%, rgba(68, 93, 131, .95) 0%, rgba(68, 93, 131, 0) 70%),
+    linear-gradient(180deg, #D2D3DE 0%, #BBBBD2 24%, #899EB8 52%, #617498 78%, #445D83 100%);
+}
+.wx::after { display: none; }
+.wx, .wx small, .wx b, .wx em, .wx p, .wx a, .wx .link-btn, .wx-loc, .wx-day b em, .wx-na, .wx-mini small, .wx-now small, .wx-day small { color: #FFFFFF !important; }
+.wx b, .wx small, .wx p, .wx a, .wx .link-btn, .wx-temp, .wx-err { text-shadow: 0 1px 8px var(--wx-sh), 0 0 2px rgba(52, 66, 98, .18); }
+.wx .wxi, .wx .ico { filter: drop-shadow(0 1px 4px var(--wx-sh)); }
+.wx .ico { stroke: #FFFFFF; }
+.wx-day { border-left: 1px solid rgba(255, 255, 255, .2); }
+.wx-strip { border-top: 1px solid rgba(255, 255, 255, .2); }
+.wx-mini.on, [data-theme="dark"] .wx-mini.on { background: rgba(255, 255, 255, .12); }
+.wx-mini small, .wx-day small, .wx-now small, .wx-loc { opacity: .92; }
+.wx.skeleton span { background: rgba(255, 255, 255, .35); }
+[data-theme="dark"] .wx { filter: brightness(.9); }
