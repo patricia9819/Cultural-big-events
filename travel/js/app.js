@@ -272,6 +272,12 @@
     }
     const hit = weatherNow(loc.lat, loc.lon);
     if (!hit) el.innerHTML = `<div class="wx skeleton"><span></span><span></span></div>`;
+    // 日本境內：用日本氣象廳的官方預報和 AMeDAS 實測；取不到才用 Open-Meteo
+    if (window.JMA) {
+      let j = null;
+      try { j = await JMA.forecast(loc.lat, loc.lon); } catch (e) { j = null; }
+      if (j) { await renderJma(el, loc, date, j); return; }
+    }
     try {
       const w = hit || await getWeather(loc.lat, loc.lon);
       const [ci, ct] = WX(w.current.weather_code, null, w.current.is_day === 0);
@@ -292,6 +298,47 @@
     } catch (e) {
       el.innerHTML = `<div class="wx wx-err">天氣資料暫時無法取得 <a href="${weatherLink(loc)}" target="_blank" rel="noopener" data-safari>開啟天氣網站 ${icon('ext')}</a></div>`;
     }
+  }
+
+  const jmaIcon = (code, night) => { let k = JMA.iconOf(code); if (night) k = k === 'sunny' ? 'moon' : k === 'partlycloudy' ? 'mooncloud' : k; return WxIcon.svg(k); };
+  const deg = (v) => (v == null ? '–' : Math.round(v));
+  async function renderJma(el, loc, date, j) {
+    const today = j.days[0], now = j.now;
+    // 傍晚以後氣象廳就不再發布今天的高低溫：用 Open-Meteo 補
+    if (today.max == null || today.min == null) {
+      const w = await getWeather(loc.lat, loc.lon).catch(() => null);
+      const i = w ? w.daily.time.indexOf(today.date) : -1;
+      if (i >= 0) { if (today.max == null) today.max = w.daily.temperature_2m_max[i]; if (today.min == null) today.min = w.daily.temperature_2m_min[i]; }
+    }
+    const hr = now ? +now.time.slice(11, 13) : new Date().getHours(), night = hr >= 18 || hr < 6;
+    let nowIco, nowTxt;
+    if (now && now.rain >= 0.5) { const snow = now.temp <= 1; nowIco = WxIcon.svg(snow ? 'snow' : 'rain'); nowTxt = snow ? '下雪中' : '下雨中'; }
+    else { nowIco = jmaIcon(today.code, night); nowTxt = JMA.label(today.code); }
+    const nowSub = [nowTxt, now && now.hum != null ? `濕度 ${now.hum}%` : '', now && now.rain > 0 ? `時雨量 ${now.rain}mm` : ''].filter(Boolean).map((x) => `<span class="nw">${x}</span>`).join('・');
+    const d = j.days.find((x) => x.date === date);
+    let dayHtml;
+    if (d) {
+      dayHtml = `<div class="wx-day"><small>${U.fmtMD(date)} 預報</small><b>${deg(d.max)}° <em>/ ${deg(d.min)}°</em></b><small><span class="nw">${jmaIcon(d.code)} ${JMA.label(d.code)}</span> <span class="nw">降雨 ${d.pop ?? '–'}%</span></small></div>`;
+    } else if (date < today.date) {
+      dayHtml = `<div class="wx-day"><small>${U.fmtMD(date)} 預報</small><b class="wx-na">已過</b><small></small></div>`;
+    } else {
+      // 氣象廳只預報一週；8–16 天後用 Open-Meteo 補
+      const w = await getWeather(loc.lat, loc.lon).catch(() => null);
+      const di = w ? w.daily.time.indexOf(date) : -1;
+      if (di >= 0) {
+        const dw = dayWx(w, di);
+        dayHtml = `<div class="wx-day"><small>${U.fmtMD(date)} 預報・參考</small><b>${Math.round(w.daily.temperature_2m_max[di])}° <em>/ ${Math.round(w.daily.temperature_2m_min[di])}°</em></b><small><span class="nw">${WX(dw.code, dw.prob).join(' ')}</span> <span class="nw">降雨 ${dw.prob ?? '–'}%</span></small></div>`;
+      } else dayHtml = `<div class="wx-day"><small>${U.fmtMD(date)} 預報</small><b class="wx-na">尚未開放</b><small>出發前 16 天可看</small></div>`;
+    }
+    const strip = j.days.slice(0, 7).map((x, i) => `<div class="wx-mini ${x.date === date ? 'on' : ''}"><small>${i === 0 ? '今天' : '週' + U.weekday(x.date)}</small><span>${jmaIcon(x.code)}</span><b>${deg(x.max)}°</b><small>${deg(x.min)}°</small></div>`).join('');
+    el.innerHTML = `<div class="wx">
+      <div class="wx-main">
+        <div class="wx-now"><span class="wx-ico">${nowIco}</span><div><p class="wx-loc">${icon('pin')}${esc(loc.name || '')}・現在</p><b class="wx-temp">${now ? Math.round(now.temp) : deg(today.max)}°</b><small>${nowSub}</small></div></div>
+        ${dayHtml}
+      </div>
+      <div class="wx-strip">${strip}</div>
+      <div class="wx-foot"><button class="link-btn" data-act="day-loc">${icon('pin')}更換地點</button><a href="${j.link}" target="_blank" rel="noopener" data-safari>日本氣象廳預報 ${icon('ext')}</a></div>
+    </div>`;
   }
 
   // ---------- 旅程狀態 ----------
@@ -1252,7 +1299,7 @@ Day 2 1/18
   async function buildSnapshot(t) {
     const data = shareData(t);
     const text = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.text(); };
-    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'papercity', 'paperhokkaido', 'papertainan', 'paperworld', 'wxicons', 'a330', 'gusage', 'route', 'importer', 'flights', 'tripmap', 'app'];
+    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'papercity', 'paperhokkaido', 'papertainan', 'paperworld', 'wxicons', 'jma', 'a330', 'gusage', 'route', 'importer', 'flights', 'tripmap', 'app'];
     const [html, css, world, ...js] = await Promise.all([
       text('index.html'), text('css/style.css'), text('js/world.js'), ...JS_FILES.map((n) => text(`js/${n}.js`)),
     ]);

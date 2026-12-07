@@ -1101,3 +1101,4 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 [data-theme="dark"] .wx { filter: brightness(.9); }
 .day-count { letter-spacing: .06em; }
 .day-head .map-btn { margin-left: 0; flex: none; margin-bottom: 2px; }
+.wx-now .nw { white-space: nowrap; }
