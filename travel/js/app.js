@@ -1209,7 +1209,7 @@ Day 2 1/18
     const files = {}; JS_FILES.forEach((n, i) => { files[n] = js[i]; });
     const safe = (s) => s.replace(/<\/(script|style)/gi, '<\\/$1');
     const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-    const cfg = `window.TABI_SNAPSHOT=${json(data)};window.TABI_READONLY=true;window.TABI_SHARED_AT=${json(new Date().toISOString().slice(0, 10))};`;
+    const cfg = `window.TABI_SNAPSHOT=${json(data)};window.TABI_READONLY=true;window.TABI_SHARED_AT=${json(new Date().toISOString().slice(0, 10))};window.TABI_ASSET_BASE=${json(new URL('.', location.href).href)};`;
     let out = html.replace(/<link rel="manifest"[^>]*>\s*/, '');
     out = out.replace('<meta name="viewport"', () => '<meta name="robots" content="noindex,nofollow">\n  <meta name="viewport"');
     out = out.replace(/<link rel="stylesheet" href="css\/style\.css[^"]*">/, () => `<style>${safe(css)}</style>`);
