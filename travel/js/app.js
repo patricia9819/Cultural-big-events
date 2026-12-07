@@ -175,11 +175,10 @@
   const jelly = (name, on, label) => `<label class="jelly-row"><span>${label}</span><span class="jelly"><input type="checkbox" name="${name}" ${on ? 'checked' : ''}><i></i></span></label>`;
 
   // ---------- 天氣（Open-Meteo，免金鑰） ----------
-  const WX = (c) => {
-    if (c === 0) return ['☀️', '晴朗']; if (c === 1) return ['🌤️', '大致晴朗']; if (c === 2) return ['⛅', '多雲']; if (c === 3) return ['☁️', '陰天'];
-    if (c === 45 || c === 48) return ['🌫️', '有霧']; if (c >= 51 && c <= 57) return ['🌦️', '毛毛雨']; if (c >= 61 && c <= 67) return ['🌧️', '下雨'];
-    if (c >= 71 && c <= 77) return ['🌨️', '下雪']; if (c >= 80 && c <= 82) return ['🌦️', '陣雨']; if (c >= 85 && c <= 86) return ['🌨️', '陣雪']; if (c >= 95) return ['⛈️', '雷雨'];
-    return ['🌡️', '—'];
+  // 天氣代碼 → [圖示 SVG, 說明]；雷雨但降雨機率低時用「可能有雷雨」
+  const WX = (c, prob) => {
+    const r = WxIcon.code(c);
+    return c === 95 && prob != null && prob < 50 ? [WxIcon.svg('chancetstorms'), '可能有雷雨'] : r;
   };
   const wxCache = {};
   function getWeather(lat, lon) {
@@ -229,9 +228,9 @@
       const [ci, ct] = WX(w.current.weather_code);
       const di = w.daily.time.indexOf(date);
       const dayHtml = di >= 0
-        ? `<div class="wx-day"><small>${U.fmtMD(date)} 預報</small><b>${Math.round(w.daily.temperature_2m_max[di])}° <em>/ ${Math.round(w.daily.temperature_2m_min[di])}°</em></b><small>${WX(w.daily.weather_code[di])[0]} ${WX(w.daily.weather_code[di])[1]}・降雨 ${w.daily.precipitation_probability_max[di] ?? '–'}%</small></div>`
+        ? `<div class="wx-day"><small>${U.fmtMD(date)} 預報</small><b>${Math.round(w.daily.temperature_2m_max[di])}° <em>/ ${Math.round(w.daily.temperature_2m_min[di])}°</em></b><small><span class="nw">${WX(w.daily.weather_code[di], w.daily.precipitation_probability_max[di]).join(' ')}</span> <span class="nw">降雨 ${w.daily.precipitation_probability_max[di] ?? '–'}%</span></small></div>`
         : `<div class="wx-day"><small>${U.fmtMD(date)} 預報</small><b class="wx-na">${date < w.daily.time[0] ? '已過' : '尚未開放'}</b><small>${date < w.daily.time[0] ? '' : `出發前 16 天可看`}</small></div>`;
-      const strip = w.daily.time.slice(0, 7).map((d, i) => `<div class="wx-mini ${d === date ? 'on' : ''}"><small>${i === 0 ? '今天' : '週' + U.weekday(d)}</small><span>${WX(w.daily.weather_code[i])[0]}</span><b>${Math.round(w.daily.temperature_2m_max[i])}°</b><small>${Math.round(w.daily.temperature_2m_min[i])}°</small></div>`).join('');
+      const strip = w.daily.time.slice(0, 7).map((d, i) => `<div class="wx-mini ${d === date ? 'on' : ''}"><small>${i === 0 ? '今天' : '週' + U.weekday(d)}</small><span>${WX(w.daily.weather_code[i], w.daily.precipitation_probability_max[i])[0]}</span><b>${Math.round(w.daily.temperature_2m_max[i])}°</b><small>${Math.round(w.daily.temperature_2m_min[i])}°</small></div>`).join('');
       el.innerHTML = `<div class="wx">
         <div class="wx-main">
           <div class="wx-now"><span class="wx-ico">${ci}</span><div><p class="wx-loc">${icon('pin')}${esc(loc.name || '')}・現在</p><b class="wx-temp">${Math.round(w.current.temperature_2m)}°</b><small>${ct}・體感 ${Math.round(w.current.apparent_temperature)}°・濕度 ${w.current.relative_humidity_2m}%</small></div></div>
@@ -1203,7 +1202,7 @@ Day 2 1/18
   async function buildSnapshot(t) {
     const data = shareData(t);
     const text = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.text(); };
-    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'papercity', 'paperhokkaido', 'papertainan', 'paperworld', 'a330', 'gusage', 'route', 'importer', 'flights', 'tripmap', 'app'];
+    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'papercity', 'paperhokkaido', 'papertainan', 'paperworld', 'wxicons', 'a330', 'gusage', 'route', 'importer', 'flights', 'tripmap', 'app'];
     const [html, css, world, ...js] = await Promise.all([
       text('index.html'), text('css/style.css'), text('js/world.js'), ...JS_FILES.map((n) => text(`js/${n}.js`)),
     ]);
