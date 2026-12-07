@@ -34,6 +34,8 @@
 
   const ICONS = {
     sunny: () => sun(32, 32, 10, 12),
+    moon: () => `<path d="M40 14.5A17 17 0 1 0 49.5 42 13.5 13.5 0 0 1 40 14.5Z" stroke="${SUN}"/>`,
+    mooncloud: () => behind(`<path d="M43 9.5A11 11 0 1 0 54 26.5 8.5 8.5 0 0 1 43 9.5Z" stroke="${SUN}"/>`, 'translate(0,15) scale(.8)'),
     partlycloudy: () => behind(sun(43, 23, 7.5, 12), 'translate(0,15) scale(.8)'),
     cloudy: () => cloud('translate(0,1)'),
     showers: () => behind(sun(45, 18, 6.5, 12), 'translate(-1,3) scale(.8)') + drop(20, 49, 1.25) + drop(29, 55, 1.25) + drop(38, 49, 1.25),
@@ -47,7 +49,7 @@
   const svg = (k) => `<svg class="wxi" viewBox="0 0 64 64" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(ICONS[k] || ICONS.thermo)()}</svg>`;
 
   // Open-Meteo 的 WMO 天氣代碼 → [圖示, 說明]
-  function code(c) {
+  function code(c, night) {
     const m = {
       0: ['sunny', '晴朗'], 1: ['partlycloudy', '大致晴朗'], 2: ['partlycloudy', '晴時多雲'], 3: ['cloudy', '陰天'],
       45: ['fog', '有霧'], 48: ['fog', '霧凇'],
@@ -57,6 +59,8 @@
       80: ['showers', '陣雨'], 81: ['showers', '陣雨'], 82: ['showers', '強陣雨'], 85: ['snow', '陣雪'], 86: ['blizzard', '強陣雪'],
       95: ['tstorms', '雷雨'], 96: ['tstorms', '雷雨夾冰雹'], 99: ['tstorms', '強雷雨夾冰雹'],
     }[c];
+    if (m && night && m[0] === 'sunny') return [svg('moon'), '晴朗'];
+    if (m && night && m[0] === 'partlycloudy') return [svg('mooncloud'), m[1]];
     return m ? [svg(m[0]), m[1]] : [svg('thermo'), '—'];
   }
   window.WxIcon = { code, svg, KEYS: Object.keys(ICONS) };
