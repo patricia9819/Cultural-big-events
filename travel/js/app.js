@@ -1852,7 +1852,7 @@ Day 2 1/18
         <button class="link-btn danger-text" data-act="reset">清除所有資料</button>
       </section>
       <section class="set-card about">
-        ${Illust.render('world', 'mini-wide')}
+        ${Illust.render('worldimg', 'mini-wide')}
         <p>旅帖 TABI NOTE・天氣來自 Open-Meteo，航線地圖 © Natural Earth，路線使用 Google 地圖。</p>
         <p class="hint">在 iPhone Safari 按「分享 → 加入主畫面」，就能像 App 一樣全螢幕使用。</p>
         <p class="hint ver-line">版本 ${esc(window.APP_VERSION || '')}　<button class="link-btn" data-act="check-update">檢查更新</button></p>
