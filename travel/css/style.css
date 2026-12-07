@@ -967,8 +967,8 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 }
 .tm-root, .tm-host { position: relative; width: 100%; height: 100%; }
 .tm-map { position: absolute; inset: 0; background: var(--surface); font: inherit; }
-.tm-map .leaflet-tile-pane { filter: saturate(.72) sepia(.06) brightness(1.02); }
-[data-theme="dark"] .tm-map .leaflet-tile-pane { filter: saturate(.6) brightness(.95); }
+.tm-map .leaflet-tile-pane { filter: saturate(.5) sepia(.1) brightness(1.03) contrast(.94); }
+[data-theme="dark"] .tm-map .leaflet-tile-pane { filter: invert(.9) hue-rotate(180deg) saturate(.45) brightness(.95); }
 .tm-host.placing .tm-map { cursor: crosshair; }
 .tm-host.placing .leaflet-grab, .tm-host.placing .leaflet-interactive { cursor: crosshair; }
 .tm-search { position: absolute; z-index: 500; top: 12px; left: 12px; right: 12px; max-width: 420px; }
@@ -1047,3 +1047,11 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 .gu-bar b { display: block; height: 100%; background: #8FB3A1; }
 .gu-table tr.near .gu-bar b { background: #E3B45E; }
 .gu-table tr.over .gu-bar b { background: #D9786B; } .gu-table tr.over td:nth-child(2) { color: #C0533F; font-weight: 600; }
+
+.tm-note { position: absolute; z-index: 600; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 8px; align-items: flex-start; padding: 10px 8px 10px 14px; border-radius: 16px; background: #FBEDE4; color: #8A4E3A; font-size: 12.5px; line-height: 1.55; box-shadow: var(--shadow); max-width: 560px; }
+.tm-note p { margin: 0; flex: 1; word-break: break-word; }
+.tm-note button { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; color: inherit; }
+.tm-note .ico { width: 15px; height: 15px; }
+.tm-retry { margin: 6px 0 2px; padding: 6px 12px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 12.5px; }
+.tm-panel { position: absolute; z-index: 650; left: 12px; top: 112px; width: min(300px, calc(100% - 24px)); max-height: calc(100% - 130px); overflow: auto; padding: 12px 14px; border-radius: 18px; background: var(--card); box-shadow: var(--shadow); border: 1px solid var(--line); font-size: 13.5px; }
+.tm-panel .tm-misslist { max-height: none; }

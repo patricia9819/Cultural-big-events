@@ -117,26 +117,37 @@
   // ---------- 行程座標 ----------
   const expired = (g) => g && g.g && (!g.at || Date.now() - g.at > GEO_TTL);
   const tried = new Set(); // 這次開啟期間已經查過（含失敗）的地點，不重試
+  // 要不要（再）找這個地點的位置：
+  //  沒有座標 → 找；以前只用 OpenStreetMap 找過的座標（常常不準，尤其中文地名）→ Google 能用時升級一次
+  function needsLocate(it) {
+    const q = qOf(it); if (!q || tried.has(it.id + '|' + q)) return false;
+    const gAvail = !!key() && !gBroken;
+    const g = geoOf(it);
+    if (g) return gAvail && !g.g && !g.manual && !g.gtry;
+    const o = it.geo && it.geo.q === q ? it.geo : null;
+    if (o && o.nf && !o.pid && (o.g || !gAvail)) return false; // 以前找過、找不到
+    return true;
+  }
   async function locate(it, center) {
-    const q = qOf(it); if (!q) return null;
-    const g = geoOf(it); if (g) return g;
-    const tk = it.id + '|' + q; if (tried.has(tk)) return null;
-    tried.add(tk);
+    if (!needsLocate(it)) return geoOf(it);
+    const q = qOf(it);
+    tried.add(it.id + '|' + q);
+    const g0 = geoOf(it);
     const old = it.geo && it.geo.q === q ? it.geo : null;
-    if (old && old.nf && !old.pid) return null; // 以前 Google 和 OpenStreetMap 都找不到
-    let pid = (old && old.pid) || null;
+    let pid = (old && old.pid) || null, gTried = false;
     try {
-      if (!pid && gOk('textId', false)) pid = await gFindId(q, center);
+      if (!pid && gOk('textId', false)) { pid = await gFindId(q, center); gTried = true; }
       if (pid) {
         const loc = await gLocation(pid, false); // 額度用完會回傳 null
         if (loc && (!center || U.haversineKm(center, loc) < 400)) { it.geo = { q, pid, lat: loc.lat, lon: loc.lon, g: 1, at: Date.now() }; return it.geo; }
         if (loc) pid = null; // 找到的是別處的同名地點
       }
-    } catch (e) { /* 失敗不重試，改用 OpenStreetMap */ }
+    } catch (e) { gTried = false; /* 失敗不重試，改用 OpenStreetMap */ }
+    if (g0) { if (gTried) g0.gtry = 1; return g0; } // Google 找不到：保留原本的座標
     if (!window.RouteEst) return null;
     delete it.geo;
     const r = await RouteEst.locate(it, center).catch(() => null);
-    if (it.geo) { if (pid) it.geo.pid = pid; if (!r) it.geo.nf = 1; }
+    if (it.geo) { if (pid) it.geo.pid = pid; if (!r) { it.geo.nf = 1; if (gTried) it.geo.g = 1; } }
     return r;
   }
   // 依 Google 條款：超過 30 天的 Google 座標刪掉（保留 place ID，之後要用再查）
@@ -213,11 +224,11 @@
       ${ro() ? '' : `<div class="tm-search"><div class="tm-sbox">${H.icon('search')}<input type="search" placeholder="搜尋景點、餐廳、地址…" enterkeyhint="search" autocomplete="off"><button type="button" class="tm-x" aria-label="清除">${H.icon('close')}</button></div><div class="tm-results"></div></div>`}
       <div class="tm-bar"><div class="tm-seg"><button type="button" data-tm="day" class="on">當天</button><button type="button" data-tm="all">全部天數</button></div><button type="button" class="tm-miss" hidden></button></div>
       <div class="tm-legend"></div>
-      <div class="tm-busy" hidden></div>`;
+      <div class="tm-busy" hidden></div><div class="tm-panel" hidden></div><div class="tm-note" hidden><p></p><button type="button" aria-label="關閉">${H.icon('close')}</button></div>`;
     const map = L.map(el.querySelector('.tm-map'), { zoomControl: false, attributionControl: true, scrollWheelZoom: true });
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     map.attributionControl.setPrefix(false);
-    L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/${dark ? 'dark_all' : 'voyager'}/{z}/{x}/{y}{r}.png`, { subdomains: 'abcd', maxZoom: 19, attribution: '© OpenStreetMap © CARTO' }).addTo(map);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
     const layers = { legs: L.layerGroup().addTo(map), pins: L.layerGroup().addTo(map), found: L.layerGroup().addTo(map) };
     const st = { t, idx, all: false, markers: {}, placing: null, token: 0, sig: '', missing: [], found: [] };
     const busy = el.querySelector('.tm-busy'), missBtn = el.querySelector('.tm-miss');
@@ -237,7 +248,7 @@
       render(refit || dayChanged);
       const c = center();
       const need = [];
-      days().forEach(([d]) => d.items.forEach((it) => { if (qOf(it) && !geoOf(it) && !tried.has(it.id + '|' + qOf(it)) && !(it.geo && it.geo.q === qOf(it) && it.geo.nf && !it.geo.pid)) need.push(it); }));
+      days().forEach(([d]) => d.items.forEach((it) => { if (needsLocate(it)) need.push(it); }));
       if (need.length) {
         busy.hidden = false; let changed = false;
         for (let k = 0; k < need.length; k++) {
@@ -305,7 +316,8 @@
         });
       });
       st.missing = missing;
-      missBtn.hidden = !missing.length || ro();
+      missBtn.hidden = !missing.length || ro(); if (!missing.length) panel.hidden = true;
+      showNote();
       missBtn.textContent = `${missing.length} 個地點還沒定位`;
       const kinds = new Set(); ds.forEach(([d]) => d.items.forEach((it, i) => { if (i) kinds.add(KIND[it.transport] || 'none'); }));
       const NAME = { walk: '走路', car: '開車／計程車', bike: '單車', transit: '電車／巴士', plane: '飛機', ship: '船', none: '未設定' };
@@ -316,6 +328,14 @@
         else if (bounds.length) map.setView(bounds[0], 15);
         else { const c = center(); map.setView(c ? [c.lat, c.lon] : [35.68, 139.76], c ? 12 : 4); }
       }
+    }
+    const note = el.querySelector('.tm-note'); let noteShown = '';
+    note.querySelector('button').onclick = () => { note.hidden = true; };
+    L.DomEvent.disableClickPropagation(note);
+    function showNote() { // Google 地點服務出錯時說明原因
+      if (!gBroken || noteShown === gBroken || ro()) return;
+      noteShown = gBroken; note.hidden = false;
+      note.querySelector('p').textContent = `Google 地點服務不能用，先改用 OpenStreetMap（中文地名常找不到）。Google 回應：「${gBroken.slice(0, 160)}」。請到 Google Cloud 為這把金鑰啟用「Places API (New)」，金鑰的 API 限制也要勾選它；改好後按「N 個地點還沒定位」→「重新尋找位置」。`;
     }
     function popupHtml(it, di, i) {
       return `<div class="tm-pop-in"><small>DAY ${di + 1}・第 ${i + 1} 站${it.time ? '・' + H.esc(it.time) : ''}${it.endTime ? '–' + H.esc(it.endTime) : ''}</small><b>${H.esc(it.title || '未命名行程')}</b>${it.place && it.place !== it.title ? `<p>${H.esc(it.place)}</p>` : ''}
@@ -362,16 +382,24 @@
         return;
       }
       const pk = e.target.closest('[data-tm-place]'); if (pk) startPlacing(pk.dataset.tmPlace);
+      if (e.target.closest('[data-tm-retry]')) { // 修好金鑰設定後重查（失敗的不會自動重試）
+        map.closePopup(); panel.hidden = true; gBroken = ''; noteShown = ''; note.hidden = true;
+        st.missing.forEach(([it]) => { tried.delete(it.id + '|' + qOf(it)); if (it.geo && !has(it.geo)) delete it.geo; });
+        draw(true, true);
+      }
     });
 
     // ---------- 找不到位置：在地圖上點一下放位置 ----------
+    const panel = el.querySelector('.tm-panel');
     missBtn.onclick = () => {
-      const html = `<div class="tm-pop-in"><b>還沒定位的地點</b><p>點選後，在地圖上點一下要放的位置。</p><ul class="tm-misslist">${st.missing.map(([it, , di]) => `<li><button type="button" data-tm-place="${it.id}">${st.all ? `DAY ${di + 1}・` : ''}${H.esc(it.title || qOf(it))}</button></li>`).join('')}</ul></div>`;
-      L.popup({ className: 'tm-pop', maxWidth: 280 }).setLatLng(map.getCenter()).setContent(html).openOn(map);
+      if (!panel.hidden) { panel.hidden = true; return; }
+      panel.innerHTML = `<div class="tm-pop-in"><b>還沒定位的地點</b><p>點一個地點，再到地圖上點一下要放的位置；或按「重新尋找位置」再查一次。</p><button type="button" class="tm-retry" data-tm-retry>重新尋找位置</button><ul class="tm-misslist">${st.missing.map(([it, , di]) => `<li><button type="button" data-tm-place="${it.id}">${st.all ? `DAY ${di + 1}・` : ''}${H.esc(it.title || qOf(it))}</button></li>`).join('')}</ul></div>`;
+      panel.hidden = false;
     };
+    L.DomEvent.disableClickPropagation(panel); L.DomEvent.disableScrollPropagation(panel);
     function startPlacing(id) {
       const hit = st.missing.find(([it]) => it.id === id); if (!hit) return;
-      map.closePopup(); st.placing = hit[0]; el.classList.add('placing');
+      map.closePopup(); panel.hidden = true; st.placing = hit[0]; el.classList.add('placing');
       H.toast(`在地圖上點一下「${hit[0].title}」的位置`);
     }
     map.on('click', async (e) => {
