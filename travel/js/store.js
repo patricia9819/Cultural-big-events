@@ -122,6 +122,7 @@
     state.settings = Object.assign({ theme: 'auto', apiKey: '', apiHost: 'aerodatabox.p.rapidapi.com', gmapKey: '' }, state.settings || {});
     state.trips.forEach((t) => { t.shopping = t.shopping || []; t.todos = t.todos || []; syncDays(t); });
     state.trips.forEach(removeDemo);
+    normalize(state.trips);
     // 舊版匯入把交通時間寫在備註第一行 →搬到 travelMin
     state.trips.forEach((t) => t.days.forEach((d) => (d.items || []).forEach((it) => {
       const m = (it.note || '').match(/^交通約 (?:(\d+) 小時 )?(\d+) 分鐘\n?/);
@@ -133,15 +134,42 @@
   }
   function write() { if (window.TABI_READONLY) return; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn('save failed', e); } }
 
-  // ---------- 雲端同步用：每趟旅程、每個航班記錄最後修改時間 t，刪除的記在 deleted ----------
-  let snap = {};
-  const recJson = (r) => { const { t, ...rest } = r; return JSON.stringify(rest); };
-  function snapshot() { snap = {}; ['trips', 'flights'].forEach((k) => state[k].forEach((r) => (snap[r.id] = recJson(r)))); }
+  // ---------- 雲端同步用 ----------
+  // 每趟旅程、每個航班記錄最後修改時間 t；旅程裡的每個行程、必買、待辦也各自記 _t，
+  // 旅程本身的欄位和順序記 mt。合併時逐項比較，兩台裝置改不同的行程都會保留。刪除的記在 deleted。
+  const ENT = (t) => { const o = []; (t.days || []).forEach((d) => (d.items || []).forEach((e) => o.push(e))); (t.shopping || []).forEach((e) => o.push(e)); (t.todos || []).forEach((e) => o.push(e)); return o; };
+  const noStamp = (k, v) => (k === '_t' || k === 'mt' ? undefined : v);
+  const recJson = (r) => { const { t, ...rest } = r; return JSON.stringify(rest, noStamp); };
+  const entJson = (e) => JSON.stringify(e, noStamp);
+  const metaJson = (r) => { const { t, mt, days, shopping, todos, ...rest } = r; return JSON.stringify([rest, (days || []).map((d) => { const { items, ...dr } = d; return [dr, (items || []).map((e) => e.id)]; }), (shopping || []).map((e) => e.id), (todos || []).map((e) => e.id)]); };
+  // 這版每次修改都讓 t = max(mt, 各項目 _t)。舊資料或還沒更新的舊版 App 改過的旅程 t 會比較大：
+  // 那就把整趟旅程當成在 t 那時一起改過（等於舊版的整趟比較）
+  function normalize(trips) {
+    (trips || []).forEach((r) => {
+      const t = r.t || 0, ents = ENT(r);
+      const m = Math.max(r.mt || 0, ...ents.map((e) => e._t || 0));
+      if (r.mt == null || t > m) { r.mt = t; ents.forEach((e) => (e._t = t)); }
+      else ents.forEach((e) => { if (e._t == null) e._t = t; });
+    });
+  }
+  let snap = {}, snapM = {}, snapE = {}, snapOwn = {};
+  function snapshot() {
+    snap = {}; snapM = {}; snapE = {}; snapOwn = {};
+    ['trips', 'flights'].forEach((k) => state[k].forEach((r) => (snap[r.id] = recJson(r))));
+    state.trips.forEach((r) => { snapM[r.id] = metaJson(r); snapOwn[r.id] = ENT(r).map((e) => { snapE[e.id] = entJson(e); return e.id; }); });
+  }
   function stamp() {
     const now = Date.now(), seen = new Set(); let changed = false;
     ['trips', 'flights'].forEach((k) => state[k].forEach((r) => {
       seen.add(r.id); const j = recJson(r);
-      if (snap[r.id] !== j) { r.t = now; snap[r.id] = j; changed = true; }
+      if (snap[r.id] === j) return;
+      r.t = now; snap[r.id] = j; changed = true;
+      if (k !== 'trips') return;
+      const mj = metaJson(r); if (snapM[r.id] !== mj) { r.mt = now; snapM[r.id] = mj; }
+      const cur = new Set();
+      ENT(r).forEach((e) => { cur.add(e.id); const ej = entJson(e); if (snapE[e.id] !== ej) { e._t = now; snapE[e.id] = ej; } });
+      (snapOwn[r.id] || []).forEach((id) => { if (!cur.has(id)) { state.deleted[id] = now; delete snapE[id]; } });
+      snapOwn[r.id] = [...cur];
     }));
     Object.keys(snap).forEach((id) => { if (!seen.has(id)) { state.deleted[id] = now; delete snap[id]; changed = true; } });
     return changed;
@@ -152,18 +180,53 @@
     if (!silent) listeners.forEach((fn) => fn());
     if (changed && window.Sync) window.Sync.changed();
   }
+  // 自動修正（資料格式更新、地圖座標）：存起來但不算「修改」，不會蓋過別台裝置比較新的內容
+  function saveQuiet() { snapshot(); write(); }
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  // 同一趟旅程兩邊都有：旅程欄位、日期、順序用 mt 比較新的那邊；每個項目各自取 _t 比較新的版本
+  function mergeTrip(a, b, del) {
+    normalize([a, b]);
+    const base = (a.mt || 0) >= (b.mt || 0) ? a : b, other = base === a ? b : a;
+    const win = new Map();
+    [b, a].forEach((tr) => ENT(tr).forEach((e) => { const w = win.get(e.id); if (!w || (e._t || 0) >= (w._t || 0)) win.set(e.id, e); })); // 同時間以這台為準
+    const alive = (id) => { const w = win.get(id); return w && !(del[id] >= (w._t || 0)); };
+    const inBase = new Set(ENT(base).map((e) => e.id));
+    const out = clone(base);
+    const mergeList = (bl, ol) => {
+      const res = (bl || []).filter((e) => alive(e.id)).map((e) => clone(win.get(e.id)));
+      (ol || []).forEach((e, i) => {
+        if (inBase.has(e.id) || !alive(e.id) || res.some((x) => x.id === e.id)) return;
+        let pos = 0; for (let j = i - 1; j >= 0; j--) { const k = res.findIndex((x) => x.id === ol[j].id); if (k >= 0) { pos = k + 1; break; } }
+        res.splice(pos, 0, clone(win.get(e.id)));
+      });
+      return res;
+    };
+    const oDay = new Map((other.days || []).map((d) => [d.date, d]));
+    (out.days || []).forEach((d) => { const od = oDay.get(d.date); d.items = mergeList(d.items, od ? od.items : []); });
+    // 另一邊有、但這邊沒有那一天的新項目：放到日期最接近的一天，不讓它消失
+    (other.days || []).forEach((od) => {
+      if ((out.days || []).some((d) => d.date === od.date) || !(out.days || []).length) return;
+      const near = out.days.reduce((p, d) => (Math.abs(Date.parse(d.date) - Date.parse(od.date)) < Math.abs(Date.parse(p.date) - Date.parse(od.date)) ? d : p));
+      (od.items || []).forEach((e) => { if (!inBase.has(e.id) && alive(e.id) && !near.items.some((x) => x.id === e.id)) near.items.push(clone(win.get(e.id))); });
+    });
+    out.shopping = mergeList(base.shopping, other.shopping);
+    out.todos = mergeList(base.todos, other.todos);
+    out.t = Math.max(a.t || 0, b.t || 0);
+    return out;
+  }
   // 要同步的內容（設定、API 金鑰只留在這台裝置）
   const payload = () => ({ trips: state.trips, flights: state.flights, airports: state.airports, deleted: state.deleted });
   function merge(local, remote, mode) {
     if (mode === 'replace') return { trips: remote.trips || [], flights: remote.flights || [], airports: Object.assign({}, local.airports, remote.airports), deleted: Object.assign({}, remote.deleted) };
     const deleted = Object.assign({}, remote.deleted);
     Object.entries(local.deleted || {}).forEach(([id, tm]) => { deleted[id] = Math.max(deleted[id] || 0, tm); });
-    const pick = (a = [], b = []) => {
+    const pick = (a = [], b = [], deep) => {
       const m = new Map();
       [...b, ...a].forEach((r) => { const o = m.get(r.id); if (!o || (r.t || 0) >= (o.t || 0)) m.set(r.id, r); }); // 同時間以這台為準
+      if (deep) { const bm = new Map(b.map((r) => [r.id, r])); a.forEach((r) => { const o = bm.get(r.id); if (o) m.set(r.id, mergeTrip(clone(r), clone(o), deleted)); }); }
       return [...m.values()].filter((r) => !(deleted[r.id] >= (r.t || 0)));
     };
-    return { trips: pick(local.trips, remote.trips), flights: pick(local.flights, remote.flights), airports: Object.assign({}, remote.airports, local.airports), deleted };
+    return { trips: pick(local.trips, remote.trips, true), flights: pick(local.flights, remote.flights), airports: Object.assign({}, remote.airports, local.airports), deleted };
   }
   const byId = (a) => (a || []).slice().sort((x, y) => (x.id < y.id ? -1 : 1));
   const sortKeys = (o) => Object.keys(o || {}).sort().reduce((r, k) => ((r[k] = o[k]), r), {});
@@ -172,6 +235,7 @@
     state.trips = JSON.parse(JSON.stringify(m.trips)); state.flights = JSON.parse(JSON.stringify(m.flights));
     state.airports = m.airports || {}; state.deleted = m.deleted || {};
     state.trips.forEach((t) => { t.shopping = t.shopping || []; t.todos = t.todos || []; syncDays(t); });
+    normalize(state.trips);
     snapshot(); write();
   }
 
@@ -182,7 +246,7 @@
   }
 
   window.Store = {
-    get state() { return state; }, load, save, seed, syncDays, onChange: (fn) => listeners.push(fn),
+    get state() { return state; }, load, save, saveQuiet, seed, syncDays, onChange: (fn) => listeners.push(fn),
     trip: (id) => state.trips.find((t) => t.id === id),
     airport,
     payload, merge, canon, applyMerged,
@@ -192,6 +256,7 @@
       localStorage.setItem(KEY, JSON.stringify(data)); load();
       const now = Date.now(), keep = new Set([...state.trips, ...state.flights].map((r) => r.id));
       [...state.trips, ...state.flights].forEach((r) => { r.t = now; delete state.deleted[r.id]; });
+      state.trips.forEach((r) => { r.mt = now; ENT(r).forEach((e) => { e._t = now; delete state.deleted[e.id]; }); });
       old.forEach((id) => { if (!keep.has(id)) state.deleted[id] = now; });
       snapshot(); write(); listeners.forEach((fn) => fn()); if (window.Sync) window.Sync.changed();
     },
