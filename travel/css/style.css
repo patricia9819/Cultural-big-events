@@ -1059,3 +1059,14 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 /* 環遊世界：插畫圖檔。設定頁顯示整張，卡片和頁首裁中間 */
 .mini-wide.photo { border: none; height: auto; aspect-ratio: 1140 / 970; background: #FEFEFE; }
 [data-theme="dark"] .ill.photo { filter: brightness(.86) saturate(.9); }
+
+/* 電腦版頁首：完整顯示整張插畫，兩側鋪同一張圖的模糊底 */
+.hero-full { display: none; }
+@media (min-width: 760px) {
+  .trip-hero { height: 420px; background: var(--bg); }
+  .trip-hero .hero-ill { filter: blur(22px) saturate(1.1); transform: scale(1.15); opacity: .75; }
+  .trip-hero .hero-full { display: block; overflow: hidden; position: absolute; left: 50%; top: 0; height: calc(100% - 40px); width: auto; max-width: 100%; transform: translateX(-50%); box-shadow: 0 0 40px rgba(0,0,0,.12); }
+  .trip-hero:has(.paper)::after { z-index: 1; }
+}
+@media (min-width: 1100px) { .trip-hero { height: 500px; } }
+@media (prefers-reduced-motion: reduce), (min-width: 760px) { .trip-hero .hero-ill * { animation: none !important; } }
