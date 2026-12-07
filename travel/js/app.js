@@ -178,7 +178,7 @@
   // 天氣代碼 → [圖示 SVG, 說明]；雷雨但降雨機率低時用「可能有雷雨」
   const WX = (c, prob) => {
     const r = WxIcon.code(c);
-    return c === 95 && prob != null && prob < 50 ? [WxIcon.svg('chancetstorms'), '可能有雷雨'] : r;
+    return c === 95 && prob != null && prob < 50 ? [WxIcon.svg('tstorms'), '可能有雷雨'] : r;
   };
   const wxCache = {};
   function getWeather(lat, lon) {
