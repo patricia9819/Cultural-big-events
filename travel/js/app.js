@@ -1692,7 +1692,7 @@ Day 2 1/18
 
       <section class="pp-card delay">
         <div class="delay-top">
-          <div><small class="pp-lbl">${Stamps.pict('clock')}DELAY 延誤</small><b class="pp-huge">${st.delayMin >= 600 ? Math.round(st.delayMin / 60) : +(st.delayMin / 60).toFixed(1)}</b><h3>小時耗在延誤上</h3><p class="pp-sub2">${st.delayed ? `延誤航班平均晚 ${st.avgDelay} 分鐘・共 ${st.delayed} 班` : '還沒有延誤紀錄，太幸運了'}</p></div>
+          <div><small class="pp-lbl">${Stamps.pict('clock')}DELAY 延誤</small><b class="pp-huge">${st.lateMin >= 600 ? Math.round(st.lateMin / 60) : +(st.lateMin / 60).toFixed(1)}</b><h3>小時耗在延誤上</h3><p class="pp-sub2">${st.lateN ? `晚到 ${st.lateN} 班・累計 ${fmtLong(st.lateMin)}・平均 ${Math.round(st.lateMin / st.lateN)} 分` : '還沒有延誤紀錄，太幸運了'}</p></div>
           ${donut([{ v: st.onTime, cls: 's1' }, { v: st.early, cls: 's2' }, { v: st.delayed, cls: 's3' }], otpN ? `<b>${Math.round((st.onTime + st.early) / otpN * 100)}<i>%</i></b><small>準點率</small>` : '<b>—</b><small>準點率</small>')}
         </div>
         <div class="otp">
@@ -1923,7 +1923,7 @@ Day 2 1/18
             <div><small>航班</small><b>${st.count}</b></div><div><small>飛行時間</small><b>${fmtLong(st.minutes)}</b></div>
             <div><small>長程航班</small><b>${st.longHaul}<i>${st.count ? Math.round(st.longHaul / st.count * 100) + '%' : ''}</i></b>${meter(st.count ? st.longHaul / st.count : 0)}</div>
             <div><small>機場</small><b>${st.airports.size}</b></div><div><small>航空公司</small><b>${st.airlines.size}</b></div>
-            <div><small>延誤總時數</small><b>${(st.delayMin / 60).toFixed(1)}<i>h</i></b><em>平均 ${st.avgDelay} 分</em></div>
+            <div><small>延誤總時數</small><b>${(st.lateMin / 60).toFixed(1)}<i>h</i></b><em>${st.lateN ? `${st.lateN} 班・平均 ${Math.round(st.lateMin / st.lateN)} 分` : '沒有延誤'}</em></div>
           </div>
         </div>
         <h5 class="st-h" style="--acc:#A2B6CE"><span class="sh-ic">${Stamps.line('bars')}</span>每年飛行<span class="sec-hint">點直條看距離</span></h5>${yRows.length ? `<div class="dash-panel yr-panel">${cols(yRows.slice().reverse().map(([y, v]) => ({ k: y, on: y === ui.ppYear, v: v.n, tip: `${y}・${v.n} 班・${U.fmtNum(v.km)} km` })))}</div>` : '<p class="muted">尚無資料</p>'}
@@ -1938,12 +1938,18 @@ Day 2 1/18
   }
 
   // 錄影辨識
+  // 同一班：航班編號＋日期，或同一天同航線
+  function matchFlight(r) {
+    const n = (r.number || '').replace(/\s/g, '');
+    return S().flights.find((y) => y.date === r.date && y.number.replace(/\s/g, '') === n)
+      || (r.from && r.to ? S().flights.find((y) => y.date === r.date && y.from === r.from && y.to === r.to) : null);
+  }
   function scanSheet() {
     let found = [];
     openSheet({
       title: '錄影辨識・批次匯入航班', cls: 'sheet-lg',
       body: `<div class="scan-intro">${Illust.render('generic', 'scan-ill')}
-          <ol><li>打開舊的航班 App、訂位紀錄信件或登機證照片</li><li>用手機「螢幕錄影」慢慢往下滑過所有航班（或直接拍攝紙本登機證）</li><li>上傳影片或截圖，會自動辨識航班編號、日期、機場、時間</li></ol></div>
+          <ol><li>打開舊的航班 App、訂位紀錄信件或登機證照片</li><li>用手機「螢幕錄影」慢慢往下滑過所有航班（或直接拍攝紙本登機證）</li><li>上傳影片或截圖，會自動辨識航班編號、日期、機場、時間</li><li>航班 App 的「延誤清單」也可以錄，已在護照裡的航班會自動補上延誤時間</li></ol></div>
         <label class="drop">${icon('video', 'big')}<b>選擇影片或截圖（可多選）</b><small>手機可直接錄影；所有辨識都在你的裝置上完成，不會上傳</small>
           <input type="file" id="scan-file" accept="video/*,image/*" multiple></label>
         <div id="scan-prog"></div><div id="scan-res"></div>`,
@@ -1952,26 +1958,27 @@ Day 2 1/18
         const prog = el.querySelector('#scan-prog'), res = el.querySelector('#scan-res'), btn = el.querySelector('[data-import]');
         const city = (code, en) => { const a = Store.airport(code); return a ? a.city : en || ''; };
         const draw = () => {
-          const noTime = found.filter((f) => !f.depTime).length;
+          const fresh = found.filter((f) => !f.exists), noTime = fresh.filter((f) => !f.depTime).length;
           res.innerHTML = found.length ? `<p class="imp-sum"><b>找到 ${found.length} 個航班</b><small>可以直接修改，取消勾選就不會匯入</small></p>
-            ${noTime ? `<p class="scan-note">${icon('ticket')}<span>${noTime === found.length ? '截圖裡沒有起降時間' : `有 ${noTime} 班沒有起降時間`}。${S().settings.apiKey ? '勾選下方「上網補上起降時間」，匯入時會自動查詢。' : '到「設定 → 航班資訊查詢」加入免費金鑰，匯入時就能自動補上時間、航廈和機型；也可以在下面自己填。'}</span></p>` : ''}
+            ${noTime ? `<p class="scan-note">${icon('ticket')}<span>${noTime === fresh.length ? '截圖裡沒有起降時間' : `有 ${noTime} 班沒有起降時間`}。${S().settings.apiKey ? '勾選下方「上網補上起降時間」，匯入時會自動查詢。' : '到「設定 → 航班資訊查詢」加入免費金鑰，匯入時就能自動補上時間、航廈和機型；也可以在下面自己填。'}</span></p>` : ''}
             <div class="scan-list">${found.map((f, i) => `<div class="scan-card ${f.skip ? 'off' : ''}" data-i="${i}">
               <label class="sc-use"><input type="checkbox" data-k="use" ${f.skip ? '' : 'checked'}></label>
               <div class="sc-logo">${alBadge((f.number || '').slice(0, 2))}</div>
               <div class="sc-main">
-                <div class="sc-top"><input class="sc-num" data-k="number" value="${esc(f.number)}" placeholder="航班"><span class="sc-ports"><input data-k="from" value="${esc(f.from)}" placeholder="出發" maxlength="3">${icon('chev')}<input data-k="to" value="${esc(f.to)}" placeholder="抵達" maxlength="3"></span>${f.exists ? '<span class="sc-tag">已在護照</span>' : ''}</div>
+                <div class="sc-top"><input class="sc-num" data-k="number" value="${esc(f.number)}" placeholder="航班"><span class="sc-ports"><input data-k="from" value="${esc(f.from)}" placeholder="出發" maxlength="3">${icon('chev')}<input data-k="to" value="${esc(f.to)}" placeholder="抵達" maxlength="3"></span>${f.exists ? `<span class="sc-tag">${f.delay != null && !f.skip ? '補上延誤' : '已在護照'}</span>` : ''}</div>
                 <div class="sc-city">${esc(city(f.from, f.fromCity) || '出發城市')} <span>to</span> ${esc(city(f.to, f.toCity) || '抵達城市')}</div>
-                <div class="sc-bottom"><input data-k="date" type="date" value="${esc(f.date)}"><span class="sc-times"><input data-k="depTime" type="time" value="${esc(f.depTime)}" aria-label="起飛">${icon('plane')}<input data-k="arrTime" type="time" value="${esc(f.arrTime)}" aria-label="降落"></span></div>
+                <div class="sc-bottom"><input data-k="date" type="date" value="${esc(f.date)}"><span class="sc-times" ${f.exists ? 'hidden' : ''}><input data-k="depTime" type="time" value="${esc(f.depTime)}" aria-label="起飛">${icon('plane')}<input data-k="arrTime" type="time" value="${esc(f.arrTime)}" aria-label="降落"></span>${f.delay != null ? `<label class="sc-delay">延誤<input data-k="delay" type="number" value="${esc(f.delay)}">分</label>` : ''}</div>
               </div>
             </div>`).join('')}</div>` : '';
           btn.disabled = !found.some((f) => !f.skip);
-          btn.textContent = `匯入 ${found.filter((f) => !f.skip).length} 班`;
+          btn.textContent = btnLabel();
         };
+        const btnLabel = () => { const on = found.filter((f) => !f.skip), up = on.filter((f) => f.exists).length, add = on.length - up; return [add ? `匯入 ${add} 班` : '', up ? `補上 ${up} 班延誤` : ''].filter(Boolean).join('・') || '匯入'; };
         res.oninput = res.onchange = (e) => {
           const row = e.target.closest('[data-i]'); if (!row) return; const f = found[+row.dataset.i]; const k = e.target.dataset.k;
-          if (k === 'use') { if (e.type !== 'change') return; f.skip = !e.target.checked; row.classList.toggle('off', f.skip); btn.disabled = !found.some((x) => !x.skip); btn.textContent = `匯入 ${found.filter((x) => !x.skip).length} 班`; }
+          if (k === 'use') { if (e.type !== 'change') return; f.skip = !e.target.checked; row.classList.toggle('off', f.skip); btn.disabled = !found.some((x) => !x.skip); btn.textContent = btnLabel(); }
           else {
-            f[k] = k === 'from' || k === 'to' || k === 'number' ? e.target.value.toUpperCase() : e.target.value;
+            f[k] = k === 'from' || k === 'to' || k === 'number' ? e.target.value.toUpperCase() : k === 'delay' ? (e.target.value === '' ? null : +e.target.value) : e.target.value;
             if (e.type === 'change' && /^(from|to|number)$/.test(k)) draw(); // 更新城市名稱和 Logo
           }
         };
@@ -1979,26 +1986,33 @@ Day 2 1/18
           const files = [...e.target.files]; if (!files.length) return;
           try {
             found = await Importer.scanFlights(files, (msg, p) => { prog.innerHTML = `<div class="prog"><i style="--p:${Math.round(p * 100)}%"></i></div><small>${esc(msg)}</small>`; });
-            const exist = new Set(S().flights.map((f) => f.number.replace(/\s/g, '') + f.date));
-            found.forEach((f) => { if (exist.has(f.number.replace(/\s/g, '') + f.date)) { f.skip = true; f.exists = true; } });
+            found.forEach((f) => {
+              const ex = matchFlight(f); if (!ex) return;
+              f.exists = ex.id;
+              // 已在護照：有讀到延誤時間就改成「補上延誤」，沒有就跳過
+              if (f.delay == null || Flights.info(ex).delay === f.delay) f.skip = true;
+            });
             prog.innerHTML = found.length ? '' : '<p class="warn">沒有辨識到航班編號。請讓畫面停留久一點、字體大一點再試一次。</p>';
             draw();
           } catch (err) { prog.innerHTML = `<p class="warn">辨識失敗：${esc(err.message)}</p>`; }
         };
         btn.onclick = async () => {
-          const list = found.filter((f) => !f.skip && f.number);
+          let list = found.filter((f) => !f.skip && f.number);
+          let upd = 0;
+          list.filter((r) => r.exists).forEach((r) => { const ex = S().flights.find((y) => y.id === r.exists); if (ex && r.delay != null) { ex.delayMin = r.delay; upd++; } });
+          list = list.filter((r) => !r.exists);
           const doLookup = el.querySelector('#scan-lookup').checked;
           btn.disabled = true;
           let n = 0, quota = '';
           for (const r of list) {
-            const f = { id: U.uid(), number: r.number.replace(/^([A-Z0-9]{2})\s*/, '$1 '), airline: r.number.slice(0, 2), date: r.date || U.todayStr(), from: r.from, to: r.to, depTime: r.depTime, arrTime: r.arrTime, seat: '', cabin: '經濟艙', aircraft: '', tripId: null };
+            const f = { id: U.uid(), number: r.number.replace(/^([A-Z0-9]{2})\s*/, '$1 '), airline: r.number.slice(0, 2), date: r.date || U.todayStr(), from: r.from, to: r.to, depTime: r.depTime, arrTime: r.arrTime, seat: '', cabin: '經濟艙', aircraft: '', tripId: null, delayMin: r.delay != null ? r.delay : '' };
             if (doLookup && r.date && !quota) {
               btn.textContent = `查詢中 ${++n}/${list.length}`;
               try { applyLookup(f, await Flights.lookup(f.number, f.date)); } catch (e) { if (e.code === 'quota' || e.code === 'nokey') quota = e.message; /* 查不到就保留辨識結果 */ }
             }
             S().flights.push(f);
           }
-          Store.save(true); close(); route(); toast(`已匯入 ${list.length} 個航班${quota ? `（${quota}，其餘沒有補上時間）` : ''}`);
+          Store.save(true); close(); route(); toast(`${[list.length ? `已匯入 ${list.length} 個航班` : '', upd ? `補上 ${upd} 班延誤時間` : ''].filter(Boolean).join('，')}${quota ? `（${quota}，其餘沒有補上時間）` : ''}`);
         };
       },
     });
