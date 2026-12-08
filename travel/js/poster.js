@@ -24,6 +24,14 @@
   }
   // 航空公司 logo：讀不到（或不允許跨網域）就畫成和 App 一樣的色塊
   const AL_COLOR = { CI: '#d98b9c', BR: '#7fa391', JX: '#b49a6c', IT: '#e3b25f', JL: '#d0766c', NH: '#6e88b5', MM: '#c98bb7', KE: '#7fa9c9', OZ: '#9b8f84', CX: '#5f9a91', SQ: '#b39b6e', TG: '#9a7fb5', '7C': '#e29a5f' };
+  // 圓形國旗：flag-icons（MIT）的 1x1 SVG，同網域載入才不會污染 canvas
+  function loadFlag(cc) {
+    return new Promise((res) => {
+      const im = new Image(); const t = setTimeout(() => res(null), 4000);
+      im.onload = () => { clearTimeout(t); res(im); }; im.onerror = () => { clearTimeout(t); res(null); };
+      im.src = (window.TABI_ASSET_BASE || '') + 'img/flags/' + cc.toLowerCase() + '.svg';
+    });
+  }
   function loadLogo(code) {
     return new Promise((res) => {
       const img = new Image(); img.crossOrigin = 'anonymous';
@@ -196,6 +204,7 @@
     const st = Flights.stats(flights);
     const flagList = [...new Set(Object.entries(st.airportCount).sort((a, b) => b[1] - a[1]).map(([c]) => ccOf(c)).filter(Boolean))];
     const alCodes = Object.entries(flights.reduce((o, f) => { if (f.airline) o[f.airline] = (o[f.airline] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]).map(([c]) => c);
+    const flagImgs = Object.fromEntries(await Promise.all(flagList.slice(0, 4).map(async (cc) => [cc, await loadFlag(cc)])));
     const alList = await Promise.all(alCodes.slice(0, 5).map(async (c) => [c, await loadLogo(c)])); alCodes.slice(5).forEach((c) => alList.push([c, null]));
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
@@ -243,7 +252,9 @@
       text(ctx, v, x + 22, Y + 118, v.length > 5 ? 40 : 48, '#fff');
       if (s2) text(ctx, s2, x + 22, Y + 150, 18, C.sub);
       if (i === 2) stack(ctx, flagList, x + 20, Y + 144, 15, 4, (cc, cx, cy, r) => {
-        if (canEmojiFlag()) { ctx.fillStyle = '#fff'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); ctx.font = `${r * 2.6}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(flagEmoji(cc), cx, cy + r * 0.12); }
+        const im = flagImgs[cc];
+        if (im) { ctx.drawImage(im, cx - r, cy - r, r * 2, r * 2); ctx.beginPath(); ctx.arc(cx, cy, r - 0.6, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.2; ctx.stroke(); }
+        else if (canEmojiFlag()) { ctx.fillStyle = '#fff'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); ctx.font = `${r * 2.6}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(flagEmoji(cc), cx, cy + r * 0.12); }
         else { ctx.fillStyle = '#e2eaf3'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); text(ctx, cc, cx, cy + 5, 12, '#2d3a4b', 'center', '700'); }
       });
       if (i === 3) stack(ctx, alList, x + 20, Y + 144, 15, 4, ([code, img], cx, cy, r) => {
