@@ -1406,3 +1406,4 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 .poster-sheet .poster-preview { width: auto; max-width: 100%; height: min(60vh, 600px); }
 .sc-delay { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #8b3c30; }
 .sc-delay input { width: 56px; font-size: 13.5px; text-align: right; }
+.sc-times[hidden] { display: none; }
