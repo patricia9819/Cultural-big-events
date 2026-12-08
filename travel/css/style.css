@@ -1392,3 +1392,9 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 .rank-panel { background: color-mix(in srgb, var(--acc) 13%, var(--card)); border-color: color-mix(in srgb, var(--acc) 30%, var(--card)); }
 .sh-ic { background: color-mix(in srgb, var(--acc) 20%, var(--card)); border-color: color-mix(in srgb, var(--acc) 40%, var(--card)); }
 .sh-ic .lic { stroke-width: 1.9; }
+/* 飛行數據六格：欄由左到右 藍→紫→粉，上排較深、下排較淺 */
+.st-dash .stat-tiles div:nth-child(3n+1) { --t: #7896B2; }
+.st-dash .stat-tiles div:nth-child(3n+2) { --t: #B2AEC9; }
+.st-dash .stat-tiles div:nth-child(3n+3) { --t: #D4A9B6; }
+.st-dash .stat-tiles div:nth-child(-n+3) { background: color-mix(in srgb, var(--t) 30%, var(--card)); }
+.st-dash .stat-tiles div:nth-child(n+4) { background: color-mix(in srgb, var(--t) 15%, var(--card)); }
