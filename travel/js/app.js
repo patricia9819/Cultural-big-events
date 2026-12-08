@@ -1299,7 +1299,7 @@ Day 2 1/18
   async function buildSnapshot(t) {
     const data = shareData(t);
     const text = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.text(); };
-    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'papercity', 'paperhokkaido', 'papertainan', 'paperworld', 'wxicons', 'jma', 'a330', 'gusage', 'route', 'importer', 'flights', 'tripmap', 'app'];
+    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'papercity', 'paperhokkaido', 'papertainan', 'paperworld', 'wxicons', 'stamps', 'jma', 'a330', 'gusage', 'route', 'importer', 'flights', 'tripmap', 'app'];
     const [html, css, world, ...js] = await Promise.all([
       text('index.html'), text('css/style.css'), text('js/world.js'), ...JS_FILES.map((n) => text(`js/${n}.js`)),
     ]);
@@ -1658,29 +1658,30 @@ Day 2 1/18
     const trend = trendRows(sel, ui.ppYear);
     $('#view').innerHTML = `
       <header class="page-head">
-        <div><p class="eyebrow">FLIGHT PASSPORT</p><h1>飛行護照</h1></div>
+        <div class="pp-title"><p class="eyebrow">FLIGHT PASSPORT</p><h1>飛行護照</h1></div>
         <div class="head-actions">${themeBtn()}<button class="icon-btn" data-act="scan" aria-label="錄影辨識">${icon('video')}</button><button class="icon-btn solid" data-act="add-flight" aria-label="新增航班">${icon('plus')}</button></div>
       </header>
 
       <section class="pp-section">
-        <h5 class="sec-title">即將起飛<span>${upcoming.length}</span></h5>
+        <h5 class="sec-title">${Stamps.pict('dep')}即將起飛<span>${upcoming.length}</span><i class="sec-stamp">${Stamps.oval({ top: 'TABI NOTE', mid: 'VISA', bottom: 'APPROVED' })}</i></h5>
         ${upcoming.length ? `<div class="up-list">${upcoming.map((f) => upRow(f, infos.get(f.id))).join('')}</div>` : `<div class="empty small"><p>沒有即將起飛的航班。按右上角 ＋ 輸入航班編號就能帶入資訊。</p></div>`}
       </section>
 
       <div class="year-tabs">${['all', ...years].map((y) => `<button class="${ui.ppYear === y ? 'on' : ''}" data-act="pp-year" data-v="${y}">${y === 'all' ? '全部時間' : y}</button>`).join('')}</div>
 
       <section class="pp-card passport">
+        <div class="pp-stamp" aria-hidden="true">${Stamps.circle({ code: st.topAirport ? st.topAirport[0] : '✈', date: ui.ppYear === 'all' ? (years.length ? 'SINCE ' + years[years.length - 1] : '') : 'YEAR ' + ui.ppYear })}${Stamps.waves(4)}</div>
         <div class="pp-card-head"><div><h3>${label} 飛行護照</h3><p class="pp-sub">${icon('passport')}PASSPORT・護照・パスポート</p></div><button class="icon-btn glass" data-act="share-stats" aria-label="分享">${icon('share')}</button></div>
         <div class="pp-dash">
           <div class="pp-hero">
             ${ring(lp.frac, `<b>${lp.loops.toFixed(1)}</b><small>圈</small>`, 'on-dark')}
-            <div class="pp-hero-txt"><small>DISTANCE 總距離</small><b>${U.fmtNum(st.distance)}<i> km</i></b><em>距第 ${lp.next} 圈還差 ${U.fmtNum(lp.left)} km</em></div>
+            <div class="pp-hero-txt"><small>${Stamps.pict('globe')}DISTANCE 總距離</small><b>${U.fmtNum(st.distance)}<i> km</i></b><em>距第 ${lp.next} 圈還差 ${U.fmtNum(lp.left)} km</em></div>
           </div>
           <div class="pp-kpis">
-            <div class="pp-kpi"><small>FLIGHTS 航班</small><b>${st.count}</b><em>長程 ${st.longHaul}</em>${meter(st.count ? st.longHaul / st.count : 0)}</div>
-            <div class="pp-kpi"><small>FLIGHT TIME 飛行</small><b>${fmtLong(st.minutes)}</b><em>平均每班 ${st.count ? fmtLong(Math.round(st.minutes / st.count)) : '—'}</em></div>
-            <div class="pp-kpi"><small>AIRPORTS 機場</small><b>${st.airports.size}</b></div>
-            <div class="pp-kpi"><small>AIRLINES 航空</small><b>${st.airlines.size}</b></div>
+            <div class="pp-kpi"><small>${Stamps.pict('plane')}FLIGHTS 航班</small><b>${st.count}</b><em>長程 ${st.longHaul}</em>${meter(st.count ? st.longHaul / st.count : 0)}</div>
+            <div class="pp-kpi"><small>${Stamps.pict('clock')}TIME 飛行時間</small><b>${fmtLong(st.minutes)}</b><em>平均每班 ${st.count ? fmtLong(Math.round(st.minutes / st.count)) : '—'}</em></div>
+            <div class="pp-kpi"><small>${Stamps.pict('tower')}AIRPORTS 機場</small><b>${st.airports.size}</b></div>
+            <div class="pp-kpi"><small>${Stamps.pict('tail')}AIRLINES 航空</small><b>${st.airlines.size}</b></div>
           </div>
           ${sel.length ? `<div class="pp-chart"><div class="pp-chart-h"><small>${ui.ppYear === 'all' ? 'BY YEAR 每年航班' : 'BY MONTH 每月航班'}</small><small>${sel.length} 班</small></div>${cols(trend, 'on-dark')}</div>` : ''}
         </div>
@@ -1690,7 +1691,7 @@ Day 2 1/18
 
       <section class="pp-card delay">
         <div class="delay-top">
-          <div><small class="pp-lbl">DELAY 延誤</small><b class="pp-huge">${st.delayMin >= 600 ? Math.round(st.delayMin / 60) : +(st.delayMin / 60).toFixed(1)}</b><h3>小時耗在延誤上</h3><p class="pp-sub2">${st.delayed ? `延誤航班平均晚 ${st.avgDelay} 分鐘・共 ${st.delayed} 班` : '還沒有延誤紀錄，太幸運了'}</p></div>
+          <div><small class="pp-lbl">${Stamps.pict('clock')}DELAY 延誤</small><b class="pp-huge">${st.delayMin >= 600 ? Math.round(st.delayMin / 60) : +(st.delayMin / 60).toFixed(1)}</b><h3>小時耗在延誤上</h3><p class="pp-sub2">${st.delayed ? `延誤航班平均晚 ${st.avgDelay} 分鐘・共 ${st.delayed} 班` : '還沒有延誤紀錄，太幸運了'}</p></div>
           ${donut([{ v: st.onTime, cls: 's1' }, { v: st.early, cls: 's2' }, { v: st.delayed, cls: 's3' }], otpN ? `<b>${Math.round((st.onTime + st.early) / otpN * 100)}<i>%</i></b><small>準點率</small>` : '<b>—</b><small>準點率</small>')}
         </div>
         <div class="otp">
@@ -1700,7 +1701,7 @@ Day 2 1/18
 
       <div class="pp-duo">
         <section class="pp-card aircraft">
-          <small class="pp-lbl">AIRCRAFT 機型</small>
+          <small class="pp-lbl">${Stamps.pict('plane')}AIRCRAFT 機型</small>
           <h3>最常搭的機型</h3><b class="pp-big">${st.topAircraft ? esc(st.topAircraft[0]) : '—'}</b><small>${st.topAircraft ? st.topAircraft[1] + ' 班' : '新增航班時填入機型'}</small>
           ${acRows.length > 1 ? `<ul class="ac-rank">${acRows.map(([k, v], i) => `<li><span class="rk">${i + 1}</span><span class="nm">${esc(k)}</span>${meter(v / acRows[0][1])}<b>${v}</b></li>`).join('')}</ul>` : ''}
           <div class="pp-plane-wrap">${window.A330_SVG || ''}</div>
@@ -1717,7 +1718,7 @@ Day 2 1/18
       <section class="pp-card map-card"><div class="map-head"><h3>航線地圖</h3><small><i class="lg past"></i>已飛<i class="lg up"></i>即將起飛</small></div><div id="pp-map" class="pp-map"></div></section>
 
       <section class="pp-section">
-        <h5 class="sec-title">飛行紀錄<span>${sel.length}</span><button class="link-btn" data-act="scan">${icon('video')}錄影辨識批次匯入</button></h5>
+        <h5 class="sec-title">${Stamps.pict('arr')}飛行紀錄<span>${sel.length}</span><button class="link-btn" data-act="scan">${icon('video')}錄影辨識批次匯入</button></h5>
         ${sel.length ? groupByYear(sel).map(([y, fs]) => `<h6 class="year-h">${y}</h6><div class="fl-list">${fs.map((f) => flCard(f, infos.get(f.id))).join('')}</div>`).join('') : `<div class="empty small">${Illust.render('generic', 'empty-ill')}<p>還沒有過去的航班紀錄。<br>可以錄一段「航班 App 或登機證」的螢幕錄影，一次辨識匯入。</p><button class="btn primary" data-act="scan">${icon('video')}錄影辨識</button></div>`}
       </section>`;
     const tabs = $('.year-tabs');
