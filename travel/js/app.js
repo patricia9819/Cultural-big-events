@@ -1698,7 +1698,7 @@ Day 2 1/18
         <div class="otp">
           <div><i class="sw s2"></i><b>${st.early}</b><small>提早抵達</small></div><div><i class="sw s1"></i><b>${st.onTime}</b><small>準時</small></div><div><i class="sw s3"></i><b>${st.delayed}</b><small>延誤</small></div>
         </div>
-        ${st.lateN ? `<button class="pp-btn delay-btn" data-act="delay-list">查看全部 ${st.lateN} 班延誤航班${icon('chev')}</button>` : ''}
+        ${st.lateN || st.early ? `<button class="pp-btn delay-btn" data-act="delay-list">查看全部延誤資訊${icon('chev')}</button>` : ''}
       </section>
 
       <div class="pp-duo">
@@ -2028,16 +2028,39 @@ Day 2 1/18
   // 延誤航班清單：晚 1 分鐘以上都算，從最久排到最短
   function delaySheet() {
     const y = ui.ppYear;
-    const rows = S().flights.map((f) => [f, Flights.info(f)]).filter(([f, x]) => x.past && x.delay > 0 && (y === 'all' || f.date.startsWith(y)))
-      .sort((a, b) => b[1].delay - a[1].delay || (a[0].date < b[0].date ? 1 : -1));
-    const tot = rows.reduce((a, [, x]) => a + x.delay, 0);
-    openSheet({ title: `${y === 'all' ? '全部時間' : y + ' 年'}延誤航班`, cls: 'sheet-sm delay-sheet',
-      body: `<div class="dl-sum"><b>${rows.length}</b><span>班晚到</span><em>累計 ${fmtLong(tot)}・平均 ${rows.length ? Math.round(tot / rows.length) : 0} 分</em></div>
-        <ol class="dl-list">${rows.map(([f, x], i) => `<li><button data-id="${f.id}">
+    const all = S().flights.map((f) => [f, Flights.info(f)]).filter(([f, x]) => x.past && x.delay != null && (y === 'all' || f.date.startsWith(y)));
+    const late = all.filter(([, x]) => x.delay > 0).sort((a, b) => b[1].delay - a[1].delay || (a[0].date < b[0].date ? 1 : -1));
+    const early = all.filter(([, x]) => x.delay < 0).sort((a, b) => a[1].delay - b[1].delay || (a[0].date < b[0].date ? 1 : -1));
+    const n = all.length;
+    // 一份報告：late=true 是延誤，false 是提早（分鐘一律取正值）
+    const report = (rows, isLate) => {
+      const mins = (x) => Math.abs(x.delay), tot = rows.reduce((a, [, x]) => a + mins(x), 0);
+      const pct = n ? Math.round(rows.length / n * 100) : 0;
+      const by = {}; rows.forEach(([f, x]) => { const k = f.airline || '?'; (by[k] = by[k] || { k, f, m: 0, c: 0 }); by[k].m += mins(x); by[k].c++; });
+      const top = Object.values(by).sort((a, b) => b.m - a.m || b.c - a.c).slice(0, 3), max = top.length ? top[0].m : 1;
+      const w = rows[0];
+      const cls = isLate ? 'late' : 'early';
+      const lbl = isLate ? ['DELAY REPORT', '延誤報告', '航班晚到', '晚到', '累計延誤', '平均晚', '最久延誤', '最常延誤的航空公司'] : ['EARLY REPORT', '提早報告', '航班提早抵達', '提早', '累計提早', '平均早', '最早抵達', '最常提早的航空公司'];
+      if (!rows.length) return `<section class="dr-card ${cls}"><div class="dr-head"><small>${lbl[0]}</small><span>${lbl[1]}</span></div><p class="dr-empty">${isLate ? '這段時間沒有延誤的航班' : '這段時間沒有提早抵達的航班'}</p></section>`;
+      return `<section class="dr-card ${cls}">
+        <div class="dr-head"><small>${lbl[0]}</small><span>${lbl[1]}</span></div>
+        <div class="dr-big"><b>${pct}<i>%</i></b><div><h4>${lbl[2]}</h4><p>有紀錄的 ${n} 班中，${rows.length} 班${lbl[3]}</p></div></div>
+        <div class="dr-tiles"><div><small>${lbl[4]}</small><b>${fmtLong(tot)}</b></div><div><small>${lbl[5]}</small><b>${Math.round(tot / rows.length)}<i>分</i></b></div><div><small>班數</small><b>${rows.length}<i>班</i></b></div></div>
+        <h5>${lbl[6]}</h5>
+        <button class="dr-worst" data-id="${w[0].id}"><b>${U.fmtDuration(mins(w[1]))}</b><span>${esc(w[0].number)}</span><span>${esc(w[0].from || '—')}–${esc(w[0].to || '—')}</span><em>${U.fmtDots(w[0].date)}</em></button>
+        <h5>${lbl[7]}</h5>
+        <div class="dr-al">${top.map((a) => `<div>${alBadge(a.k)}<span class="dr-aln">${esc(airlineName(a.f))}<small>${a.c} 班</small></span><span class="dr-bar"><i style="width:${Math.max(6, Math.round(a.m / max * 100))}%"></i></span><b>${U.fmtDuration(a.m)}</b></div>`).join('')}</div>
+      </section>`;
+    };
+    const tot = late.reduce((a, [, x]) => a + x.delay, 0);
+    openSheet({ title: `${y === 'all' ? '全部時間' : y + ' 年'}延誤資訊`, cls: 'sheet-sm delay-sheet',
+      body: `${report(late, true)}${report(early, false)}
+        <div class="dl-sum"><b>${late.length}</b><span>班延誤航班</span><em>累計 ${fmtLong(tot)}・平均 ${late.length ? Math.round(tot / late.length) : 0} 分</em></div>
+        <ol class="dl-list">${late.map(([f, x], i) => `<li><button data-id="${f.id}">
           <span class="dl-rank">${i + 1}</span>${alBadge(f.airline)}
           <span class="dl-main"><b>${esc(f.number)}</b><small>${esc(f.from || '—')} → ${esc(f.to || '—')}・${U.fmtDots(f.date)}</small></span>
           <span class="dl-min">${U.fmtDuration(x.delay)}</span></button></li>`).join('')}</ol>`,
-      onMount: (el) => { el.querySelector('.dl-list').onclick = (e) => { const b = e.target.closest('[data-id]'); const f = b && S().flights.find((z) => z.id === b.dataset.id); if (f) flightDetail(f); }; },
+      onMount: (el) => { el.querySelector('.sheet-body').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); const f = b && S().flights.find((z) => z.id === b.dataset.id); if (f) flightDetail(f); }); },
     });
   }
 
