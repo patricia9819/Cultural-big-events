@@ -1,6 +1,6 @@
 /* 旅帖 TABI NOTE ── 日系雜誌風 × 簡約文青 × 莫蘭迪 + 馬卡龍 */
 :root {
-  --bg: #ffffff; --surface: #e2eaf3; --card: #ffffff; --ink: #3a3836; --ink2: #5e5a55; --sub: #948e86; --line: #d4d9e2; --line2: #ced8e5;
+  --bg: #ffffff; --surface: #d1d7e6; --card: #ffffff; --ink: #3a3836; --ink2: #5e5a55; --sub: #948e86; --line: #d4d9e2; --line2: #ced8e5;
   --ill-line: #3a3836;
   --primary: #5b6f95; --primary-ink: #fff; --accent: #d9897a; --gold: #c9a45c;
   --rose: #d8b4b0; --sage: #b7c4b1; --mist: #a9b8c9; --oat: #e8dfd1; --lav: #c9c0d9;
@@ -1320,7 +1320,7 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 .flaps i.f::before { animation: flapDown .075s linear; }
 @keyframes flapDown { 0% { transform: rotateX(0); opacity: 1; } 100% { transform: rotateX(-90deg); opacity: .6; } }
 /* MY RECORDS 配色（淺色模式） */
-.fids { --f-bg: #fefefe; --f-head: #e2eaf3; --f-bd: #d4d9e2; --f-div: #dadee7; --f-top: #f9fafc; --f-bot: #f1f4f8; --f-tile: #ced8e5; --f-ink: #2d3a4b; --f-sub: #8b919d; }
+.fids { --f-bg: #fefefe; --f-head: #d1d7e6; --f-bd: #d4d9e2; --f-div: #dadee7; --f-top: #f9fafc; --f-bot: #f1f4f8; --f-tile: #ced8e5; --f-ink: #2d3a4b; --f-sub: #8b919d; }
 [data-theme="dark"] .fids { --f-bg: var(--card); --f-head: var(--surface); --f-bd: var(--line); --f-div: var(--line); --f-top: var(--card); --f-bot: var(--surface); --f-tile: var(--line2); --f-ink: var(--ink); --f-sub: var(--sub); }
 .fids { background: var(--f-bg); border-color: var(--f-bd); color: var(--f-ink); }
 .fids-head { background: var(--f-head); border-color: var(--f-head); color: var(--f-ink); }
