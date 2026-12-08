@@ -33,7 +33,7 @@
       [f.from, f.to].forEach((c) => { if (c) { s.airports.add(c); s.airportCount[c] = (s.airportCount[c] || 0) + 1; } });
       if (f.airline) s.airlines.add(f.airline);
       if (x.delay > 0) { s.lateN++; s.lateMin += x.delay; }
-      if (x.delay != null) { if (x.delay > 15) { s.delayed++; s.delayMin += x.delay; } else if (x.delay < 0) s.early++; else s.onTime++; }
+      if (x.delay != null) { if (x.delay > 0) { s.delayed++; s.delayMin += x.delay; } else if (x.delay < 0) s.early++; else s.onTime++; }
       if (f.aircraft) s.aircraft[f.aircraft] = (s.aircraft[f.aircraft] || 0) + 1;
       const r = [f.from, f.to].join(' → '); s.routes[r] = (s.routes[r] || 0) + 1;
       if (!s.longest || x.distance > s.longest.d) s.longest = { f, d: x.distance };
