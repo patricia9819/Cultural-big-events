@@ -1602,7 +1602,34 @@ Day 2 1/18
   // 機場翻牌字卡：固定 7 格，「>」畫成箭頭
   function flaps(code) {
     const cs = [...String(code || '').toUpperCase().slice(0, 7)]; while (cs.length < 7) cs.push(' ');
-    return `<span class="flaps" aria-label="${esc(String(code || '').replace('>', ' → '))}">${cs.map((c, i) => `<i style="--d:${i * 60}ms">${c === '>' ? '→' : c === ' ' ? '&nbsp;' : esc(c)}</i>`).join('')}</span>`;
+    return `<span class="flaps" aria-label="${esc(String(code || '').replace('>', ' → '))}">${cs.map((c, i) => `<i data-c="${c === '>' ? '→' : c === ' ' ? '' : esc(c)}">${c === '>' ? '→' : c === ' ' ? '&nbsp;' : esc(c)}</i>`).join('')}</span>`;
+  }
+  // 翻牌動畫：每格先快速翻過幾個隨機字，再由左到右依序停在正確的字
+  const FLAP_CH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  function runFlaps(board) {
+    if (!board || board._run) return;
+    board._run = true;
+    const tiles = [...board.querySelectorAll('.flaps i')];
+    const rows = [...board.querySelectorAll('.flaps')];
+    let left = tiles.length;
+    tiles.forEach((t) => {
+      const row = rows.indexOf(t.parentNode), col = [...t.parentNode.children].indexOf(t);
+      const final = t.dataset.c || '';
+      let n = 5 + col * 2 + row * 3;
+      const tick = () => {
+        t.classList.remove('f'); void t.offsetWidth; t.classList.add('f');
+        if (n-- > 0) { t.textContent = FLAP_CH[Math.floor(Math.random() * FLAP_CH.length)]; setTimeout(tick, 75); }
+        else { t.innerHTML = final ? esc(final) : '&nbsp;'; if (!--left) board._run = false; }
+      };
+      tick();
+    });
+  }
+  function watchFlaps(board) {
+    if (!board) return;
+    board.onclick = () => runFlaps(board); // 點一下可以再翻一次
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver((es) => { es.forEach((e) => { if (e.isIntersecting) { runFlaps(board); io.disconnect(); } }); }, { threshold: 0.5 });
+    io.observe(board);
   }
   const meter = (frac) => `<span class="dash-meter"><i style="--w:${Math.max(0, Math.min(1, frac || 0)) * 100}%"></i></span>`;
   const EARTH = 40075;
@@ -1705,6 +1732,7 @@ Day 2 1/18
       }
       tabs.onscroll = () => { ui.ppTabsX = tabs.scrollLeft; };
     }
+    watchFlaps($('.fids'));
     Flights.drawMap($('#pp-map'), all.filter((f) => inYear(f)));
   }
   function groupByYear(fs) { const g = {}; fs.forEach((f) => { (g[f.date.slice(0, 4)] = g[f.date.slice(0, 4)] || []).push(f); }); return Object.entries(g).sort((a, b) => (a[0] < b[0] ? 1 : -1)); }

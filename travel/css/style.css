@@ -1313,3 +1313,9 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 @media (min-width: 760px) { .fids { --cw: 23px; } .fids-row { grid-template-columns: 70px calc(var(--cw) * 7 + 12px) minmax(0, 1fr); } }
 @media (max-width: 380px) { .fids { --cw: 16px; padding-left: 14px; padding-right: 14px; } .fids-row { grid-template-columns: 50px calc(var(--cw) * 7 + 12px) minmax(0, 1fr); } .fids-row em b { font-size: 13px; } }
 .fids-head b { white-space: nowrap; } @media (max-width: 380px) { .fids-head b { font-size: 16px; letter-spacing: .12em; } .fids-row.fids-cols { letter-spacing: .08em; } }
+/* 翻牌：上半片往下翻 */
+.flaps i { animation: none; overflow: hidden; }
+.fids { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.flaps i::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 50%; background: linear-gradient(var(--card), var(--surface)); border-bottom: 1px solid var(--line2); transform-origin: 50% 100%; transform: rotateX(90deg); opacity: 0; pointer-events: none; z-index: 1; }
+.flaps i.f::before { animation: flapDown .075s linear; }
+@keyframes flapDown { 0% { transform: rotateX(0); opacity: 1; } 100% { transform: rotateX(-90deg); opacity: .6; } }
