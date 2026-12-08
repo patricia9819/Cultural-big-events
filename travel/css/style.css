@@ -1407,3 +1407,17 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 .sc-delay { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #8b3c30; }
 .sc-delay input { width: 56px; font-size: 13.5px; text-align: right; }
 .sc-times[hidden] { display: none; }
+/* 延誤航班清單 */
+.delay-btn { margin-top: 14px; font-size: 15.5px; }
+.dl-sum { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; padding: 4px 2px 12px; border-bottom: 1px solid var(--line); }
+.dl-sum b { font-size: 34px; font-weight: 600; color: var(--ink); line-height: 1; }
+.dl-sum span { color: var(--ink2); font-size: 15px; }
+.dl-sum em { font-style: normal; color: var(--sub); font-size: 13.5px; margin-left: auto; }
+.dl-list { list-style: none; margin: 0; padding: 0; }
+.dl-list li + li { border-top: 1px solid var(--line); }
+.dl-list button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 2px; background: none; border: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.dl-rank { width: 20px; text-align: right; font-size: 12.5px; color: var(--sub); flex: none; }
+.dl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dl-main b { font-size: 15.5px; font-weight: 600; color: var(--ink); letter-spacing: .02em; }
+.dl-main small { font-size: 12.5px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-min { flex: none; font-size: 16px; font-weight: 600; color: #8b3c30; font-variant-numeric: tabular-nums; }
