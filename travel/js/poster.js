@@ -3,7 +3,45 @@
   const W = 1080, H = 1920;
   const FONT = "'Huninn', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif";
   const C = { ink: '#ffffff', sub: 'rgba(220,226,255,.72)', faint: 'rgba(220,226,255,.5)', panel: 'rgba(255,255,255,.07)', edge: 'rgba(255,255,255,.13)', track: 'rgba(255,255,255,.14)', pink: '#f0b7ae' };
-  const EARTH = 40075;
+  const EARTH = 40075, YEL = '#FCE395';
+
+  // 時區 → 國家（畫國旗用）
+  const TZ_CC = { 'Asia/Tokyo': 'JP', 'Asia/Shanghai': 'CN', 'Asia/Taipei': 'TW', 'Asia/Seoul': 'KR', 'Asia/Ho_Chi_Minh': 'VN', 'Asia/Bangkok': 'TH', 'Asia/Kuala_Lumpur': 'MY', 'Asia/Manila': 'PH', 'Asia/Kolkata': 'IN', 'Asia/Dubai': 'AE', 'Asia/Yangon': 'MM', 'Asia/Singapore': 'SG', 'Asia/Qatar': 'QA', 'Asia/Phnom_Penh': 'KH', 'Asia/Makassar': 'ID', 'Asia/Jakarta': 'ID', 'Asia/Macau': 'MO', 'Asia/Kathmandu': 'NP', 'Asia/Hong_Kong': 'HK', 'Asia/Colombo': 'LK', 'Asia/Vientiane': 'LA', 'Asia/Ulaanbaatar': 'MN', 'Asia/Doha': 'QA', 'Asia/Riyadh': 'SA', 'Asia/Jerusalem': 'IL', 'Asia/Karachi': 'PK', 'Asia/Dhaka': 'BD', 'Asia/Brunei': 'BN',
+    'America/Los_Angeles': 'US', 'America/New_York': 'US', 'America/Chicago': 'US', 'America/Denver': 'US', 'America/Phoenix': 'US', 'America/Anchorage': 'US', 'Pacific/Honolulu': 'US', 'Pacific/Guam': 'GU', 'America/Vancouver': 'CA', 'America/Toronto': 'CA', 'America/Sao_Paulo': 'BR', 'America/Mexico_City': 'MX', 'America/Lima': 'PE', 'America/Bogota': 'CO', 'America/Santiago': 'CL', 'America/Argentina/Buenos_Aires': 'AR',
+    'Europe/Rome': 'IT', 'Europe/Paris': 'FR', 'Europe/London': 'GB', 'Europe/Berlin': 'DE', 'Europe/Zurich': 'CH', 'Europe/Madrid': 'ES', 'Europe/Vienna': 'AT', 'Europe/Stockholm': 'SE', 'Europe/Prague': 'CZ', 'Europe/Oslo': 'NO', 'Europe/Lisbon': 'PT', 'Europe/Istanbul': 'TR', 'Europe/Helsinki': 'FI', 'Europe/Dublin': 'IE', 'Europe/Copenhagen': 'DK', 'Europe/Budapest': 'HU', 'Europe/Brussels': 'BE', 'Europe/Athens': 'GR', 'Europe/Amsterdam': 'NL', 'Europe/Warsaw': 'PL', 'Europe/Moscow': 'RU', 'Atlantic/Reykjavik': 'IS',
+    'Australia/Brisbane': 'AU', 'Australia/Sydney': 'AU', 'Australia/Perth': 'AU', 'Australia/Melbourne': 'AU', 'Australia/Adelaide': 'AU', 'Australia/Darwin': 'AU', 'Pacific/Auckland': 'NZ', 'Pacific/Palau': 'PW', 'Indian/Maldives': 'MV', 'Africa/Cairo': 'EG', 'Africa/Johannesburg': 'ZA', 'Africa/Nairobi': 'KE', 'Africa/Casablanca': 'MA' };
+  const portOf = (c) => (window.AIRPORTS && window.AIRPORTS[c]) || (window.Store && Store.state && Store.state.airports && Store.state.airports[c]) || null;
+  const ccOf = (c) => { const a = portOf(c); return a && a.tz ? TZ_CC[a.tz] || null : null; };
+  const flagEmoji = (cc) => String.fromCodePoint(...[...cc].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65));
+  let emojiOK = null;
+  function canEmojiFlag() {
+    if (emojiOK != null) return emojiOK;
+    const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d');
+    x.font = '28px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.textBaseline = 'middle'; x.fillText(flagEmoji('JP'), 0, 16);
+    const d = x.getImageData(0, 0, 32, 32).data; let red = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] > 150 && d[i + 1] < 90 && d[i + 2] < 110) red++;
+    return (emojiOK = red > 4);
+  }
+  // 航空公司 logo：讀不到（或不允許跨網域）就畫成和 App 一樣的色塊
+  const AL_COLOR = { CI: '#d98b9c', BR: '#7fa391', JX: '#b49a6c', IT: '#e3b25f', JL: '#d0766c', NH: '#6e88b5', MM: '#c98bb7', KE: '#7fa9c9', OZ: '#9b8f84', CX: '#5f9a91', SQ: '#b39b6e', TG: '#9a7fb5', '7C': '#e29a5f' };
+  function loadLogo(code) {
+    return new Promise((res) => {
+      const img = new Image(); img.crossOrigin = 'anonymous';
+      const t = setTimeout(() => res(null), 4000);
+      img.onload = () => { clearTimeout(t); res(img); }; img.onerror = () => { clearTimeout(t); res(null); };
+      img.src = `https://www.gstatic.com/flights/airline_logos/70px/${code}.png`;
+    });
+  }
+  // 小圓章堆疊：最多 max 個，超過的寫「+N」
+  function stack(ctx, items, x, cy, r, max, drawOne) {
+    const show = items.slice(0, max), stepX = r * 1.5;
+    show.forEach((it, i) => {
+      const cx = x + r + i * stepX;
+      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r + 2.5, 0, Math.PI * 2); ctx.fillStyle = '#2b3a84'; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip(); drawOne(it, cx, cy, r); ctx.restore();
+    });
+    if (items.length > max) text(ctx, `+${items.length - max}`, x + r * 2 + (show.length - 1) * stepX + 7, cy + 7, 18, C.sub);
+  }
 
   function loadWorld() {
     if (window.WORLD_MAP) return Promise.resolve();
@@ -69,15 +107,24 @@
       o.fill('evenodd');
     }));
     const data = o.getImageData(0, 0, w, h).data;
+    // 航線與機場
+    const seen = new Map(), ports = new Map();
+    flights.forEach((f) => {
+      const i = Flights.info(f); if (!i.A || !i.B || i.A.lat == null || i.B.lat == null) return;
+      [[f.from, i.A], [f.to, i.B]].forEach(([c, a]) => { if (!ports.has(c)) ports.set(c, { n: 0, a }); });
+    });
+    const hot = [...ports.values()].map((p) => [px(p.a.lon) - x, py(p.a.lat) - y]);
+    // 點陣陸地：去過的城市附近亮成淡黃色
     const step = 11, rad = 3.1;
-    ctx.fillStyle = 'rgba(255,255,255,.42)';
     for (let yy = step / 2; yy < h; yy += step) {
       for (let xx = step / 2; xx < w; xx += step) {
-        if (data[((yy | 0) * w + (xx | 0)) * 4 + 3] > 100) { ctx.beginPath(); ctx.arc(x + xx, y + yy, rad, 0, Math.PI * 2); ctx.fill(); }
+        if (data[((yy | 0) * w + (xx | 0)) * 4 + 3] <= 100) continue;
+        const near = hot.some(([hx, hy]) => (hx - xx) ** 2 + (hy - yy) ** 2 < 17 * 17);
+        ctx.fillStyle = near ? 'rgba(252,227,149,.95)' : 'rgba(255,255,255,.42)';
+        ctx.beginPath(); ctx.arc(x + xx, y + yy, near ? rad + 0.6 : rad, 0, Math.PI * 2); ctx.fill();
       }
     }
-    // 航線：白色弧線
-    const seen = new Map(), ports = new Map();
+    ports.clear();
     flights.forEach((f) => {
       const i = Flights.info(f); if (!i.A || !i.B || i.A.lat == null || i.B.lat == null) return;
       const k = [f.from, f.to].sort().join('-'); seen.set(k, (seen.get(k) || 0) + 1);
@@ -97,9 +144,9 @@
     const top = [...ports.entries()].sort((p, q) => q[1].n - p[1].n);
     top.forEach(([c, p], idx) => {
       const X = px(p.a.lon), Y = py(p.a.lat);
-      const g = ctx.createRadialGradient(X, Y, 0, X, Y, 22); g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      const g = ctx.createRadialGradient(X, Y, 0, X, Y, 22); g.addColorStop(0, 'rgba(252,227,149,.5)'); g.addColorStop(1, 'rgba(252,227,149,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, 22, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X, Y, idx < 5 ? 9 : 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = YEL; ctx.beginPath(); ctx.arc(X, Y, idx < 5 ? 9 : 6.5, 0, Math.PI * 2); ctx.fill();
     });
     // 前 4 名：引線＋標籤（像資訊圖的註解）
     // 亞洲的機場：標籤排成一列放在太平洋上，依緯度由北到南，引線不交叉；其他地區找附近空位
@@ -147,6 +194,9 @@
     await loadWorld();
     try { await Promise.all([document.fonts.load(`40px Huninn`, '飛行護照ABC0123'), document.fonts.ready]); } catch (e) {}
     const st = Flights.stats(flights);
+    const flagList = [...new Set(Object.entries(st.airportCount).sort((a, b) => b[1] - a[1]).map(([c]) => ccOf(c)).filter(Boolean))];
+    const alCodes = Object.entries(flights.reduce((o, f) => { if (f.airline) o[f.airline] = (o[f.airline] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]).map(([c]) => c);
+    const alList = await Promise.all(alCodes.slice(0, 5).map(async (c) => [c, await loadLogo(c)])); alCodes.slice(5).forEach((c) => alList.push([c, null]));
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
     // 背景：護照深藍
@@ -168,11 +218,11 @@
     }
 
     // 地圖
-    drawMap(ctx, { x: 24, y: 272, w: W - 48, h: 384 }, flights);
+    drawMap(ctx, { x: 24, y: 268, w: W - 48, h: 368 }, flights);
 
     // 總距離：環形＋大數字
     const lp = st.distance / EARTH, done = Math.floor(lp);
-    let Y = 676;
+    let Y = 652;
     panel(ctx, M, Y, W - M * 2, 196);
     ring(ctx, M + 112, Y + 98, 66, lp - done, 16, '#fff', C.track);
     text(ctx, lp.toFixed(1), M + 112, Y + 110, 40, '#fff', 'center');
@@ -187,15 +237,23 @@
     const gw = (W - M * 2 - 20 * 3) / 4;
     [['FLIGHTS', '航班', String(st.count), `長程 ${st.longHaul}`], ['TIME', '飛行時間', fmtLong(st.minutes), st.count ? `平均 ${fmtLong(Math.round(st.minutes / st.count))}` : ''], ['AIRPORTS', '機場', String(st.airports.size), ''], ['AIRLINES', '航空公司', String(st.airlines.size), '']].forEach(([en, zh, v, s2], i) => {
       const x = M + i * (gw + 20);
-      panel(ctx, x, Y, gw, 156, 24);
+      panel(ctx, x, Y, gw, 176, 24);
       text(ctx, en, x + 22, Y + 40, 18, C.sub, 'left', '', 3);
       text(ctx, zh, x + 22, Y + 66, 18, C.faint);
       text(ctx, v, x + 22, Y + 118, v.length > 5 ? 40 : 48, '#fff');
-      if (s2) text(ctx, s2, x + 22, Y + 144, 18, C.sub);
+      if (s2) text(ctx, s2, x + 22, Y + 150, 18, C.sub);
+      if (i === 2) stack(ctx, flagList, x + 20, Y + 144, 15, 4, (cc, cx, cy, r) => {
+        if (canEmojiFlag()) { ctx.fillStyle = '#fff'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); ctx.font = `${r * 2.6}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(flagEmoji(cc), cx, cy + r * 0.12); }
+        else { ctx.fillStyle = '#e2eaf3'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); text(ctx, cc, cx, cy + 5, 12, '#2d3a4b', 'center', '700'); }
+      });
+      if (i === 3) stack(ctx, alList, x + 20, Y + 144, 15, 4, ([code, img], cx, cy, r) => {
+        if (img) { ctx.fillStyle = '#fff'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); ctx.drawImage(img, cx - r * 0.82, cy - r * 0.82, r * 1.64, r * 1.64); }
+        else { ctx.fillStyle = AL_COLOR[code] || '#a9b8c9'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); text(ctx, code, cx, cy + 4.5, 11.5, '#fff', 'center', '700', -0.5); }
+      });
     });
 
     // 每年／每月航班直條
-    Y += 176;
+    Y += 196;
     panel(ctx, M, Y, W - M * 2, 252);
     let rows;
     if (year === 'all') {
@@ -260,7 +318,6 @@
     });
 
     // 頁尾
-    text(ctx, upcoming ? `＋ ${upcoming} 班即將起飛（起飛後自動計入）` : '', M, H - 44, 20, C.faint);
     text(ctx, '旅帖 TABI NOTE', W - M, H - 44, 22, C.sub, 'right', '', 4);
     return cv;
   }
