@@ -1750,7 +1750,7 @@ Day 2 1/18
   }
   function delayChip(x) {
     if (x.delay == null) return '';
-    if (x.delay > 15) return `<span class="dchip late">延誤 ${U.fmtDuration(x.delay)}</span>`;
+    if (x.delay > 0) return `<span class="dchip late">延誤 ${U.fmtDuration(x.delay)}</span>`;
     if (x.delay < 0) return `<span class="dchip early">提早 ${U.fmtDuration(-x.delay)}</span>`;
     return '<span class="dchip ok">準時</span>';
   }
@@ -1780,7 +1780,7 @@ Day 2 1/18
         <div class="fd-grid">
           <div><small>距離</small><b>${U.fmtNum(x.distance)} km</b></div>
           <div><small>飛行時間</small><b>${U.fmtDuration(x.duration)}</b></div>
-          <div><small>${x.past ? '準點' : '倒數'}</small><b>${x.past ? (x.delay == null ? '—' : x.delay > 15 ? `晚 ${x.delay} 分` : x.delay < 0 ? `早 ${-x.delay} 分` : '準時') : x.daysLeft + ' 天'}</b></div>
+          <div><small>${x.past ? (x.delay > 0 ? '延誤' : '準點') : '倒數'}</small><b>${x.past ? (x.delay == null ? '—' : x.delay > 0 ? `晚 ${x.delay} 分` : x.delay < 0 ? `早 ${-x.delay} 分` : '準時') : x.daysLeft + ' 天'}</b></div>
           <div><small>座位</small><b>${esc(f.seat || '—')}</b></div>
           <div><small>艙等</small><b>${esc(f.cabin || '—')}</b></div>
           <div><small>機型</small><b>${esc(f.aircraft || '—')}</b></div>
