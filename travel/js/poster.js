@@ -301,10 +301,10 @@
     const dx = M + hw + 20;
     panel(ctx, dx, Y, hw, PH);
     text(ctx, 'DELAY 延誤', dx + 28, Y + 46, 18, C.sub, 'left', '', 2);
-    const dh = st.delayMin >= 600 ? String(Math.round(st.delayMin / 60)) : String(+(st.delayMin / 60).toFixed(1));
+    const dh = st.lateMin >= 600 ? String(Math.round(st.lateMin / 60)) : String(+(st.lateMin / 60).toFixed(1));
     const dw = text(ctx, dh, dx + 28, Y + 128, 76, '#fff');
     text(ctx, '小時耗在延誤上', dx + 40 + dw, Y + 128, 22, '#fff');
-    text(ctx, st.delayed ? `平均晚 ${st.avgDelay} 分・共 ${st.delayed} 班` : '還沒有延誤紀錄', dx + 28, Y + 178, 20, C.pink);
+    text(ctx, st.lateN ? `晚到 ${st.lateN} 班・累計 ${fmtLong(st.lateMin)}` : '還沒有延誤紀錄', dx + 28, Y + 178, 20, C.pink);
 
     // 紀錄榜：翻牌風格
     Y += PH + 20;

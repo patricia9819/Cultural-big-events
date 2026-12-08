@@ -639,7 +639,7 @@
   function findDates(s, defYear) {
     const out = []; let m;
     const add = (i, y, mo, d) => { if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) out.push({ i, date: `${y || defYear}-${U.pad(mo)}-${U.pad(d)}` }); };
-    const r1 = /\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEPT?|OCT|NOV|DEC)[A-Z]*\.?\s+(\d{1,2})(?:ST|ND|RD|TH)?,?\s*(\d{4})?/g;
+    const r1 = /\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEPT?|OCT|NOV|DEC)[A-Z]*\.?\s*(\d{1,2})(?!\d)(?:ST|ND|RD|TH)?,?\s*(\d{4})?/g;
     while ((m = r1.exec(s))) add(m.index, m[3] && +m[3], MONTHS[m[1]], +m[2]);
     const r2 = /\b(\d{1,2})\s?(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEPT?|OCT|NOV|DEC)[A-Z]*\.?\s?(\d{4}|\d{2})?\b/g;
     while ((m = r2.exec(s))) add(m.index, m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : null, MONTHS[m[2]], +m[1]);
@@ -720,10 +720,20 @@
       let fromCity = '', toCity = '';
       const cl = lines.slice(li + 1, li + 3).find((x) => /\S\s*to\s+\S/i.test(x) && !/\d{1,2}:\d{2}/.test(x));
       if (cl) { const c = cl.replace(/^[^A-Za-z]*(?:[A-Za-z]{1,2}[^A-Za-z]+)?/, '').match(/^(.+?)\s*\bto\s+(.+)$/i) || cl.match(/^.*?([A-Z][a-z]+(?:\s[A-Z][a-z]+)*)\s*to\s+(.+)$/); if (c) { fromCity = c[1].trim(); toCity = c[2].trim(); } }
+      // 延誤清單（例：「CA 428  1h 2m  HKG-CTU  Dec 15, 2008」）：航班編號後面緊接的時長，
+      // 這種一列就是完整一筆 → 日期、航線都要在同一列，捲動時被切到一半的列就不算
+      const dm = rest.match(/^\s*(?:(\d{1,2})\s?H\s*)?(\d{1,2})\s?(?:M|RN|MIN)\b/) || rest.match(/^\s*(\d{1,2})\s?H\b()/);
+      if (dm) {
+        const d = /\b(19|20)\d{2}\b/.test(rest) ? findDates(rest, year)[0] : null;
+        if (!d) return;
+        out.push({ number: `${fl.code} ${fl.num}`, airline: fl.code, date: d.date, from: ports[0] || '', to: ports[1] || '', depTime: '', arrTime: '', fromCity: '', toCity: '', delay: (+dm[1] || 0) * 60 + (+dm[2] || 0) });
+        return;
+      }
       if (!ports.length && !date && !times.length) return; // 只有像航班編號的字，不算
       out.push({ number: `${fl.code} ${fl.num}`, airline: fl.code, date, from: ports[0] || '', to: ports[1] || '', depTime: times[0] || '', arrTime: times[1] || '', fromCity, toCity });
     });
-    return out;
+    // 這一格是延誤清單 → 其他沒讀到延誤的列多半是被切到的，不要
+    return out.some((f) => f.delay != null) ? out.filter((f) => f.delay != null) : out;
   }
   // 灰色小字在原圖上讀不到 → 轉成黑白（深色模式的截圖先反白）
   function binarize(ctx, w, h) {
@@ -754,11 +764,14 @@
       if (!prev) { if (f.date || !Object.values(found).some((x) => x.number === f.number)) { f.seen = 1; found[key] = f; } }
       else { prev.seen = (prev.seen || 1) + 1; }
       if (prev) ['date', 'from', 'to', 'depTime', 'arrTime', 'fromCity', 'toCity'].forEach((k) => { if (!prev[k] && f[k]) prev[k] = f[k]; });
+      if (prev && f.delay != null) { prev.dv = prev.dv || {}; prev.dv[f.delay] = (prev.dv[f.delay] || 0) + 1; }
+      if (!prev && f.delay != null) { f.dv = { [f.delay]: 1 }; }
     });
     async function ocr(src, w, h) {
       const s = sig(); if (!changed(s)) return; lastSig = s;
       binarize(ctx, canvas.width, canvas.height);
       const { data } = await worker.recognize(canvas);
+      if (window.__ocrLog) window.__ocrLog.push(data.text);
       let list = parseFlightLines(data.text, year);
       if (!list.length) list = parseFlightText(data.text, year);
       if (!list.length) { // 黑白化反而讀不到（例如彩色登機證）→ 用原圖再試一次
@@ -801,9 +814,9 @@
     await worker.terminate();
     // 錄影時同一班偶爾會有一格讀錯號碼（JX 306 → JX 3086）：同航空、同日期、同航線只留出現最多次的
     const groups = {};
-    Object.values(found).forEach((f) => { const g = f.date && f.from && f.to ? `${f.airline}|${f.date}|${f.from}|${f.to}` : Math.random(); (groups[g] = groups[g] || []).push(f); });
+    Object.values(found).forEach((f) => { const g = f.date && f.from && f.to ? `${f.delay != null ? '' : f.airline}|${f.date}|${f.from}|${f.to}` : Math.random(); (groups[g] = groups[g] || []).push(f); });
     const list = Object.values(groups).map((g) => g.sort((a, b) => (b.seen || 1) - (a.seen || 1) || a.number.length - b.number.length)[0]);
-    list.forEach((f) => delete f.seen);
+    list.forEach((f) => { delete f.seen; if (f.dv) f.delay = +Object.entries(f.dv).sort((a, b) => b[1] - a[1])[0][0]; delete f.dv; if (f.delay == null) delete f.delay; });
     return list.sort((a, b) => (a.date < b.date ? 1 : -1));
   }
 

@@ -25,13 +25,14 @@
   }
 
   function stats(flights) {
-    const s = { count: 0, longHaul: 0, distance: 0, minutes: 0, airports: new Set(), airlines: new Set(), delayed: 0, delayMin: 0, early: 0, onTime: 0, aircraft: {}, airportCount: {}, routes: {}, longest: null, countries: new Set() };
+    const s = { count: 0, longHaul: 0, distance: 0, minutes: 0, airports: new Set(), airlines: new Set(), delayed: 0, delayMin: 0, lateN: 0, lateMin: 0, early: 0, onTime: 0, aircraft: {}, airportCount: {}, routes: {}, longest: null, countries: new Set() };
     flights.forEach((f) => {
       const x = info(f); s.count++;
       if (x.longHaul) s.longHaul++;
       s.distance += x.distance || 0; s.minutes += x.duration || 0;
       [f.from, f.to].forEach((c) => { if (c) { s.airports.add(c); s.airportCount[c] = (s.airportCount[c] || 0) + 1; } });
       if (f.airline) s.airlines.add(f.airline);
+      if (x.delay > 0) { s.lateN++; s.lateMin += x.delay; }
       if (x.delay != null) { if (x.delay > 15) { s.delayed++; s.delayMin += x.delay; } else if (x.delay < 0) s.early++; else s.onTime++; }
       if (f.aircraft) s.aircraft[f.aircraft] = (s.aircraft[f.aircraft] || 0) + 1;
       const r = [f.from, f.to].join(' → '); s.routes[r] = (s.routes[r] || 0) + 1;
