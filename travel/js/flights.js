@@ -178,7 +178,7 @@
     return worldPolys;
   }
   const MAP_COLORS = {
-    light: { sea: '#e6edf0', land: '#fbf9f5', border: '#dcd4c6' },
+    light: { sea: '#bccbdc', land: '#f7f8fb', border: '#c5d0de' },
     dark: { sea: '#1d2024', land: '#34333a', border: '#47454d' },
   };
   function addWorld(map, el, dark) {
@@ -211,11 +211,11 @@
       if (!A || !B || A.lat == null || B.lat == null) return;
       const pts = arcPoints(A, B);
       const up = !info(f).past;
-      L.polyline(pts, { color: up ? '#E39E8C' : '#7C93B8', weight: opts.single ? 4 : 2.5, opacity: 0.9, dashArray: up ? '6 8' : null }).addTo(map);
+      L.polyline(pts, { color: up ? (dark ? '#e7a293' : '#d9897a') : (dark ? '#93a6cc' : '#46598a'), weight: opts.single ? 4 : 2.4, opacity: 0.95, dashArray: up ? '6 8' : null }).addTo(map);
       [[A, pts[0]], [B, pts[pts.length - 1]]].forEach(([ap, p]) => {
         const k = ap.iata + p[1].toFixed(0);
         if (seen[k]) return; seen[k] = 1;
-        L.circleMarker(p, { radius: opts.single ? 7 : 4.5, color: '#fff', weight: 2, fillColor: '#5B6F95', fillOpacity: 1 }).addTo(map)
+        L.circleMarker(p, { radius: opts.single ? 7 : 4.5, color: '#fff', weight: 2, fillColor: dark ? '#93a6cc' : '#2f3e6b', fillOpacity: 1 }).addTo(map)
           .bindTooltip(ap.iata, { permanent: !!opts.single || flights.length < 4, direction: 'top', className: 'ap-tip' });
       });
       bounds.push(...pts);

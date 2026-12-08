@@ -517,8 +517,9 @@ body[data-page="passport"] #view { max-width: 980px; }
 .map-card { background: var(--card); border: 1.5px solid var(--line); padding: 18px; }
 .map-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .map-head small { display: flex; align-items: center; gap: 6px; color: var(--sub); font-size: 12px; }
-.lg { display: inline-block; width: 18px; height: 0; border-top: 3px solid #7c93b8; margin-left: 6px; }
-.lg.up { border-top: 3px dashed #e39e8c; }
+.lg { display: inline-block; width: 18px; height: 0; border-top: 3px solid #46598a; margin-left: 6px; }
+.lg.up { border-top: 3px dashed var(--accent); }
+[data-theme=dark] .lg { border-top-color: #93a6cc; } [data-theme=dark] .lg.up { border-top-color: var(--accent); }
 .pp-map { height: 300px; border-radius: 18px; overflow: hidden; z-index: 0; background: var(--surface); }
 .leaflet-container { font-family: var(--font); background: var(--surface); }
 .leaflet-container .leaflet-control-attribution { background: color-mix(in srgb, var(--card) 75%, transparent); color: var(--sub); font-size: 10.5px; border-radius: 8px 0 0 0; }
