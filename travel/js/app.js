@@ -1585,17 +1585,18 @@ Day 2 1/18
   // 直條圖：rows = [{k, v, tip}]，點一下或滑過顯示數值
   function cols(rows, cls = '') {
     const max = Math.max(1, ...rows.map((r) => r.v));
-    return `<div class="dash-cols ${cls}" style="--n:${rows.length}">${rows.map((r, i) => `<button type="button" class="col${r.v ? '' : ' zero'}${i >= rows.length / 2 ? ' r' : ''}" tabindex="0" aria-label="${esc(r.tip)}"><span class="tip">${esc(r.tip)}</span><span class="cv">${r.v || ''}</span><i style="--f:${(r.v / max).toFixed(3)}"></i><small>${esc(rows.length > 7 && /^\d{4}$/.test(r.k) ? "'" + r.k.slice(2) : r.k)}</small></button>`).join('')}</div>`;
+    return `<div class="dash-cols ${cls}" style="--n:${rows.length}">${rows.map((r, i) => `<button type="button" class="col${r.v ? '' : ' zero'}${r.on ? ' sel' : ''}${i >= rows.length / 2 ? ' r' : ''}" tabindex="0" aria-label="${esc(r.tip)}"><span class="tip">${esc(r.tip)}</span><span class="cv">${r.v || ''}</span><i style="--f:${(r.v / max).toFixed(3)}"></i><small>${esc(rows.length > 7 && /^\d{4}$/.test(r.k) ? "'" + r.k.slice(2) : r.k)}</small></button>`).join('')}</div>`;
   }
   // 排行面板：圓環（前 5 名＋其他，主色深淺）＋排行清單
-  function rankPanel(title, rows, fmt, unit) {
-    if (!rows.length) return `<section class="rank-panel"><div class="rp-head"><h5>${title}</h5></div><p class="muted">尚無資料</p></section>`;
+  function rankPanel(title, rows, fmt, unit, ic = '', acc = '') {
+    const hd = `<span class="sh-ic">${Stamps.line(ic)}</span>${title}`;
+    if (!rows.length) return `<section class="rank-panel" style="--acc:${acc}"><div class="rp-head"><h5>${hd}</h5></div><p class="muted">尚無資料</p></section>`;
     const tot = rows.reduce((a, r) => a + r[1], 0), top = rows.slice(0, 5), rest = tot - top.reduce((a, r) => a + r[1], 0);
     const segs = top.map((r, i) => ({ v: r[1], cls: 'o' + (i + 1) })); if (rest) segs.push({ v: rest, cls: 'o6' });
     const pct = (v) => Math.round(v / tot * 100);
     const list = rows.slice(0, 6).map(([k, v], i) => `<li><i class="dot ${i < 5 ? 'o' + (i + 1) : 'o6'}"></i><span class="nm">${fmt(k)}</span><b>${v}<small> ${unit}</small></b><em>${pct(v)}%</em>${meter(v / rows[0][1])}</li>`).join('');
     const more = rows.length > 6 ? `<li class="more"><i class="dot o6"></i><span class="nm">其他 ${rows.length - 6} 項</span><b>${rows.slice(6).reduce((a, r) => a + r[1], 0)}<small> ${unit}</small></b></li>` : '';
-    return `<section class="rank-panel"><div class="rp-head"><h5>${title}</h5><small>${rows.length} 項・${tot} ${unit}</small></div>
+    return `<section class="rank-panel" style="--acc:${acc}"><div class="rp-head"><h5>${hd}</h5><small>${rows.length} 項・${tot} ${unit}</small></div>
       <div class="rp-top">${donut(segs, `<b>${pct(rows[0][1])}<i>%</i></b><small>第 1 名</small>`)}<div class="rp-lead"><small>最多</small><b>${fmt(rows[0][0])}</b><em>${rows[0][1]} ${unit}・佔 ${pct(rows[0][1])}%</em></div></div>
       <ul class="rank">${list}${more}</ul></section>`;
   }
@@ -1911,11 +1912,13 @@ Day 2 1/18
     const lp = loopInfo(st.distance);
     openSheet({
       title: `${ui.ppYear === 'all' ? '全部時間' : ui.ppYear + ' 年'}飛行統計`, cls: 'sheet-lg',
-      body: `<div class="dash">
+      body: `<div class="dash st-dash">
+          <h5 class="st-h" style="--acc:#7896B2"><span class="sh-ic">${Stamps.line('globe')}</span>總飛行距離</h5>
           <div class="dash-hero">
             ${ring(lp.frac, `<b>${lp.loops.toFixed(2)}</b><small>圈</small>`)}
             <div><small>總距離</small><b>${U.fmtNum(st.distance)}<i>km</i></b><em>繞地球 ${lp.loops.toFixed(2)} 圈・距第 ${lp.next} 圈還差 ${U.fmtNum(lp.left)} km</em></div>
           </div>
+          <h5 class="st-h" style="--acc:#A2B6CE"><span class="sh-ic">${Stamps.line('grid')}</span>飛行數據</h5>
           <div class="stat-tiles">
             <div><small>航班</small><b>${st.count}</b></div><div><small>飛行時間</small><b>${fmtLong(st.minutes)}</b></div>
             <div><small>長程航班</small><b>${st.longHaul}<i>${st.count ? Math.round(st.longHaul / st.count * 100) + '%' : ''}</i></b>${meter(st.count ? st.longHaul / st.count : 0)}</div>
@@ -1923,13 +1926,13 @@ Day 2 1/18
             <div><small>延誤總時數</small><b>${(st.delayMin / 60).toFixed(1)}<i>h</i></b><em>平均 ${st.avgDelay} 分</em></div>
           </div>
         </div>
-        <h5 class="sec-title">每年飛行<span class="sec-hint">點直條看距離</span></h5>${yRows.length ? `<div class="dash-panel">${cols(yRows.slice().reverse().map(([y, v]) => ({ k: y, v: v.n, tip: `${y}・${v.n} 班・${U.fmtNum(v.km)} km` })))}</div>` : '<p class="muted">尚無資料</p>'}
+        <h5 class="st-h" style="--acc:#A2B6CE"><span class="sh-ic">${Stamps.line('bars')}</span>每年飛行<span class="sec-hint">點直條看距離</span></h5>${yRows.length ? `<div class="dash-panel yr-panel">${cols(yRows.slice().reverse().map(([y, v]) => ({ k: y, on: y === ui.ppYear, v: v.n, tip: `${y}・${v.n} 班・${U.fmtNum(v.km)} km` })))}</div>` : '<p class="muted">尚無資料</p>'}
         <div class="rank-grid">
-          ${rankPanel('航空公司', count((f) => f.airline), (k) => `${k} ${esc(window.AIRLINES[k] || '')}`, '班')}
-          ${rankPanel('機場', Object.entries(st.airportCount).sort((a, b) => b[1] - a[1]), (k) => `${k} ${esc(cityOf(k))}`, '次')}
-          ${rankPanel('機型', Object.entries(st.aircraft).sort((a, b) => b[1] - a[1]), esc, '班')}
-          ${rankPanel('航線', Object.entries(st.routes).sort((a, b) => b[1] - a[1]), esc, '次')}
-          ${rankPanel('艙等', count((f) => f.cabin), esc, '班')}
+          ${rankPanel('航空公司', count((f) => f.airline), (k) => `${k} ${esc(window.AIRLINES[k] || '')}`, '班', 'plane', '#83AEAE')}
+          ${rankPanel('機場', Object.entries(st.airportCount).sort((a, b) => b[1] - a[1]), (k) => `${k} ${esc(cityOf(k))}`, '次', 'pin', '#A2B6CE')}
+          ${rankPanel('機型', Object.entries(st.aircraft).sort((a, b) => b[1] - a[1]), esc, '班', 'dep', '#B2AEC9')}
+          ${rankPanel('航線', Object.entries(st.routes).sort((a, b) => b[1] - a[1]), esc, '次', 'route', '#D4A9B6')}
+          ${rankPanel('艙等', count((f) => f.cabin), esc, '班', 'seat', '#A5BBA8')}
         </div>`,
     });
   }
