@@ -1330,3 +1330,24 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 .flaps i { color: var(--f-ink); background: linear-gradient(var(--f-top) 0 50%, var(--f-bot) 50% 100%); border-color: var(--f-tile); }
 .flaps i::after { background: var(--f-tile); }
 .flaps i::before { background: linear-gradient(var(--f-top), var(--f-bot)); border-bottom-color: var(--f-tile); }
+
+/* ===== 旅行印章與機場標誌 ===== */
+.pict { width: 1.15em; height: 1.15em; flex: none; vertical-align: -.2em; margin-right: .4em; }
+.sec-title .pict { width: 18px; height: 18px; margin-right: 0; color: var(--primary); }
+.pp-kpi small .pict, .pp-hero-txt small .pict, .pp-lbl .pict { width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; opacity: .9; }
+.stamp { display: block; width: 100%; height: auto; overflow: visible; }
+.pp-title { position: relative; }
+.pp-head-stamp { position: absolute; left: calc(100% + 10px); bottom: -2px; width: 76px; color: var(--primary); opacity: .5; transform: rotate(-11deg); pointer-events: none; }
+.passport::before { display: none; }
+.pp-stamp { position: absolute; top: -18px; right: 62px; width: 118px; color: #fff; opacity: .13; transform: rotate(14deg); pointer-events: none; }
+.pp-stamp .waves { position: absolute; width: 110px; left: 92px; top: 30px; transform: rotate(-14deg); }
+.passport > :not(.pp-stamp) { position: relative; }
+@media (max-width: 420px) { .pp-stamp { right: 44px; width: 104px; } .pp-head-stamp { width: 66px; } }
+@media (min-width: 760px) { .pp-stamp { right: 90px; width: 132px; top: -22px; } }
+.sec-title { position: relative; }
+.sec-stamp { position: absolute; right: 14px; top: -16px; width: 74px; color: var(--primary); opacity: .5; transform: rotate(-9deg); pointer-events: none; }
+.pp-stamp { right: -6px; top: -26px; }
+.pp-stamp .waves { left: -96px; top: 86px; transform: rotate(-14deg) scaleX(-1); }
+@media (max-width: 420px) { .pp-stamp { right: -12px; width: 104px; } }
+@media (min-width: 760px) { .pp-stamp { right: 40px; } .sec-stamp { right: 30px; width: 84px; } }
+@media (max-width: 759px) { .pp-stamp .waves { display: none; } }
