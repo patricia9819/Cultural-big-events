@@ -190,7 +190,7 @@
     segs.forEach((s) => { if (!s.v) return; const a1 = a0 + Math.PI * 2 * s.v / tot; ctx.beginPath(); ctx.arc(cx, cy, r, a0 + gap / 2, a1 - gap / 2); ctx.strokeStyle = s.c; ctx.stroke(); a0 = a1; });
   }
 
-  async function render({ flights, year, upcoming = 0 }) {
+  async function render({ flights, year }) {
     await loadWorld();
     try { await Promise.all([document.fonts.load(`40px Huninn`, '飛行護照ABC0123'), document.fonts.ready]); } catch (e) {}
     const st = Flights.stats(flights);
@@ -322,5 +322,5 @@
     return cv;
   }
 
-  window.Poster = { render, _map: drawMap };
+  window.Poster = { render };
 })();

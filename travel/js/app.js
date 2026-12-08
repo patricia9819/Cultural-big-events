@@ -1299,7 +1299,7 @@ Day 2 1/18
   async function buildSnapshot(t) {
     const data = shareData(t);
     const text = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.text(); };
-    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'papercity', 'paperhokkaido', 'papertainan', 'paperworld', 'wxicons', 'stamps', 'jma', 'a330', 'gusage', 'route', 'importer', 'flights', 'tripmap', 'app'];
+    const JS_FILES = ['airports', 'store', 'sync', 'illustrations', 'papercity', 'paperhokkaido', 'papertainan', 'paperworld', 'wxicons', 'stamps', 'poster', 'jma', 'a330', 'gusage', 'route', 'importer', 'flights', 'tripmap', 'app'];
     const [html, css, world, ...js] = await Promise.all([
       text('index.html'), text('css/style.css'), text('js/world.js'), ...JS_FILES.map((n) => text(`js/${n}.js`)),
     ]);
@@ -2004,12 +2004,33 @@ Day 2 1/18
     });
   }
 
-  function shareStats() {
-    const past = S().flights.filter((f) => Flights.info(f).past && (ui.ppYear === 'all' || f.date.startsWith(ui.ppYear)));
-    const st = Flights.stats(past);
-    const text = `✈️ 我的${ui.ppYear === 'all' ? '' : ui.ppYear + ' 年'}飛行護照\n航班 ${st.count} 班（長程 ${st.longHaul}）\n距離 ${U.fmtNum(st.distance)} km・繞地球 ${(st.distance / 40075).toFixed(1)} 圈\n飛行時間 ${fmtLong(st.minutes)}\n機場 ${st.airports.size}・航空公司 ${st.airlines.size}`;
-    if (navigator.share) navigator.share({ text }).catch(() => {});
-    else { navigator.clipboard && navigator.clipboard.writeText(text); toast('已複製統計文字'); }
+  // 分享：產生 9:16 飛行護照圖檔，先預覽，再用系統分享（iPhone 可存到照片）或下載
+  async function shareStats() {
+    const y = ui.ppYear;
+    const past = S().flights.filter((f) => Flights.info(f).past && (y === 'all' || f.date.startsWith(y)));
+    if (!window.Poster) { toast('分享圖元件尚未載入'); return; }
+    toast('正在產生飛行護照圖…');
+    let blob;
+    try {
+      const cv = await Poster.render({ flights: past, year: y });
+      blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
+    } catch (e) { blob = null; }
+    if (!blob) { toast('圖檔產生失敗，請再試一次'); return; }
+    const name = `tabi-note-flight-passport-${y === 'all' ? 'all-time' : y}.png`;
+    const url = URL.createObjectURL(blob);
+    const file = new File([blob], name, { type: 'image/png' });
+    const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    openSheet({
+      title: `${y === 'all' ? '全部時間' : y + ' 年'}飛行護照`, cls: 'sheet-sm poster-sheet',
+      body: `<img class="poster-preview" src="${url}" alt="飛行護照分享圖"><p class="hint">${canShare ? '按「分享」可以存到照片或傳給朋友。' : '按「下載圖檔」存成 PNG。'}手機也可以長按圖片儲存。</p>`,
+      foot: `${canShare ? '<button class="btn primary" data-poster="share">分享</button>' : ''}<button class="btn ${canShare ? '' : 'primary'}" data-poster="dl">下載圖檔</button>`,
+      onMount: (el) => {
+        const sh = el.querySelector('[data-poster="share"]');
+        if (sh) sh.onclick = () => navigator.share({ files: [file], title: '我的飛行護照' }).catch(() => {});
+        el.querySelector('[data-poster="dl"]').onclick = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+      },
+      onClose: () => setTimeout(() => URL.revokeObjectURL(url), 1000),
+    });
   }
 
   // ============ 設定 ============

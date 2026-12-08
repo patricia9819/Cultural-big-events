@@ -1401,3 +1401,6 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 /* 底部功能列：固定在畫面最下方，捲動時不跟著動（獨立圖層） */
 #view { overflow-x: clip; }
 .tabbar { transform: translate3d(-50%, 0, 0); will-change: transform; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.poster-sheet .poster-preview { display: block; width: 100%; max-width: 330px; margin: 4px auto 10px; border-radius: 16px; box-shadow: var(--shadow); aspect-ratio: 9 / 16; object-fit: cover; }
+.poster-sheet .hint { text-align: center; font-size: 13px; color: var(--sub); }
+.poster-sheet .poster-preview { width: auto; max-width: 100%; height: min(60vh, 600px); }
