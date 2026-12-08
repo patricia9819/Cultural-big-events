@@ -1698,6 +1698,7 @@ Day 2 1/18
         <div class="otp">
           <div><i class="sw s2"></i><b>${st.early}</b><small>提早抵達</small></div><div><i class="sw s1"></i><b>${st.onTime}</b><small>準時 ±15 分</small></div><div><i class="sw s3"></i><b>${st.delayed}</b><small>延誤</small></div>
         </div>
+        ${st.lateN ? `<button class="pp-btn delay-btn" data-act="delay-list">查看全部 ${st.lateN} 班延誤航班${icon('chev')}</button>` : ''}
       </section>
 
       <div class="pp-duo">
@@ -2018,6 +2019,22 @@ Day 2 1/18
     });
   }
 
+  // 延誤航班清單：晚 1 分鐘以上都算，從最久排到最短
+  function delaySheet() {
+    const y = ui.ppYear;
+    const rows = S().flights.map((f) => [f, Flights.info(f)]).filter(([f, x]) => x.past && x.delay > 0 && (y === 'all' || f.date.startsWith(y)))
+      .sort((a, b) => b[1].delay - a[1].delay || (a[0].date < b[0].date ? 1 : -1));
+    const tot = rows.reduce((a, [, x]) => a + x.delay, 0);
+    openSheet({ title: `${y === 'all' ? '全部時間' : y + ' 年'}延誤航班`, cls: 'sheet-sm delay-sheet',
+      body: `<div class="dl-sum"><b>${rows.length}</b><span>班晚到</span><em>累計 ${fmtLong(tot)}・平均 ${rows.length ? Math.round(tot / rows.length) : 0} 分</em></div>
+        <ol class="dl-list">${rows.map(([f, x], i) => `<li><button data-id="${f.id}">
+          <span class="dl-rank">${i + 1}</span>${alBadge(f.airline)}
+          <span class="dl-main"><b>${esc(f.number)}</b><small>${esc(f.from || '—')} → ${esc(f.to || '—')}・${U.fmtDots(f.date)}</small></span>
+          <span class="dl-min">${U.fmtDuration(x.delay)}</span></button></li>`).join('')}</ol>`,
+      onMount: (el) => { el.querySelector('.dl-list').onclick = (e) => { const b = e.target.closest('[data-id]'); const f = b && S().flights.find((z) => z.id === b.dataset.id); if (f) flightDetail(f); }; },
+    });
+  }
+
   // 分享：產生 9:16 飛行護照圖檔，先預覽，再用系統分享（iPhone 可存到照片）或下載
   async function shareStats() {
     const y = ui.ppYear;
@@ -2254,6 +2271,7 @@ Day 2 1/18
       case 'flight-detail': { const f = S().flights.find((x) => x.id === el.dataset.id); if (f) flightDetail(f); break; }
       case 'pp-year': ui.ppYear = el.dataset.v; renderPassport(); break;
       case 'stats': statsSheet(); break;
+      case 'delay-list': delaySheet(); break;
       case 'scan': scanSheet(); break;
       case 'share-stats': shareStats(); break;
       case 'toggle-theme': S().settings.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; Store.save(true); applyTheme(); el.innerHTML = icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon'); if (document.body.dataset.page === 'passport') renderPassport(); break;
