@@ -32,12 +32,15 @@
       im.src = (window.TABI_ASSET_BASE || '') + 'img/flags/' + cc.toLowerCase() + '.svg';
     });
   }
+  // 自備圓形 logo 的航空公司（img/airlines/），其他再試 gstatic
+  const LOCAL_LOGO = new Set(['BR', 'JX', 'CI', 'CX', 'BA', 'IT', 'JL', 'VJ', 'OZ', 'AM']);
   function loadLogo(code) {
     return new Promise((res) => {
-      const img = new Image(); img.crossOrigin = 'anonymous';
+      const img = new Image(); const local = LOCAL_LOGO.has(code); if (!local) img.crossOrigin = 'anonymous';
       const t = setTimeout(() => res(null), 4000);
       img.onload = () => { clearTimeout(t); res(img); }; img.onerror = () => { clearTimeout(t); res(null); };
-      img.src = `https://www.gstatic.com/flights/airline_logos/70px/${code}.png`;
+      img.src = local ? `${window.TABI_ASSET_BASE || ''}img/airlines/${code}.png` : `https://www.gstatic.com/flights/airline_logos/70px/${code}.png`;
+      img._full = local;
     });
   }
   // 小圓章堆疊：最多 max 個，超過的寫「+N」
@@ -258,7 +261,8 @@
         else { ctx.fillStyle = '#e2eaf3'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); text(ctx, cc, cx, cy + 5, 12, '#2d3a4b', 'center', '700'); }
       });
       if (i === 3) stack(ctx, alList, x + 20, Y + 144, 15, 4, ([code, img], cx, cy, r) => {
-        if (img) { ctx.fillStyle = '#fff'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); ctx.drawImage(img, cx - r * 0.82, cy - r * 0.82, r * 1.64, r * 1.64); }
+        if (img && img._full) ctx.drawImage(img, cx - r, cy - r, r * 2, r * 2);
+        else if (img) { ctx.fillStyle = '#fff'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); ctx.drawImage(img, cx - r * 0.82, cy - r * 0.82, r * 1.64, r * 1.64); }
         else { ctx.fillStyle = AL_COLOR[code] || '#a9b8c9'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); text(ctx, code, cx, cy + 4.5, 11.5, '#fff', 'center', '700', -0.5); }
       });
     });
