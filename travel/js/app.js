@@ -1696,7 +1696,7 @@ Day 2 1/18
           ${donut([{ v: st.onTime, cls: 's1' }, { v: st.early, cls: 's2' }, { v: st.delayed, cls: 's3' }], otpN ? `<b>${Math.round((st.onTime + st.early) / otpN * 100)}<i>%</i></b><small>準點率</small>` : '<b>—</b><small>準點率</small>')}
         </div>
         <div class="otp">
-          <div><i class="sw s2"></i><b>${st.early}</b><small>提早抵達</small></div><div><i class="sw s1"></i><b>${st.onTime}</b><small>準時 ±15 分</small></div><div><i class="sw s3"></i><b>${st.delayed}</b><small>延誤</small></div>
+          <div><i class="sw s2"></i><b>${st.early}</b><small>提早抵達</small></div><div><i class="sw s1"></i><b>${st.onTime}</b><small>準時</small></div><div><i class="sw s3"></i><b>${st.delayed}</b><small>延誤</small></div>
         </div>
         ${st.lateN ? `<button class="pp-btn delay-btn" data-act="delay-list">查看全部 ${st.lateN} 班延誤航班${icon('chev')}</button>` : ''}
       </section>
