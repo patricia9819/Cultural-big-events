@@ -1803,7 +1803,7 @@ Day 2 1/18
     });
   }
   function applyLookup(f, r) {
-    Object.entries(r).forEach(([k, v]) => { if (v != null && v !== '' && k !== 'status' && k !== 'refDate') f[k] = v; });
+    Object.entries(r).forEach(([k, v]) => { if (v != null && v !== '' && k !== 'status' && k !== 'refDate' && !(k === 'distanceKm' && f.distanceManual)) f[k] = v; });
   }
   // 查詢成功的提示；超過一年的航班說明是用哪一天的時刻表
   const lookupMsg = (r, base) => r.refDate ? `這班超過一年，已用 ${r.refDate.replace(/-/g, '/')} 的時刻表補上時間（實際起降可能不同）` : base;
@@ -1818,6 +1818,7 @@ Day 2 1/18
     f = f ? Object.assign({}, f) : Object.assign({ id: U.uid(), number: '', airline: '', date: U.todayStr(), from: '', to: '', depTime: '', arrTime: '', arrDate: '', actualDep: '', actualArr: '', delayMin: '', seat: '', cabin: '經濟艙', aircraft: '', notes: '', tripId: null }, preset);
     const apOpts = Object.values(window.AIRPORTS).concat(Object.values(S().airports)).map((a) => `<option value="${a.iata}">${esc(a.city)} ${esc(a.name)}</option>`).join('');
     const hasKey = !!S().settings.apiKey;
+    const autoKm = (!f.distanceManual && f.distanceKm) || U.haversineKm(Store.airport(f.from), Store.airport(f.to));
     openSheet({
       title: isNew ? '新增航班' : '編輯航班', cls: 'sheet-lg',
       body: `<form class="form" id="fl-form">
@@ -1837,6 +1838,7 @@ Day 2 1/18
         </details>
         <div class="row2"><label class="field"><span>座位</span><input name="seat" value="${esc(f.seat)}" placeholder="34K"></label><label class="field"><span>艙等</span><select name="cabin">${['經濟艙', '豪華經濟艙', '商務艙', '頭等艙'].map((c) => `<option ${f.cabin === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div>
         <label class="field"><span>機型</span><input name="aircraft" value="${esc(f.aircraft)}" placeholder="A350-900 / B777-300ER"></label>
+        <label class="field"><span>飛行里程（公里）</span><input name="distanceKm" type="number" min="0" inputmode="numeric" value="${f.distanceManual ? esc(f.distanceKm) : ''}" placeholder="${autoKm ? `自動計算 ${U.fmtNum(autoKm)} km，可自行修改` : '查不到機場時，請自行輸入'}"></label>
         <label class="field"><span>連結旅程</span><select name="tripId"><option value="">不連結</option>${S().trips.map((t) => `<option value="${t.id}" ${f.tripId === t.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select></label>
         <label class="field"><span>備註</span><textarea name="notes" rows="2">${esc(f.notes || '')}</textarea></label>
       </form>`,
@@ -1847,8 +1849,9 @@ Day 2 1/18
           const tmp = Object.assign({}, f, { from: fm.from.value.toUpperCase(), to: fm.to.value.toUpperCase(), date: fm.date.value, depTime: fm.depTime.value, arrTime: fm.arrTime.value });
           if (tmp.from !== f.from || tmp.to !== f.to) tmp.distanceKm = null;
           if (tmp.depTime !== f.depTime || tmp.arrTime !== f.arrTime) tmp.durationMin = null;
+          const km = +fm.distanceKm.value; if (km > 0) tmp.distanceKm = Math.round(km); else if (f.distanceManual) tmp.distanceKm = null;
           const x = Flights.info(tmp);
-          el.querySelector('#fl-calc').innerHTML = x.A && x.B ? `<span>${icon('route')}${esc(x.A.city)} → ${esc(x.B.city)}</span><span>${U.fmtNum(x.distance)} km</span><span>${U.fmtDuration(x.duration)}</span>${x.arrDate !== tmp.date ? '<span>隔日抵達</span>' : ''}` : '<span class="muted">輸入機場代碼後自動計算距離與飛行時間</span>';
+          el.querySelector('#fl-calc').innerHTML = !(x.A && x.B) && km > 0 ? `<span>${icon('route')}自行輸入</span><span>${U.fmtNum(x.distance)} km</span><span>約 ${U.fmtDuration(x.duration)}</span>` : x.A && x.B ? `<span>${icon('route')}${esc(x.A.city)} → ${esc(x.B.city)}</span><span>${U.fmtNum(x.distance)} km</span><span>${U.fmtDuration(x.duration)}</span>${x.arrDate !== tmp.date ? '<span>隔日抵達</span>' : ''}` : '<span class="muted">輸入機場代碼後自動計算距離與飛行時間</span>';
           const L = Flights.links({ number: fm.number.value, date: fm.date.value });
           el.querySelector('#fl-links').innerHTML = fm.number.value ? `<span>手動查詢：</span><a href="${L.fr24}" target="_blank" rel="noopener">Flightradar24</a><a href="${L.fa}" target="_blank" rel="noopener">FlightAware</a><a href="${L.google}" target="_blank" rel="noopener">Google</a>` : '';
         };
@@ -1876,7 +1879,10 @@ Day 2 1/18
             delayMin: fm.delayMin.value === '' ? '' : +fm.delayMin.value, seat: fm.seat.value.trim(), cabin: fm.cabin.value, aircraft: fm.aircraft.value.trim(),
             tripId: fm.tripId.value || null, notes: fm.notes.value.trim(),
           });
-          if (!keepDist) f.distanceKm = null; if (!keepDur) { f.durationMin = null; f.arrDate = ''; }
+          const km = fm.distanceKm.value.trim();
+          if (km !== '' && +km > 0) { f.distanceKm = Math.round(+km); f.distanceManual = true; }
+          else { if (f.distanceManual || !keepDist) f.distanceKm = null; delete f.distanceManual; }
+          if (!keepDur) { f.durationMin = null; f.arrDate = ''; }
           const i = S().flights.findIndex((y) => y.id === f.id);
           if (i >= 0) S().flights[i] = f; else S().flights.push(f);
           Store.save(true); close(); route(); toast('航班已儲存');
