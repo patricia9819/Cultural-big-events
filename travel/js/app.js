@@ -1569,6 +1569,31 @@ Day 2 1/18
     return c ? `<span class="al-logo" title="${esc((window.AIRLINES && window.AIRLINES[c]) || c)}"><img src="https://www.gstatic.com/flights/airline_logos/70px/${c}.png" alt="${c}" loading="lazy" onerror="this.parentNode.classList.add('nologo');this.remove()">${badge}</span>` : badge;
   };
 
+  // ---- 儀表板小元件（只用 currentColor 與既有色票）----
+  const RING_C = 2 * Math.PI * 42;
+  function ring(frac, inner, cls = '') {
+    const f = Math.max(0, Math.min(1, frac || 0));
+    return `<div class="dash-ring ${cls}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="42"/>${f > 0 ? `<circle class="val" cx="50" cy="50" r="42" stroke-dasharray="${(RING_C * f).toFixed(1)} ${RING_C.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ''}</svg><div class="dash-ring-in">${inner}</div></div>`;
+  }
+  // 圓環分段：segs = [{v, cls}]，段與段之間留 2px 間隙
+  function donut(segs, inner) {
+    const tot = segs.reduce((a, x) => a + x.v, 0);
+    let off = 0; const gap = segs.filter((x) => x.v > 0).length > 1 ? 2.2 : 0;
+    const arcs = tot ? segs.map((x) => { if (!x.v) return ''; const len = RING_C * x.v / tot; const d = `<circle class="seg ${x.cls}" cx="50" cy="50" r="42" stroke-dasharray="${Math.max(0.1, len - gap).toFixed(1)} ${RING_C.toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}" transform="rotate(-90 50 50)"/>`; off += len; return d; }).join('') : '';
+    return `<div class="dash-ring donut"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="42"/>${arcs}</svg><div class="dash-ring-in">${inner}</div></div>`;
+  }
+  // 直條圖：rows = [{k, v, tip}]，點一下或滑過顯示數值
+  function cols(rows, cls = '') {
+    const max = Math.max(1, ...rows.map((r) => r.v));
+    return `<div class="dash-cols ${cls}" style="--n:${rows.length}">${rows.map((r) => `<button type="button" class="col${r.v ? '' : ' zero'}" tabindex="0" aria-label="${esc(r.tip)}"><span class="tip">${esc(r.tip)}</span><span class="cv">${r.v || ''}</span><i style="--h:${r.v / max * 100}%"></i><small>${esc(r.k)}</small></button>`).join('')}</div>`;
+  }
+  const meter = (frac) => `<span class="dash-meter"><i style="--w:${Math.max(0, Math.min(1, frac || 0)) * 100}%"></i></span>`;
+  const EARTH = 40075;
+  function loopInfo(km) {
+    const loops = km / EARTH, done = Math.floor(loops);
+    return { loops, frac: loops - done, next: done + 1, left: Math.round((done + 1) * EARTH - km) };
+  }
+
   function renderPassport() {
     // 重畫前記住年份列滑到哪裡，重畫後放回去，不要跳回最前面
     const oldTabs = $('.year-tabs'); if (oldTabs) ui.ppTabsX = oldTabs.scrollLeft;
@@ -1583,6 +1608,10 @@ Day 2 1/18
     const st = Flights.stats(sel);
     const upSel = upcoming.filter(inYear).length;
     const label = ui.ppYear === 'all' ? 'ALL-TIME' : ui.ppYear;
+    const lp = loopInfo(st.distance);
+    const otpN = st.early + st.onTime + st.delayed;
+    const acRows = Object.entries(st.aircraft).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const trend = trendRows(sel, ui.ppYear);
     $('#view').innerHTML = `
       <header class="page-head">
         <div><p class="eyebrow">FLIGHT PASSPORT</p><h1>飛行護照</h1></div>
@@ -1598,33 +1627,44 @@ Day 2 1/18
 
       <section class="pp-card passport">
         <div class="pp-card-head"><div><h3>${label} 飛行護照</h3><p class="pp-sub">${icon('passport')}PASSPORT・護照・パスポート</p></div><button class="icon-btn glass" data-act="share-stats" aria-label="分享">${icon('share')}</button></div>
-        <div class="pp-grid">
-          <div class="pp-stat"><small>FLIGHTS 航班</small><b>${st.count}</b><em>${st.longHaul} 長程</em></div>
-          <div class="pp-stat wide"><small>DISTANCE 距離</small><b>${U.fmtNum(st.distance)}<i> km</i></b><em>繞地球 ${(st.distance / 40075).toFixed(1)} 圈</em></div>
-          <div class="pp-stat"><small>FLIGHT TIME</small><b>${fmtLong(st.minutes)}</b></div>
-          <div class="pp-stat"><small>AIRPORTS</small><b>${st.airports.size}</b></div>
-          <div class="pp-stat"><small>AIRLINES</small><b>${st.airlines.size}</b></div>
+        <div class="pp-dash">
+          <div class="pp-hero">
+            ${ring(lp.frac, `<b>${lp.loops.toFixed(1)}</b><small>圈</small>`, 'on-dark')}
+            <div class="pp-hero-txt"><small>DISTANCE 總距離</small><b>${U.fmtNum(st.distance)}<i> km</i></b><em>距第 ${lp.next} 圈還差 ${U.fmtNum(lp.left)} km</em></div>
+          </div>
+          <div class="pp-kpis">
+            <div class="pp-kpi"><small>FLIGHTS 航班</small><b>${st.count}</b><em>長程 ${st.longHaul}</em>${meter(st.count ? st.longHaul / st.count : 0)}</div>
+            <div class="pp-kpi"><small>FLIGHT TIME 飛行</small><b>${fmtLong(st.minutes)}</b><em>平均每班 ${st.count ? fmtLong(Math.round(st.minutes / st.count)) : '—'}</em></div>
+            <div class="pp-kpi"><small>AIRPORTS 機場</small><b>${st.airports.size}</b></div>
+            <div class="pp-kpi"><small>AIRLINES 航空</small><b>${st.airlines.size}</b></div>
+          </div>
+          ${sel.length ? `<div class="pp-chart"><div class="pp-chart-h"><small>${ui.ppYear === 'all' ? 'BY YEAR 每年航班' : 'BY MONTH 每月航班'}</small><small>${sel.length} 班</small></div>${cols(trend, 'on-dark')}</div>` : ''}
         </div>
         ${upSel ? `<p class="pp-note">＋ ${upSel} 班即將起飛（起飛後自動計入）</p>` : ''}
         <button class="pp-btn" data-act="stats">完整飛行統計${icon('chev')}</button>
       </section>
 
       <section class="pp-card delay">
-        <div class="pp-card-head"><div><b class="pp-huge">${st.delayMin >= 600 ? Math.round(st.delayMin / 60) : +(st.delayMin / 60).toFixed(1)}</b><h3>小時耗在延誤上</h3><p class="pp-sub2">${st.delayed ? `延誤航班平均晚 ${st.avgDelay} 分鐘・共 ${st.delayed} 班` : '還沒有延誤紀錄，太幸運了'}</p></div></div>
+        <div class="delay-top">
+          <div><small class="pp-lbl">DELAY 延誤</small><b class="pp-huge">${st.delayMin >= 600 ? Math.round(st.delayMin / 60) : +(st.delayMin / 60).toFixed(1)}</b><h3>小時耗在延誤上</h3><p class="pp-sub2">${st.delayed ? `延誤航班平均晚 ${st.avgDelay} 分鐘・共 ${st.delayed} 班` : '還沒有延誤紀錄，太幸運了'}</p></div>
+          ${donut([{ v: st.onTime, cls: 's1' }, { v: st.early, cls: 's2' }, { v: st.delayed, cls: 's3' }], otpN ? `<b>${Math.round((st.onTime + st.early) / otpN * 100)}<i>%</i></b><small>準點率</small>` : '<b>—</b><small>準點率</small>')}
+        </div>
         <div class="otp">
-          <div><b>${st.early}</b><small>提早抵達</small></div><div><b>${st.onTime}</b><small>準時（15 分內）</small></div><div><b>${st.delayed}</b><small>延誤</small></div>
+          <div><i class="sw s2"></i><b>${st.early}</b><small>提早抵達</small></div><div><i class="sw s1"></i><b>${st.onTime}</b><small>準時 ±15 分</small></div><div><i class="sw s3"></i><b>${st.delayed}</b><small>延誤</small></div>
         </div>
       </section>
 
       <div class="pp-duo">
         <section class="pp-card aircraft">
+          <small class="pp-lbl">AIRCRAFT 機型</small>
           <h3>最常搭的機型</h3><b class="pp-big">${st.topAircraft ? esc(st.topAircraft[0]) : '—'}</b><small>${st.topAircraft ? st.topAircraft[1] + ' 班' : '新增航班時填入機型'}</small>
+          ${acRows.length > 1 ? `<ul class="ac-rank">${acRows.map(([k, v], i) => `<li><span class="rk">${i + 1}</span><span class="nm">${esc(k)}</span>${meter(v / acRows[0][1])}<b>${v}</b></li>`).join('')}</ul>` : ''}
           <div class="pp-plane-wrap">${window.A330_SVG || ''}</div>
         </section>
         <section class="pp-card mini-stats">
-          <div><small>最常去的機場</small><b>${st.topAirport ? `${st.topAirport[0]}` : '—'}</b><em>${st.topAirport ? `${esc(cityOf(st.topAirport[0]))}・${st.topAirport[1]} 次` : ''}</em></div>
-          <div><small>最長航程</small><b>${st.longest ? `${st.longest.f.from} → ${st.longest.f.to}` : '—'}</b><em>${st.longest ? U.fmtNum(st.longest.d) + ' km' : ''}</em></div>
-          <div><small>最常飛航線</small><b>${st.topRoute ? esc(st.topRoute[0]) : '—'}</b><em>${st.topRoute ? st.topRoute[1] + ' 次' : ''}</em></div>
+          <div><small>最常去的機場</small><b>${st.topAirport ? `${st.topAirport[0]}` : '—'}</b><em>${st.topAirport ? `${esc(cityOf(st.topAirport[0]))}・${st.topAirport[1]} 次・佔起降 ${Math.round(st.topAirport[1] / (st.count * 2) * 100)}%` : ''}</em>${meter(st.topAirport ? st.topAirport[1] / (st.count * 2) : 0)}</div>
+          <div><small>最長航程</small><b>${st.longest ? `${st.longest.f.from} → ${st.longest.f.to}` : '—'}</b><em>${st.longest ? `${U.fmtNum(st.longest.d)} km・地球半圈的 ${Math.round(st.longest.d / (EARTH / 2) * 100)}%` : ''}</em>${meter(st.longest ? st.longest.d / (EARTH / 2) : 0)}</div>
+          <div><small>最常飛航線</small><b>${st.topRoute ? esc(st.topRoute[0]) : '—'}</b><em>${st.topRoute ? `${st.topRoute[1]} 次・佔航班 ${Math.round(st.topRoute[1] / st.count * 100)}%` : ''}</em>${meter(st.topRoute ? st.topRoute[1] / st.count : 0)}</div>
         </section>
       </div>
 
@@ -1796,23 +1836,47 @@ Day 2 1/18
   }
 
   // 完整統計
+  // 全部時間：每年；單一年：1–12 月
+  function trendRows(fl, year) {
+    if (year === 'all') {
+      const ys = fl.map((f) => +f.date.slice(0, 4)); if (!ys.length) return [];
+      const lo = Math.min(...ys), hi = Math.max(...ys), out = [];
+      for (let y = Math.max(lo, hi - 11); y <= hi; y++) {
+        const fs = fl.filter((f) => +f.date.slice(0, 4) === y), km = fs.reduce((a, f) => a + (Flights.info(f).distance || 0), 0);
+        out.push({ k: String(y), v: fs.length, tip: `${y}・${fs.length} 班・${U.fmtNum(km)} km` });
+      }
+      return out;
+    }
+    return Array.from({ length: 12 }, (_, i) => {
+      const fs = fl.filter((f) => +f.date.slice(5, 7) === i + 1), km = fs.reduce((a, f) => a + (Flights.info(f).distance || 0), 0);
+      return { k: String(i + 1), v: fs.length, tip: `${i + 1} 月・${fs.length} 班・${U.fmtNum(km)} km` };
+    });
+  }
   function statsSheet() {
     const past = S().flights.filter((f) => Flights.info(f).past);
     const inYear = (f) => ui.ppYear === 'all' || f.date.startsWith(ui.ppYear);
     const sel = past.filter(inYear);
     const st = Flights.stats(sel);
     const count = (fn) => { const o = {}; sel.forEach((f) => { const k = fn(f); if (k) o[k] = (o[k] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
-    const bars = (rows, fmt = (k) => k, unit = '班') => { const max = rows[0] ? rows[0][1] : 1; return rows.length ? `<ul class="bars">${rows.slice(0, 8).map(([k, v]) => `<li><span>${fmt(k)}</span><i style="--w:${v / max * 100}%"></i><b>${typeof v === 'number' && v > 999 ? U.fmtNum(v) : v} ${unit}</b></li>`).join('')}</ul>` : '<p class="muted">尚無資料</p>'; };
+    const bars = (rows, fmt = (k) => k, unit = '班') => { const max = rows[0] ? rows[0][1] : 1; return rows.length ? `<ul class="bars">${rows.slice(0, 8).map(([k, v], i) => `<li><em>${i + 1}</em><span>${fmt(k)}</span><i style="--w:${v / max * 100}%"></i><b>${typeof v === 'number' && v > 999 ? U.fmtNum(v) : v} ${unit}</b></li>`).join('')}</ul>` : '<p class="muted">尚無資料</p>'; };
     const byYear = {}; past.forEach((f) => { const y = f.date.slice(0, 4); byYear[y] = byYear[y] || { n: 0, km: 0 }; byYear[y].n++; byYear[y].km += Flights.info(f).distance; });
     const yRows = Object.entries(byYear).sort((a, b) => (a[0] < b[0] ? 1 : -1));
+    const lp = loopInfo(st.distance);
     openSheet({
       title: `${ui.ppYear === 'all' ? '全部時間' : ui.ppYear + ' 年'}飛行統計`, cls: 'sheet-lg',
-      body: `<div class="stat-tiles">
-          <div><small>航班</small><b>${st.count}</b></div><div><small>總距離</small><b>${U.fmtNum(st.distance)}<i>km</i></b></div><div><small>飛行時間</small><b>${fmtLong(st.minutes)}</b></div>
-          <div><small>長程航班</small><b>${st.longHaul}</b></div><div><small>機場</small><b>${st.airports.size}</b></div><div><small>航空公司</small><b>${st.airlines.size}</b></div>
-          <div><small>延誤總時數</small><b>${(st.delayMin / 60).toFixed(1)}<i>h</i></b></div><div><small>平均延誤</small><b>${st.avgDelay}<i>分</i></b></div><div><small>繞地球</small><b>${(st.distance / 40075).toFixed(2)}<i>圈</i></b></div>
+      body: `<div class="dash">
+          <div class="dash-hero">
+            ${ring(lp.frac, `<b>${lp.loops.toFixed(2)}</b><small>圈</small>`)}
+            <div><small>總距離</small><b>${U.fmtNum(st.distance)}<i>km</i></b><em>繞地球 ${lp.loops.toFixed(2)} 圈・距第 ${lp.next} 圈還差 ${U.fmtNum(lp.left)} km</em></div>
+          </div>
+          <div class="stat-tiles">
+            <div><small>航班</small><b>${st.count}</b></div><div><small>飛行時間</small><b>${fmtLong(st.minutes)}</b></div>
+            <div><small>長程航班</small><b>${st.longHaul}<i>${st.count ? Math.round(st.longHaul / st.count * 100) + '%' : ''}</i></b>${meter(st.count ? st.longHaul / st.count : 0)}</div>
+            <div><small>機場</small><b>${st.airports.size}</b></div><div><small>航空公司</small><b>${st.airlines.size}</b></div>
+            <div><small>延誤總時數</small><b>${(st.delayMin / 60).toFixed(1)}<i>h</i></b><em>平均 ${st.avgDelay} 分</em></div>
+          </div>
         </div>
-        <h5 class="sec-title">每年飛行</h5>${yRows.length ? `<ul class="bars">${yRows.map(([y, v]) => `<li><span>${y}</span><i style="--w:${v.km / Math.max(...yRows.map((r) => r[1].km)) * 100}%"></i><b>${v.n} 班・${U.fmtNum(v.km)} km</b></li>`).join('')}</ul>` : '<p class="muted">尚無資料</p>'}
+        <h5 class="sec-title">每年飛行<span class="sec-hint">點直條看距離</span></h5>${yRows.length ? `<div class="dash-panel">${cols(yRows.slice().reverse().map(([y, v]) => ({ k: y, v: v.n, tip: `${y}・${v.n} 班・${U.fmtNum(v.km)} km` })))}</div>` : '<p class="muted">尚無資料</p>'}
         <h5 class="sec-title">航空公司</h5>${bars(count((f) => f.airline), (k) => `${k} ${esc(window.AIRLINES[k] || '')}`)}
         <h5 class="sec-title">機場</h5>${bars(Object.entries(st.airportCount).sort((a, b) => b[1] - a[1]), (k) => `${k} ${esc(cityOf(k))}`, '次')}
         <h5 class="sec-title">機型</h5>${bars(Object.entries(st.aircraft).sort((a, b) => b[1] - a[1]), esc)}
