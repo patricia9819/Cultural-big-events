@@ -23,7 +23,7 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html { -webkit-text-size-adjust: 100%; touch-action: pan-x pan-y; overflow-x: hidden; }
+html { -webkit-text-size-adjust: 100%; touch-action: pan-x pan-y; }
 /* 固定寬度：不能縮放，也不會左右晃動 */
 body { overflow-x: clip; max-width: 100vw; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.6; letter-spacing: .02em; transition: background .3s, color .3s; overscroll-behavior-y: none; }
@@ -1398,3 +1398,6 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 .st-dash .stat-tiles div:nth-child(3n+3) { --t: #D4A9B6; }
 .st-dash .stat-tiles div:nth-child(-n+3) { background: color-mix(in srgb, var(--t) 30%, var(--card)); }
 .st-dash .stat-tiles div:nth-child(n+4) { background: color-mix(in srgb, var(--t) 15%, var(--card)); }
+/* 底部功能列：固定在畫面最下方，捲動時不跟著動（獨立圖層） */
+#view { overflow-x: clip; }
+.tabbar { transform: translate3d(-50%, 0, 0); will-change: transform; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
