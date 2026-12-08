@@ -1351,3 +1351,44 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 @media (max-width: 420px) { .pp-stamp { right: -12px; width: 104px; } }
 @media (min-width: 760px) { .pp-stamp { right: 40px; } .sec-stamp { right: 30px; width: 84px; } }
 @media (max-width: 759px) { .pp-stamp .waves { display: none; } }
+
+/* ===== 完整飛行統計：分區配色 ===== */
+.st-h { display: flex; align-items: center; gap: 10px; font-size: 15px; letter-spacing: .1em; color: var(--ink2); margin: 14px 0 10px; }
+.st-dash .st-h:first-child { margin-top: 2px; }
+.sh-ic { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 11px; background: color-mix(in srgb, var(--acc) 16%, var(--card)); border: 1px solid color-mix(in srgb, var(--acc) 30%, var(--card)); color: var(--acc); }
+.sh-ic .lic { width: 20px; height: 20px; }
+.rp-head h5 { display: flex; align-items: center; gap: 10px; }
+.st-dash { --num: #2d3a4b; }
+[data-theme="dark"] .st-dash { --num: var(--ink); }
+.st-dash .dash-hero { background: color-mix(in srgb, #7896B2 13%, var(--card)); }
+.st-dash .dash-hero .dash-ring { color: #7896B2; }
+.st-dash .dash-hero b, .st-dash .stat-tiles b, .st-dash .dash-ring-in b { color: var(--num); }
+.st-dash .stat-tiles div { --t: #A2B6CE; background: color-mix(in srgb, var(--t) 20%, var(--card)); }
+.st-dash .stat-tiles div:nth-child(4n+2) { --t: #A5BBA8; }
+.st-dash .stat-tiles div:nth-child(4n+3) { --t: #B2AEC9; }
+.st-dash .stat-tiles div:nth-child(4n+4) { --t: #D4A9B6; }
+.st-dash .stat-tiles .dash-meter { background: color-mix(in srgb, var(--t) 35%, var(--card)); }
+.st-dash .stat-tiles .dash-meter i { background: color-mix(in srgb, var(--t) 70%, #2d3a4b); }
+.yr-panel { background: var(--card); border: 1px solid var(--line); }
+.yr-panel .dash-cols .col i { background: #A2B6CE; }
+.yr-panel .dash-cols .col.sel i, .yr-panel .dash-cols .col:is(:hover, :focus) i { background: #7896B2; }
+.yr-panel .dash-cols .col.zero i { background: var(--line); }
+.rank-panel { --acc: #A2B6CE; background: color-mix(in srgb, var(--acc) 9%, var(--card)); border: 1px solid color-mix(in srgb, var(--acc) 22%, var(--card)); }
+.rank-panel .dash-ring { color: var(--acc); }
+.rank-panel .dash-ring-in b { color: var(--num, var(--ink)); }
+.rank-panel .dash-ring .seg.o1, .rank-panel .dot.o1 { stroke: var(--acc); background: var(--acc); }
+.rank-panel .dash-ring .seg.o2, .rank-panel .dot.o2 { stroke: color-mix(in srgb, var(--acc) 76%, var(--card)); background: color-mix(in srgb, var(--acc) 76%, var(--card)); }
+.rank-panel .dash-ring .seg.o3, .rank-panel .dot.o3 { stroke: color-mix(in srgb, var(--acc) 56%, var(--card)); background: color-mix(in srgb, var(--acc) 56%, var(--card)); }
+.rank-panel .dash-ring .seg.o4, .rank-panel .dot.o4 { stroke: color-mix(in srgb, var(--acc) 40%, var(--card)); background: color-mix(in srgb, var(--acc) 40%, var(--card)); }
+.rank-panel .dash-ring .seg.o5, .rank-panel .dot.o5 { stroke: color-mix(in srgb, var(--acc) 26%, var(--card)); background: color-mix(in srgb, var(--acc) 26%, var(--card)); }
+.rank-panel .dash-ring .seg.o6, .rank-panel .dot.o6 { stroke: var(--line); background: var(--line); }
+.rank-panel .dash-meter { background: color-mix(in srgb, var(--acc) 18%, var(--card)); }
+.rank-panel .dash-meter i { background: var(--acc); }
+.rank-panel .rank li { border-top-color: color-mix(in srgb, var(--acc) 20%, var(--card)); }
+.rank-panel .rp-lead b, .rank-panel .rank b { color: #2d3a4b; }
+[data-theme="dark"] .rank-panel .rp-lead b, [data-theme="dark"] .rank-panel .rank b { color: var(--ink); }
+.st-dash .dash-hero { background: color-mix(in srgb, #7896B2 18%, var(--card)); }
+.st-dash .stat-tiles div { background: color-mix(in srgb, var(--t) 30%, var(--card)); }
+.rank-panel { background: color-mix(in srgb, var(--acc) 13%, var(--card)); border-color: color-mix(in srgb, var(--acc) 30%, var(--card)); }
+.sh-ic { background: color-mix(in srgb, var(--acc) 20%, var(--card)); border-color: color-mix(in srgb, var(--acc) 40%, var(--card)); }
+.sh-ic .lic { stroke-width: 1.9; }

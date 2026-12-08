@@ -56,5 +56,18 @@
   };
   const pict = (k, cls = '') => `<svg class="pict ${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${P[k] || ''}</svg>`;
 
-  window.Stamps = { circle, oval, waves, pict };
+  // 線條小圖（統計頁區塊標題用）
+  const L = {
+    globe: '<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.6" ry="8.5"/><path d="M3.5 12h17"/>',
+    grid: '<circle cx="8" cy="8" r="2.8"/><circle cx="16" cy="8" r="2.8"/><circle cx="8" cy="16" r="2.8"/><circle cx="16" cy="16" r="2.8"/>',
+    bars: '<path d="M6 19v-6M12 19V6M18 19v-9"/>',
+    plane: '<path d="M10.2 20.5l1.6-6.3-4.6-1.4-2 2.2H3.6l1.5-3.6-1.5-3.6h1.6l2 2.2 4.6-1.4-1.6-6.3h1.8l3.6 6.9 4.3-.1a1.8 1.8 0 010 3.6l-4.3-.1-3.6 6.9z" transform="rotate(-40 12 12)"/>',
+    pin: '<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0113 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
+    dep: '<path d="M3.5 19.5h11"/><path d="M4.5 13.2l2 2.3c.4.4 1 .5 1.5.3l11.6-5a1.7 1.7 0 00-1.3-3.1l-3.6 1.4-5.6-3.4-1.8.7 3.4 4.3-3.4 1.4-2.2-1.4-1.6.6z"/>',
+    route: '<circle cx="6" cy="17.5" r="2.5"/><circle cx="18" cy="6.5" r="2.5"/><circle cx="12" cy="12" r="2.2"/><path d="M7.8 15.7l2.6-2.2M13.7 10.4l2.5-2.1"/>',
+    seat: '<path d="M6 11V8a3 3 0 013-3h6a3 3 0 013 3v3"/><path d="M4 12.5a1.5 1.5 0 013 0V15h10v-2.5a1.5 1.5 0 013 0V18H4z"/><path d="M6 18v2M18 18v2"/>',
+  };
+  const line = (k) => `<svg class="lic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${L[k] || ''}</svg>`;
+
+  window.Stamps = { circle, oval, waves, pict, line };
 })();
