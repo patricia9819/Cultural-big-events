@@ -1599,6 +1599,11 @@ Day 2 1/18
       <div class="rp-top">${donut(segs, `<b>${pct(rows[0][1])}<i>%</i></b><small>第 1 名</small>`)}<div class="rp-lead"><small>最多</small><b>${fmt(rows[0][0])}</b><em>${rows[0][1]} ${unit}・佔 ${pct(rows[0][1])}%</em></div></div>
       <ul class="rank">${list}${more}</ul></section>`;
   }
+  // 機場翻牌字卡：固定 7 格，「>」畫成箭頭
+  function flaps(code) {
+    const cs = [...String(code || '').toUpperCase().slice(0, 7)]; while (cs.length < 7) cs.push(' ');
+    return `<span class="flaps" aria-label="${esc(String(code || '').replace('>', ' → '))}">${cs.map((c, i) => `<i style="--d:${i * 60}ms">${c === '>' ? '→' : c === ' ' ? '&nbsp;' : esc(c)}</i>`).join('')}</span>`;
+  }
   const meter = (frac) => `<span class="dash-meter"><i style="--w:${Math.max(0, Math.min(1, frac || 0)) * 100}%"></i></span>`;
   const EARTH = 40075;
   function loopInfo(km) {
@@ -1673,10 +1678,12 @@ Day 2 1/18
           ${acRows.length > 1 ? `<ul class="ac-rank">${acRows.map(([k, v], i) => `<li><span class="rk">${i + 1}</span><span class="nm">${esc(k)}</span>${meter(v / acRows[0][1])}<b>${v}</b></li>`).join('')}</ul>` : ''}
           <div class="pp-plane-wrap">${window.A330_SVG || ''}</div>
         </section>
-        <section class="pp-card mini-stats">
-          <div><small>最常去的機場</small><b>${st.topAirport ? `${st.topAirport[0]}` : '—'}</b><em>${st.topAirport ? `${esc(cityOf(st.topAirport[0]))}・${st.topAirport[1]} 次・佔起降 ${Math.round(st.topAirport[1] / (st.count * 2) * 100)}%` : ''}</em>${meter(st.topAirport ? st.topAirport[1] / (st.count * 2) : 0)}</div>
-          <div><small>最長航程</small><b>${st.longest ? `${st.longest.f.from} → ${st.longest.f.to}` : '—'}</b><em>${st.longest ? `${U.fmtNum(st.longest.d)} km・地球半圈的 ${Math.round(st.longest.d / (EARTH / 2) * 100)}%` : ''}</em>${meter(st.longest ? st.longest.d / (EARTH / 2) : 0)}</div>
-          <div><small>最常飛航線</small><b>${st.topRoute ? esc(st.topRoute[0]) : '—'}</b><em>${st.topRoute ? `${st.topRoute[1]} 次・佔航班 ${Math.round(st.topRoute[1] / st.count * 100)}%` : ''}</em>${meter(st.topRoute ? st.topRoute[1] / st.count : 0)}</div>
+        <section class="pp-card fids">
+          <div class="fids-head">${icon('plane')}<b>MY RECORDS</b>${icon('plane', 'flip')}</div>
+          <div class="fids-row fids-cols"><span>RECORD</span><span>CODE</span><span>INFO</span></div>
+          <div class="fids-row"><small>常去機場</small>${flaps(st.topAirport ? st.topAirport[0] : '')}<em>${st.topAirport ? `<b>${st.topAirport[1]} 次</b>${esc(cityOf(st.topAirport[0]))}・起降 ${Math.round(st.topAirport[1] / (st.count * 2) * 100)}%` : '—'}</em></div>
+          <div class="fids-row"><small>最長航程</small>${flaps(st.longest ? `${st.longest.f.from}>${st.longest.f.to}` : '')}<em>${st.longest ? `<b>${U.fmtNum(st.longest.d)} km</b>地球半圈 ${Math.round(st.longest.d / (EARTH / 2) * 100)}%` : '—'}</em></div>
+          <div class="fids-row"><small>常飛航線</small>${flaps(st.topRoute ? st.topRoute[0].replace(' → ', '>') : '')}<em>${st.topRoute ? `<b>${st.topRoute[1]} 次</b>佔航班 ${Math.round(st.topRoute[1] / st.count * 100)}%` : '—'}</em></div>
         </section>
       </div>
 
