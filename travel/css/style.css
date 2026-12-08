@@ -1282,3 +1282,34 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 .dash-cols .tip { visibility: hidden; }
 .dash-cols .col:is(:hover, :focus) .tip { visibility: visible; }
 .dash-panel, .pp-chart { overflow-x: clip; }
+
+/* 機場翻牌資訊表（白色系） */
+.fids { background: var(--card); border: 1.5px solid var(--line); padding: 16px 16px 12px; }
+.fids-head { display: flex; align-items: center; justify-content: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; margin-bottom: 12px; color: var(--ink); }
+.fids-head b { font-size: 20px; letter-spacing: .18em; font-weight: 700; }
+.fids-head .ico { width: 22px; height: 22px; }
+.fids-head .ico.flip { transform: scaleX(-1); }
+.fids-row { display: grid; grid-template-columns: 58px auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.fids-row.fids-cols { border-top: 0; padding: 0 0 6px; font-size: 10.5px; letter-spacing: .16em; color: var(--sub); }
+.fids-row > small { font-size: 12px; color: var(--ink2); letter-spacing: .04em; line-height: 1.3; }
+.fids-row em { font-style: normal; font-size: 11.5px; color: var(--sub); line-height: 1.35; min-width: 0; }
+.fids-row em b { display: block; font-size: 14.5px; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.flaps { display: flex; gap: 2px; perspective: 300px; }
+.flaps i { position: relative; width: 19px; height: 28px; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 16px; color: var(--ink); border-radius: 4px; background: linear-gradient(var(--card) 0 50%, var(--surface) 50% 100%); border: 1px solid var(--line2); box-shadow: 0 1px 2px rgba(58, 56, 54, .08); font-variant-numeric: tabular-nums; animation: flapIn .5s calc(var(--d) + .1s) both cubic-bezier(.3, 1.4, .6, 1); transform-origin: 50% 50%; }
+.flaps i::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line2); }
+@keyframes flapIn { 0% { transform: rotateX(90deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .flaps i { animation: none; } }
+@media (min-width: 760px) {
+  .fids { padding: 18px 20px 14px; }
+  .fids-row { grid-template-columns: 70px auto minmax(0, 1fr); gap: 14px; padding: 11px 0; }
+  .flaps i { width: 23px; height: 32px; font-size: 18px; }
+  .fids-row em b { font-size: 16px; }
+}
+@media (max-width: 380px) { .flaps i { width: 16px; height: 25px; font-size: 14px; } .fids-row { gap: 7px; grid-template-columns: 50px auto minmax(0, 1fr); } }
+.fids { --cw: 19px; display: flex; flex-direction: column; }
+.fids-row { grid-template-columns: 58px calc(var(--cw) * 7 + 12px) minmax(0, 1fr); }
+.fids-row:not(.fids-cols) { flex: 1; }
+.flaps i { width: var(--cw); box-sizing: border-box; }
+@media (min-width: 760px) { .fids { --cw: 23px; } .fids-row { grid-template-columns: 70px calc(var(--cw) * 7 + 12px) minmax(0, 1fr); } }
+@media (max-width: 380px) { .fids { --cw: 16px; padding-left: 14px; padding-right: 14px; } .fids-row { grid-template-columns: 50px calc(var(--cw) * 7 + 12px) minmax(0, 1fr); } .fids-row em b { font-size: 13px; } }
+.fids-head b { white-space: nowrap; } @media (max-width: 380px) { .fids-head b { font-size: 16px; letter-spacing: .12em; } .fids-row.fids-cols { letter-spacing: .08em; } }
