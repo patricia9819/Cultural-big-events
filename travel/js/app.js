@@ -1656,7 +1656,7 @@ Day 2 1/18
     const lp = loopInfo(st.distance);
     const otpN = st.early + st.onTime + st.delayed;
     const acRows = Object.entries(st.aircraft).sort((a, b) => b[1] - a[1]).slice(0, 4);
-    const trend = trendRows(sel, ui.ppYear);
+    const trend = trendRows(sel, ui.ppYear, true);
     $('#view').innerHTML = `
       <header class="page-head">
         <div class="pp-title"><p class="eyebrow">FLIGHT PASSPORT</p><h1>飛行護照</h1></div>
@@ -1684,7 +1684,7 @@ Day 2 1/18
             <div class="pp-kpi"><small>${Stamps.pict('tower')}AIRPORTS 機場</small><b>${st.airports.size}</b></div>
             <div class="pp-kpi"><small>${Stamps.pict('tail')}AIRLINES 航空</small><b>${st.airlines.size}</b></div>
           </div>
-          ${sel.length ? `<div class="pp-chart"><div class="pp-chart-h"><small>${ui.ppYear === 'all' ? 'BY YEAR 每年航班' : 'BY MONTH 每月航班'}</small><small>${sel.length} 班</small></div>${cols(trend, 'on-dark')}</div>` : ''}
+          ${sel.length ? `<div class="pp-chart"><div class="pp-chart-h"><small>${ui.ppYear === 'all' ? 'BY YEAR 每年航班' : 'BY MONTH 每月航班'}</small><small>${trend.length > 12 ? '‹ 滑動看更早・' : ''}${sel.length} 班</small></div><div class="pp-cols-scroll">${cols(trend, 'on-dark')}</div></div>` : ''}
         </div>
         ${upSel ? `<p class="pp-note">＋ ${upSel} 班即將起飛（起飛後自動計入）</p>` : ''}
         <button class="pp-btn" data-act="stats">完整飛行統計${icon('chev')}</button>
@@ -1736,6 +1736,7 @@ Day 2 1/18
       tabs.onscroll = () => { ui.ppTabsX = tabs.scrollLeft; };
     }
     watchFlaps($('.fids'));
+    const yc = $('.pp-cols-scroll'); if (yc) yc.scrollLeft = yc.scrollWidth; // 年份很多：先看最近幾年，往左滑看更早
     Flights.drawMap($('#pp-map'), all.filter((f) => inYear(f)));
   }
   function groupByYear(fs) { const g = {}; fs.forEach((f) => { (g[f.date.slice(0, 4)] = g[f.date.slice(0, 4)] || []).push(f); }); return Object.entries(g).sort((a, b) => (a[0] < b[0] ? 1 : -1)); }
@@ -1893,11 +1894,11 @@ Day 2 1/18
 
   // 完整統計
   // 全部時間：每年；單一年：1–12 月
-  function trendRows(fl, year) {
+  function trendRows(fl, year, every = false) {
     if (year === 'all') {
       const ys = fl.map((f) => +f.date.slice(0, 4)); if (!ys.length) return [];
       const lo = Math.min(...ys), hi = Math.max(...ys), out = [];
-      for (let y = Math.max(lo, hi - 11); y <= hi; y++) {
+      for (let y = every ? lo : Math.max(lo, hi - 11); y <= hi; y++) {
         const fs = fl.filter((f) => +f.date.slice(0, 4) === y), km = fs.reduce((a, f) => a + (Flights.info(f).distance || 0), 0);
         out.push({ k: String(y), v: fs.length, tip: `${y}・${fs.length} 班・${U.fmtNum(km)} km` });
       }
@@ -2065,14 +2066,46 @@ Day 2 1/18
   }
 
   // 分享：產生 9:16 飛行護照圖檔，先預覽，再用系統分享（iPhone 可存到照片）或下載
-  async function shareStats() {
-    const y = ui.ppYear;
-    const past = S().flights.filter((f) => Flights.info(f).past && (y === 'all' || f.date.startsWith(y)));
+  // 先選統計區間（起迄年份），再產生圖檔
+  function shareStats() {
+    const pastAll = S().flights.filter((f) => Flights.info(f).past);
+    if (!pastAll.length) { toast('還沒有已飛的航班'); return; }
+    const ys = [...new Set(pastAll.map((f) => f.date.slice(0, 4)))].sort(), lo = ys[0], hi = ys[ys.length - 1];
+    const span = []; for (let v = +lo; v <= +hi; v++) span.push(String(v));
+    const y = ui.ppYear, a0 = y === 'all' ? lo : y, b0 = y === 'all' ? hi : y;
+    const opt = (v) => span.map((x) => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('');
+    const now = new Date().getFullYear();
+    const presets = [['全部時間', lo, hi], ['近 5 年', String(Math.max(+lo, now - 4)), hi], ['近 10 年', String(Math.max(+lo, now - 9)), hi]];
+    openSheet({
+      title: '匯出飛行護照', cls: 'sheet-sm range-sheet',
+      body: `<p class="hint">選一段時間，把這段期間的航班統計成一張圖。</p>
+        <div class="rg-chips">${presets.map(([t, a, b]) => `<button class="chip" data-a="${a}" data-b="${b}">${t}</button>`).join('')}</div>
+        <div class="row2"><label class="field"><span>從</span><select name="a">${opt(a0)}</select></label><label class="field"><span>到</span><select name="b">${opt(b0)}</select></label></div>
+        <p class="rg-count"></p>`,
+      foot: '<button class="btn primary wide" data-go>產生圖檔</button>',
+      onMount: (el, close) => {
+        const A = el.querySelector('[name=a]'), B = el.querySelector('[name=b]'), cnt = el.querySelector('.rg-count'), go = el.querySelector('[data-go]');
+        const upd = () => {
+          if (A.value > B.value) [A.value, B.value] = [B.value, A.value];
+          const n = pastAll.filter((f) => f.date.slice(0, 4) >= A.value && f.date.slice(0, 4) <= B.value).length;
+          cnt.textContent = `${A.value === B.value ? A.value + ' 年' : `${A.value}–${B.value}`}・共 ${n} 班`; go.disabled = !n;
+          el.querySelectorAll('.rg-chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.a === A.value && c.dataset.b === B.value));
+        };
+        A.onchange = B.onchange = upd;
+        el.querySelector('.rg-chips').onclick = (e) => { const c = e.target.closest('[data-a]'); if (c) { A.value = c.dataset.a; B.value = c.dataset.b; upd(); } };
+        upd();
+        go.onclick = () => { const a = A.value, b = B.value; close(); makePoster(a, b, a === lo && b === hi, pastAll); };
+      },
+    });
+  }
+  async function makePoster(a, b, isAll, pastAll) {
+    const y = isAll ? 'all' : a === b ? a : `${a}-${b}`;
+    const past = pastAll.filter((f) => f.date.slice(0, 4) >= a && f.date.slice(0, 4) <= b);
     if (!window.Poster) { toast('分享圖元件尚未載入'); return; }
     toast('正在產生飛行護照圖…');
     let blob;
     try {
-      const cv = await Poster.render({ flights: past, year: y });
+      const cv = await Poster.render({ flights: past, year: isAll ? 'all' : a, range: isAll || a === b ? null : [a, b] });
       blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
     } catch (e) { blob = null; }
     if (!blob) { toast('圖檔產生失敗，請再試一次'); return; }
@@ -2081,7 +2114,7 @@ Day 2 1/18
     const file = new File([blob], name, { type: 'image/png' });
     const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
     openSheet({
-      title: `${y === 'all' ? '全部時間' : y + ' 年'}飛行護照`, cls: 'sheet-sm poster-sheet',
+      title: `${y === 'all' ? '全部時間' : a === b ? a + ' 年' : `${a}–${b} `}飛行護照`, cls: 'sheet-sm poster-sheet',
       body: `<img class="poster-preview" src="${url}" alt="飛行護照分享圖"><p class="hint">${canShare ? '按「分享」可以存到照片或傳給朋友。' : '按「下載圖檔」存成 PNG。'}手機也可以長按圖片儲存。</p>`,
       foot: `${canShare ? '<button class="btn primary" data-poster="share">分享</button>' : ''}<button class="btn ${canShare ? '' : 'primary'}" data-poster="dl">下載圖檔</button>`,
       onMount: (el) => {

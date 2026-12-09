@@ -1455,3 +1455,13 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 [data-theme=dark] .dr-card.early { background: #2c3a2f; --bd: #3d4d40; --dk: #a5c4aa; }
 [data-theme=dark] .dr-tiles div, [data-theme=dark] .dr-worst { background: rgba(255, 255, 255, .06); }
 .delay-sheet .dl-sum { margin-top: 6px; }
+/* 飛行護照卡：每年航班超過 12 年時左右滑動，欄寬維持 12 欄的排版 */
+.pp-cols-scroll { overflow-x: auto; overflow-y: hidden; padding-top: 34px; margin-top: -34px; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; display: flex; }
+.pp-cols-scroll::-webkit-scrollbar { display: none; }
+.pp-cols-scroll .dash-cols { flex: none; width: max(100%, calc(var(--n) * 100% / 12)); }
+@media (min-width: 760px) { .pp-chart .pp-cols-scroll { flex: 1; } }
+/* 匯出飛行護照：選區間 */
+.rg-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; }
+.rg-chips .chip { background: var(--surface); border: 1.5px solid var(--line); color: var(--ink2); padding: 7px 14px; transform: none; cursor: pointer; font: inherit; font-size: 14px; }
+.rg-chips .chip.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); transform: none; }
+.rg-count { margin: 6px 2px 0; font-size: 14px; color: var(--ink2); }

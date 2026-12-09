@@ -201,7 +201,10 @@
     segs.forEach((s) => { if (!s.v) return; const a1 = a0 + Math.PI * 2 * s.v / tot; ctx.beginPath(); ctx.arc(cx, cy, r, a0 + gap / 2, a1 - gap / 2); ctx.strokeStyle = s.c; ctx.stroke(); a0 = a1; });
   }
 
-  async function render({ flights, year }) {
+  async function render({ flights, year, range }) {
+    // range = [起年, 迄年]：自選區間，圖表跟全部時間一樣按年份畫
+    if (range && range[0] === range[1]) { year = String(range[0]); range = null; }
+    const byYear = year === 'all' || !!range;
     await loadWorld();
     try { await Promise.all([document.fonts.load(`40px Huninn`, '飛行護照ABC0123'), document.fonts.ready]); } catch (e) {}
     const st = Flights.stats(flights);
@@ -220,12 +223,12 @@
     const M = 64; // 左右邊界
     // 標題
     text(ctx, 'TABI NOTE ・ FLIGHT PASSPORT', M, 118, 24, C.sub, 'left', '', 6);
-    text(ctx, `${year === 'all' ? 'ALL-TIME' : year} 飛行護照`, M, 196, 64, '#fff', 'left', '', 4);
+    text(ctx, `${range ? `${range[0]}–${range[1]}` : year === 'all' ? 'ALL-TIME' : year} 飛行護照`, M, 196, 64, '#fff', 'left', '', 4);
     const years = flights.map((f) => f.date.slice(0, 4)).sort();
-    const span = year === 'all' ? (years.length ? `${years[0]} — ${years[years.length - 1]}` : '') : `${year}.01 — ${year}.12`;
+    const span = range ? `${range[0]} — ${range[1]}` : year === 'all' ? (years.length ? `${years[0]} — ${years[years.length - 1]}` : '') : `${year}.01 — ${year}.12`;
     text(ctx, `PASSPORT ・ 護照 ・ パスポート   ${span}`, M, 246, 24, C.faint, 'left', '', 3);
     if (window.Stamps) {
-      const img = await svgImg(Stamps.circle({ code: st.topAirport ? st.topAirport[0] : '✈', date: year === 'all' ? (years.length ? 'SINCE ' + years[0] : '') : 'YEAR ' + year }), '#ffffff');
+      const img = await svgImg(Stamps.circle({ code: st.topAirport ? st.topAirport[0] : '✈', date: range ? `${range[0]}–${range[1]}` : year === 'all' ? (years.length ? 'SINCE ' + years[0] : '') : 'YEAR ' + year }), '#ffffff');
       if (img) { ctx.save(); ctx.globalAlpha = 0.2; ctx.translate(W - 150, 150); ctx.rotate(0.24); ctx.drawImage(img, -105, -105, 210, 210); ctx.restore(); }
     }
 
@@ -271,11 +274,11 @@
     Y += 196;
     panel(ctx, M, Y, W - M * 2, 252);
     let rows;
-    if (year === 'all') {
-      const ys = flights.map((f) => +f.date.slice(0, 4)); const lo = Math.min(...ys), hi = Math.max(...ys); rows = [];
+    if (byYear) {
+      const ys = flights.map((f) => +f.date.slice(0, 4)); const lo = range ? +range[0] : Math.min(...ys), hi = range ? +range[1] : Math.max(...ys); rows = [];
       if (ys.length) for (let yy = lo; yy <= hi; yy++) rows.push([`'${String(yy).slice(2)}`, flights.filter((f) => +f.date.slice(0, 4) === yy).length]);
     } else rows = Array.from({ length: 12 }, (_, i) => [String(i + 1), flights.filter((f) => +f.date.slice(5, 7) === i + 1).length]);
-    text(ctx, year === 'all' ? 'BY YEAR 每年航班' : 'BY MONTH 每月航班', M + 28, Y + 46, 20, C.sub, 'left', '', 3);
+    text(ctx, byYear ? 'BY YEAR 每年航班' : 'BY MONTH 每月航班', M + 28, Y + 46, 20, C.sub, 'left', '', 3);
     text(ctx, `${flights.length} 班`, W - M - 28, Y + 46, 20, C.sub, 'right');
     const max = Math.max(1, ...rows.map((r) => r[1])), cw = (W - M * 2 - 56) / Math.max(1, rows.length), base = Y + 202, ch = 112;
     rows.forEach(([k, v], i) => {
