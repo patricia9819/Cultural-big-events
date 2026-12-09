@@ -273,7 +273,7 @@
     let rows;
     if (year === 'all') {
       const ys = flights.map((f) => +f.date.slice(0, 4)); const lo = Math.min(...ys), hi = Math.max(...ys); rows = [];
-      if (ys.length) for (let yy = Math.max(lo, hi - 11); yy <= hi; yy++) rows.push([`'${String(yy).slice(2)}`, flights.filter((f) => +f.date.slice(0, 4) === yy).length]);
+      if (ys.length) for (let yy = lo; yy <= hi; yy++) rows.push([`'${String(yy).slice(2)}`, flights.filter((f) => +f.date.slice(0, 4) === yy).length]);
     } else rows = Array.from({ length: 12 }, (_, i) => [String(i + 1), flights.filter((f) => +f.date.slice(5, 7) === i + 1).length]);
     text(ctx, year === 'all' ? 'BY YEAR 每年航班' : 'BY MONTH 每月航班', M + 28, Y + 46, 20, C.sub, 'left', '', 3);
     text(ctx, `${flights.length} 班`, W - M - 28, Y + 46, 20, C.sub, 'right');
@@ -281,8 +281,9 @@
     rows.forEach(([k, v], i) => {
       const cx = M + 28 + cw * i + cw / 2, bw = Math.min(40, cw * 0.62), bh = v ? Math.max(6, v / max * ch) : 3;
       rr(ctx, cx - bw / 2, base - bh, bw, bh, [8, 8, 0, 0]); ctx.fillStyle = v ? '#fff' : 'rgba(255,255,255,.2)'; ctx.fill();
-      if (v) text(ctx, String(v), cx, base - bh - 9, 19, C.sub, 'center');
-      text(ctx, k, cx, base + 32, 18, C.faint, 'center');
+      const fs = cw < 40 ? 16 : 18; // 年份很多時字縮小，太擠就隔一個標一次
+      if (v) text(ctx, String(v), cx, base - bh - 9, cw < 40 ? 17 : 19, C.sub, 'center');
+      if (cw >= 30 || i % 2 === (rows.length - 1) % 2) text(ctx, k, cx, base + 32, fs, C.faint, 'center');
     });
     ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(M + 28, base + 1, W - M * 2 - 56, 2);
 
