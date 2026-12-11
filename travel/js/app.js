@@ -440,7 +440,7 @@
         </div>
         ${fls.length >= 2 ? `<button class="link-btn fl-more" data-act="add-flight-trip">${icon('plus')}新增航班</button>` : ''}
         <nav class="tabs" role="tablist">
-          ${[['plan', '每日行程', 'cal'], ['shop', '必買清單', 'bag'], ['todo', '待辦清單', 'list']].map(([k, l, ic]) => `<button class="${ui.tripTab === k ? 'on' : ''}" data-act="trip-tab" data-v="${k}">${icon(ic)}${l}${k === 'shop' ? `<span class="pill-n">${t.shopping.filter((x) => !x.done).length || ''}</span>` : ''}${k === 'todo' ? `<span class="pill-n">${todoCount(t) || ''}</span>` : ''}</button>`).join('')}
+          ${[['plan', '每日行程', 'cal'], ['shop', '必買清單', 'bag'], ['todo', '待辦清單', 'list'], ['ledger', '帳本', 'ticket']].map(([k, l, ic]) => `<button class="${ui.tripTab === k ? 'on' : ''}" data-act="trip-tab" data-v="${k}">${icon(ic)}${l}${k === 'shop' ? `<span class="pill-n">${t.shopping.filter((x) => !x.done).length || ''}</span>` : ''}${k === 'todo' ? `<span class="pill-n">${todoCount(t) || ''}</span>` : ''}</button>`).join('')}
         </nav>
         <div id="tab-body"></div>
       </div>`;
@@ -463,6 +463,7 @@
     const body = $('#tab-body'); if (!body) return;
     if (ui.tripTab === 'plan') renderPlan(t, body);
     else if (ui.tripTab === 'shop') renderShop(t, body);
+    else if (ui.tripTab === 'ledger') renderLedger(t, body);
     else renderTodo(t, body);
   }
 
@@ -813,6 +814,78 @@
   }
 
   // ----- 待辦清單 -----
+  // ----- 帳本：紙旅帳本同步過來的旅行帳（唯讀）-----
+  const LG_COLORS = ['#7896B2', '#A2B6CE', '#83AEAE', '#B2AEC9', '#D4A9B6', '#A5BBA8', '#C9B79C', '#9AA7B8'];
+  const ntd = (n) => (Math.round(n) < 0 ? '-' : '') + 'NT$' + Math.abs(Math.round(n)).toLocaleString('en-US');
+  function ledgerTripFor(t, L) {
+    if (!L || !L.trips) return null;
+    if (t.ledgerTrip === 'none') return null;
+    if (t.ledgerTrip) return L.trips.find((x) => x.id === t.ledgerTrip) || null;
+    const end = t.days.length ? t.days[t.days.length - 1].date : t.start;
+    return L.trips.find((x) => x.name && x.name.trim() === (t.title || '').trim())
+      || L.trips.find((x) => x.start && x.end && x.start <= end && x.end >= t.start) || null;
+  }
+  function ledgerCalc(lt, L) {
+    const ms = (lt.members && lt.members.length ? lt.members : [{ id: 'me', name: '我' }]);
+    const members = ms.some((m) => m.id === 'me') ? ms : [{ id: 'me', name: '我' }, ...ms];
+    const name = (id) => (members.find((m) => m.id === id) || {}).name || '我';
+    const tx = L.tx.filter((x) => x.tripId === lt.id);
+    const bal = {}, paid = {}, share = {}; members.forEach((m) => { bal[m.id] = 0; paid[m.id] = 0; share[m.id] = 0; });
+    let total = 0; const cats = {};
+    tx.forEach((x) => {
+      const v = +x.twd || 0;
+      if (x.type === 'income') {
+        if (x.repay && x.repay.from) { const to = x.repay.to || 'me'; bal[x.repay.from] = (bal[x.repay.from] || 0) + v; bal[to] = (bal[to] || 0) - v; }
+        else { total -= v; cats[x.category || '其他'] = (cats[x.category || '其他'] || 0) - v; share.me -= v; } // 退款
+        return;
+      }
+      total += v; cats[x.category || '其他'] = (cats[x.category || '其他'] || 0) + v;
+      const sp = x.split && x.split.payer ? x.split : { payer: 'me', among: ['me'] };
+      const among = (sp.among || []).filter((id) => id in bal); const who = among.length ? among : [sp.payer];
+      paid[sp.payer] = (paid[sp.payer] || 0) + v; bal[sp.payer] = (bal[sp.payer] || 0) + v;
+      who.forEach((id) => { share[id] = (share[id] || 0) + v / who.length; bal[id] = (bal[id] || 0) - v / who.length; });
+    });
+    // 誰該給誰：欠錢最多的先還給被欠最多的
+    const pos = [], neg = []; Object.entries(bal).forEach(([id, v]) => { if (v > 0.5) pos.push([id, v]); else if (v < -0.5) neg.push([id, -v]); });
+    pos.sort((a, b) => b[1] - a[1]); neg.sort((a, b) => b[1] - a[1]);
+    const transfers = []; let i = 0, j = 0;
+    while (i < neg.length && j < pos.length) { const m = Math.min(neg[i][1], pos[j][1]); transfers.push({ from: neg[i][0], to: pos[j][0], v: m }); neg[i][1] -= m; pos[j][1] -= m; if (neg[i][1] < 0.5) i++; if (pos[j][1] < 0.5) j++; }
+    return { members, name, tx, total, cats: Object.entries(cats).filter((c) => c[1] > 0).sort((a, b) => b[1] - a[1]), paid, share, bal, transfers };
+  }
+  async function renderLedger(t, body) {
+    const draw = (L) => {
+      if (ui.tripTab !== 'ledger' || !body.isConnected) return;
+      if (!Sync.enabled) { body.innerHTML = `<div class="empty small">${icon('ticket', 'big')}<p>帳本資料放在雲端同步的私人專案裡。<br>先到「設定 → 雲端同步」貼上同步密碼，就能讀到紙旅帳本的旅行帳。</p></div>`; return; }
+      if (!L) { body.innerHTML = `<div class="empty small">${icon('ticket', 'big')}<p>還沒有紙旅帳本的資料。<br>跟 Claude 說「同步帳本」，就會把帳本裡的旅行帳帶過來。</p></div>`; return; }
+      const lt = ledgerTripFor(t, L);
+      const pick = `<label class="lg-pick"><span>對應帳本旅行</span><select data-lg-pick><option value="">自動配對</option>${L.trips.map((x) => `<option value="${esc(x.id)}" ${t.ledgerTrip === x.id ? 'selected' : ''}>${esc(x.name)}（${U.fmtDots(x.start)}–${U.fmtDots(x.end).slice(5)}）</option>`).join('')}<option value="none" ${t.ledgerTrip === 'none' ? 'selected' : ''}>不顯示帳本</option></select></label>`;
+      const foot = `<p class="lg-foot">資料來自紙旅帳本・${L.exported ? '同步於 ' + esc(L.exported.slice(0, 16).replace('T', ' ')) : ''}・要更新請跟 Claude 說「同步帳本」</p>`;
+      if (!lt) { body.innerHTML = `<div class="lg-wrap"><div class="empty small"><p>${t.ledgerTrip === 'none' ? '這趟旅程設定為不顯示帳本。' : '帳本裡找不到同名或日期重疊的旅行，可以在下面手動指定。'}</p></div>${pick}${foot}</div>`; return; }
+      const c = ledgerCalc(lt, L), shared = c.members.length > 1;
+      const days = Math.max(1, U.diffDays(lt.start, lt.end) + 1);
+      const catMax = c.cats.length ? c.cats[0][1] : 1;
+      const byDate = {}; c.tx.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).forEach((x) => (byDate[x.date] = byDate[x.date] || []).push(x));
+      const amt = (x) => x.currency && x.currency !== 'TWD' ? `${CUR[x.currency] || x.currency + ' '}${Number(x.amount).toLocaleString('en-US')}` : ntd(x.amount);
+      const splitTxt = (x) => { if (x.type === 'income') return x.repay && x.repay.from ? `${c.name(x.repay.from)}還款` : '退款'; if (!shared || !x.split || !x.split.payer) return ''; const n = (x.split.among || []).length; return `${c.name(x.split.payer)}付・${n === c.members.length ? '大家' : n + ' 人'}分`; };
+      body.innerHTML = `<div class="lg-wrap">
+        <section class="lg-card lg-hero">
+          <div><small>旅行總花費</small><b>${ntd(c.total)}</b><em>${esc(lt.name)}・${c.tx.length} 筆・平均每天 ${ntd(c.total / days)}</em></div>
+          ${shared ? `<div class="lg-mine"><small>我的分攤</small><b>${ntd(c.share.me || 0)}</b></div>` : ''}
+        </section>
+        ${c.cats.length ? `<section class="lg-card"><h5>分類</h5><div class="lg-cats">${c.cats.map(([k, v], i) => `<div><span class="lg-cn"><i style="background:${LG_COLORS[i % LG_COLORS.length]}"></i>${esc(k)}</span><span class="lg-bar"><i style="width:${Math.max(4, v / catMax * 100)}%;background:${LG_COLORS[i % LG_COLORS.length]}"></i></span><b>${ntd(v)}</b><em>${Math.round(v / c.total * 100)}%</em></div>`).join('')}</div></section>` : ''}
+        ${shared ? `<section class="lg-card"><h5>分帳結算</h5>
+          <div class="lg-tbl"><div class="lg-th"><span>成員</span><span>已付</span><span>應分攤</span><span>差額</span></div>${c.members.map((m) => { const d = c.bal[m.id] || 0, n = (v) => Math.round(v).toLocaleString('en-US'); return `<div><span>${esc(m.name)}</span><span>${n(c.paid[m.id] || 0)}</span><span>${n(c.share[m.id] || 0)}</span><span class="${d < -0.5 ? 'neg' : d > 0.5 ? 'pos' : ''}">${d > 0.5 ? '+' : ''}${n(d)}</span></div>`; }).join('')}</div>
+          ${c.transfers.length ? c.transfers.map((x) => `<div class="lg-tr"><b>${esc(c.name(x.from))}</b>${icon('chev')}<b>${esc(c.name(x.to))}</b><span>${ntd(x.v)}</span></div>`).join('') : '<p class="lg-ok">已經結清，沒有人需要再轉帳</p>'}
+          <p class="lg-note">金額為新台幣；差額已扣掉帳本裡記錄的還款，正數是要收回、負數是要付出。</p></section>` : ''}
+        <section class="lg-card"><h5>明細</h5>${Object.entries(byDate).map(([d, xs]) => `<h6 class="lg-day">${U.fmtMD(d)}（${U.weekday(d)}）<span>${ntd(xs.reduce((a, x) => a + (x.type === 'income' ? 0 : +x.twd || 0), 0))}</span></h6>${xs.map((x) => `<div class="lg-row"><span class="lg-m"><b>${esc(x.merchant || x.category || '')}</b><small>${[x.category, x.pay, splitTxt(x), x.note].filter(Boolean).map(esc).join('・')}</small></span><span class="lg-a ${x.type === 'income' ? 'inc' : ''}"><b>${x.type === 'income' ? '+' : ''}${amt(x)}</b>${x.currency && x.currency !== 'TWD' ? `<small>約 ${ntd(x.twd)}</small>` : ''}</span></div>`).join('')}`).join('')}</section>
+        ${pick}${foot}
+      </div>`;
+    };
+    body.onchange = (e) => { const s = e.target.closest('[data-lg-pick]'); if (!s) return; t.ledgerTrip = s.value || undefined; if (!s.value) delete t.ledgerTrip; Store.save(true); draw(Sync.ledgerCached()); };
+    draw(Sync.ledgerCached());
+    const fresh = await Sync.ledger(); draw(fresh);
+  }
+
   function renderTodo(t, body) {
     const books = [];
     t.days.forEach((d, di) => d.items.forEach((it) => { if (it.booking && it.booking.need) books.push({ d, di, it }); }));
