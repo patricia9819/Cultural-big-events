@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-11T05:37:59+00:00",
+ "updated": "2026-12-11T12:20:17+00:00",
  "demo": false,
  "errors": [],
  "places": [
@@ -16,7 +16,7 @@
     "大阪素食"
    ],
    "category": "複合大樓",
-   "details_at": 1796967458
+   "details_at": 1796991614
   },
   {
    "id": "6924387106382718213",
@@ -1722,10 +1722,10 @@
    "name": "RUCY+R 橫濱JOINUS店",
    "note": "",
    "address": "日本〒220-0005 Kanagawa, Yokohama, Nishi Ward, Minamisaiwai, 1 Chome−5−1 ５−１JOINUS B1F",
-   "lat": 35.465319099999995,
-   "lng": 139.6211099,
+   "lat": 35.4645884,
+   "lng": 139.62012719999998,
    "fid": "0x60185d5e1ec019c1:0x44569237a926add3",
-   "gmaps": "https://www.google.com/maps/search/RUCY%2BR%20%E6%A9%AB%E6%BF%B1JOINUS%E5%BA%97/@35.465319099999995,139.6211099,18z",
+   "gmaps": "https://www.google.com/maps/search/RUCY%2BR%20%E6%A9%AB%E6%BF%B1JOINUS%E5%BA%97/@35.4645884,139.62012719999998,18z",
    "lists": [
     "橫濱素食"
    ],
@@ -3389,7 +3389,7 @@
     "photos/6917820788733656493-1.jpg",
     "photos/6917820788733656493-2.jpg"
    ],
-   "details_at": 1796351594
+   "details_at": 1796991614
   },
   {
    "id": "6917686191307822509",
@@ -4233,7 +4233,7 @@
    ],
    "website": "https://kobe-shashinkan.jp/cenotaph/chuou/chuou19.html",
    "category": "文化地標",
-   "details_at": 1796967458
+   "details_at": 1796991614
   },
   {
    "id": "6924440485097646101",
