@@ -4,7 +4,8 @@
 用法（由 Claude 在對話裡執行；資料只寫進私人 repo，不進這個公開專案）：
   1. 用 claude-artifacts 的 db_list（as_file）各匯出一次：
        data/users/<uid>/profile/trips 和 data/users/<uid>/profile/tx
-  2. python3 -I ledger_export.py <trips 匯出檔> <tx 匯出檔> <輸出 ledger.json> [我的名字]
+  2. （平常用紙旅帳本的「同步到旅帖」＋旅帖的「貼上更新」即可；這個工具是備用）
+  python3 -I ledger_export.py <trips 匯出檔> <tx 匯出檔> <輸出 ledger.json> [我的名字]
      （給了名字，帳本裡的「我」就會顯示成這個名字）
   3. 把 ledger.json commit 到 travel-data 的 main，旅帖下次同步就會讀到
 只保留有連結旅行（tripId）的帳；個人日常開銷不會帶過去。

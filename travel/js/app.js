@@ -853,14 +853,38 @@
     while (i < neg.length && j < pos.length) { const m = Math.min(neg[i][1], pos[j][1]); transfers.push({ from: neg[i][0], to: pos[j][0], v: m }); neg[i][1] -= m; pos[j][1] -= m; if (neg[i][1] < 0.5) i++; if (pos[j][1] < 0.5) j++; }
     return { members, name, meName, tx, total, cats: Object.entries(cats).filter((c) => c[1] > 0).sort((a, b) => b[1] - a[1]), paid, share, bal, transfers };
   }
+  // 紙旅帳本按「同步到旅帖」會複製一段資料；這裡讀剪貼簿（不行就讓使用者貼進框裡）存回私人專案
+  function parseLedger(txt) {
+    try { const d = JSON.parse(String(txt || '').trim()); if (d && d.app === 'paper-ledger' && Array.isArray(d.trips) && Array.isArray(d.tx)) return d; } catch (e) {}
+    return null;
+  }
+  async function pasteLedger(done) {
+    const save = async (d) => {
+      try { const L = await Sync.saveLedger(d); toast(`帳本已更新：${L.trips.length} 趟旅行・${L.tx.length} 筆帳`); done(L); return true; }
+      catch (e) { toast(`更新失敗：${e.message}`); return false; }
+    };
+    let txt = ''; try { txt = await navigator.clipboard.readText(); } catch (e) {}
+    const d = parseLedger(txt); if (d) return save(d);
+    openSheet({
+      title: '貼上帳本資料', cls: 'sheet-sm',
+      body: `<p class="lg-note" style="margin:0 0 10px">${txt ? '剪貼簿裡不是紙旅帳本的資料。' : ''}先在紙旅帳本的「旅行計畫」按「同步到旅帖」，再長按下面的框選「貼上」。</p><textarea class="lg-paste" rows="6" placeholder="在這裡貼上"></textarea>`,
+      foot: `<button class="btn ghost" data-close-x>取消</button><button class="btn primary" data-ok>更新帳本</button>`,
+      onMount: (el, close) => {
+        const ta = el.querySelector('textarea');
+        el.querySelector('[data-close-x]').onclick = close;
+        el.querySelector('[data-ok]').onclick = async () => { const p = parseLedger(ta.value); if (!p) { toast('看不懂這段資料，請重新從紙旅帳本複製'); return; } if (await save(p)) close(); };
+      },
+    });
+  }
   async function renderLedger(t, body) {
+    const pasteBtn = `<button class="btn ghost lg-paste-btn" data-lg-paste>${icon('ticket')}貼上更新（從紙旅帳本）</button>`;
     const draw = (L) => {
       if (ui.tripTab !== 'ledger' || !body.isConnected) return;
       if (!Sync.enabled) { body.innerHTML = `<div class="empty small">${icon('ticket', 'big')}<p>帳本資料放在雲端同步的私人專案裡。<br>先到「設定 → 雲端同步」貼上同步密碼，就能讀到紙旅帳本的旅行帳。</p></div>`; return; }
-      if (!L) { body.innerHTML = `<div class="empty small">${icon('ticket', 'big')}<p>還沒有紙旅帳本的資料。<br>跟 Claude 說「同步帳本」，就會把帳本裡的旅行帳帶過來。</p></div>`; return; }
+      if (!L) { body.innerHTML = `<div class="empty small">${icon('ticket', 'big')}<p>還沒有紙旅帳本的資料。<br>在紙旅帳本的旅行計畫按「同步到旅帖」，再回來按下面的按鈕。</p></div><div class="lg-wrap">${pasteBtn}</div>`; return; }
       const lt = ledgerTripFor(t, L);
       const pick = `<label class="lg-pick"><span>對應帳本旅行</span><select data-lg-pick><option value="">自動配對</option>${L.trips.map((x) => `<option value="${esc(x.id)}" ${t.ledgerTrip === x.id ? 'selected' : ''}>${esc(x.name)}（${U.fmtDots(x.start)}–${U.fmtDots(x.end).slice(5)}）</option>`).join('')}<option value="none" ${t.ledgerTrip === 'none' ? 'selected' : ''}>不顯示帳本</option></select></label>`;
-      const foot = `<p class="lg-foot">資料來自紙旅帳本・${L.exported ? '同步於 ' + esc(L.exported.slice(0, 16).replace('T', ' ')) : ''}・要更新請跟 Claude 說「同步帳本」</p>`;
+      const foot = `${pasteBtn}<p class="lg-foot">資料來自紙旅帳本・${L.exported ? '同步於 ' + esc(L.exported.slice(0, 16).replace('T', ' ')) : ''}</p>`;
       if (!lt) { body.innerHTML = `<div class="lg-wrap"><div class="empty small"><p>${t.ledgerTrip === 'none' ? '這趟旅程設定為不顯示帳本。' : '帳本裡找不到同名或日期重疊的旅行，可以在下面手動指定。'}</p></div>${pick}${foot}</div>`; return; }
       const c = ledgerCalc(lt, L), shared = c.members.length > 1;
       const days = Math.max(1, U.diffDays(lt.start, lt.end) + 1);
@@ -882,6 +906,7 @@
         ${pick}${foot}
       </div>`;
     };
+    body.onclick = (e) => { if (e.target.closest('[data-lg-paste]')) pasteLedger((L) => draw(L)); };
     body.onchange = (e) => { const s = e.target.closest('[data-lg-pick]'); if (!s) return; t.ledgerTrip = s.value || undefined; if (!s.value) delete t.ledgerTrip; Store.save(true); draw(Sync.ledgerCached()); };
     draw(Sync.ledgerCached());
     const fresh = await Sync.ledger(); draw(fresh);
