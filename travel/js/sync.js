@@ -118,8 +118,29 @@
     return ledgerCached();
   }
 
+  // 紙旅帳本按「同步到旅帖」複製的資料，貼上後存回 ledger.json（保留原本設定的名字 me）
+  async function saveLedger(data) {
+    const t = token(); if (!t) throw new Error('還沒設定雲端同步密碼');
+    const u = `${api('/contents/ledger.json')}`;
+    let old = null, osha;
+    const g = await fetch(`${u}?ref=${BRANCH}&t=${Date.now()}`, { headers: headers(t), cache: 'no-store' });
+    if (g.ok) { const j = await g.json(); osha = j.sha; try { old = JSON.parse(b64dec(j.content || '')); } catch (e) {} }
+    else if (g.status === 401) throw new Error('同步密碼無效或已過期');
+    else if (g.status !== 404) throw new Error(`GitHub 回應 ${g.status}`);
+    const me = data.me || (old && old.me) || (ledgerCached() || {}).me;
+    const out = Object.assign({}, data, me ? { me } : {});
+    if (me) out.trips = out.trips.map((x) => Object.assign({}, x, { members: (x.members || []).map((m) => (m.id === 'me' ? Object.assign({}, m, { name: me }) : m)) }));
+    const txt = JSON.stringify(out, null, 1) + '\n';
+    const body = { message: `紙旅帳本：同步旅行帳 ${String(out.exported || '').slice(0, 16)}`, content: b64enc(txt), branch: BRANCH };
+    if (osha) body.sha = osha;
+    const r = await fetch(u, { method: 'PUT', headers: Object.assign(headers(t), { 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(r.status === 403 || r.status === 404 ? '同步密碼沒有寫入權限' : `GitHub 回應 ${r.status}`);
+    ls.set(LK, txt); ledgerAt = Date.now();
+    return out;
+  }
+
   window.Sync = {
-    ledger, ledgerCached,
+    ledger, ledgerCached, saveLedger,
     init, check, connect, disconnect, syncNow, changed: () => schedule(),
     flush: () => { if (pending || status === 'busy') { clearTimeout(timer); syncNow(); } },
     get enabled() { return !!token(); }, get status() { return status; }, get message() { return message; },

@@ -1506,3 +1506,6 @@ body.view-link .tabbar, body.view-link .hero-back { display: none !important; }
 [data-theme=dark] .lg-hero { background: #2a2f3a; border-color: #3a404d; }
 [data-theme=dark] .lg-mine b { color: #93a6cc; }
 @media (max-width: 420px) { .tabs button { font-size: 13.5px; gap: 4px; } .tabs button .ico { width: 16px; height: 16px; } }
+/* 帳本：從紙旅帳本貼上更新 */
+.lg-paste-btn { width: 100%; justify-content: center; gap: 6px; }
+.lg-paste { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, Menlo, monospace; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); resize: vertical; }
