@@ -826,9 +826,10 @@
       || L.trips.find((x) => x.start && x.end && x.start <= end && x.end >= t.start) || null;
   }
   function ledgerCalc(lt, L) {
-    const ms = (lt.members && lt.members.length ? lt.members : [{ id: 'me', name: '我' }]);
-    const members = ms.some((m) => m.id === 'me') ? ms : [{ id: 'me', name: '我' }, ...ms];
-    const name = (id) => (members.find((m) => m.id === id) || {}).name || '我';
+    const meName = L.me || '我', fix = (m) => (m.id === 'me' ? { ...m, name: meName } : m);
+    const ms = (lt.members && lt.members.length ? lt.members : [{ id: 'me' }]).map(fix);
+    const members = ms.some((m) => m.id === 'me') ? ms : [fix({ id: 'me' }), ...ms];
+    const name = (id) => (members.find((m) => m.id === id) || {}).name || meName;
     const tx = L.tx.filter((x) => x.tripId === lt.id);
     const bal = {}, paid = {}, share = {}; members.forEach((m) => { bal[m.id] = 0; paid[m.id] = 0; share[m.id] = 0; });
     let total = 0; const cats = {};
@@ -850,7 +851,7 @@
     pos.sort((a, b) => b[1] - a[1]); neg.sort((a, b) => b[1] - a[1]);
     const transfers = []; let i = 0, j = 0;
     while (i < neg.length && j < pos.length) { const m = Math.min(neg[i][1], pos[j][1]); transfers.push({ from: neg[i][0], to: pos[j][0], v: m }); neg[i][1] -= m; pos[j][1] -= m; if (neg[i][1] < 0.5) i++; if (pos[j][1] < 0.5) j++; }
-    return { members, name, tx, total, cats: Object.entries(cats).filter((c) => c[1] > 0).sort((a, b) => b[1] - a[1]), paid, share, bal, transfers };
+    return { members, name, meName, tx, total, cats: Object.entries(cats).filter((c) => c[1] > 0).sort((a, b) => b[1] - a[1]), paid, share, bal, transfers };
   }
   async function renderLedger(t, body) {
     const draw = (L) => {
@@ -870,7 +871,7 @@
       body.innerHTML = `<div class="lg-wrap">
         <section class="lg-card lg-hero">
           <div><small>旅行總花費</small><b>${ntd(c.total)}</b><em>${esc(lt.name)}・${c.tx.length} 筆・平均每天 ${ntd(c.total / days)}</em></div>
-          ${shared ? `<div class="lg-mine"><small>我的分攤</small><b>${ntd(c.share.me || 0)}</b></div>` : ''}
+          ${shared ? `<div class="lg-mine"><small>${esc(c.meName)}的分攤</small><b>${ntd(c.share.me || 0)}</b></div>` : ''}
         </section>
         ${c.cats.length ? `<section class="lg-card"><h5>分類</h5><div class="lg-cats">${c.cats.map(([k, v], i) => `<div><span class="lg-cn"><i style="background:${LG_COLORS[i % LG_COLORS.length]}"></i>${esc(k)}</span><span class="lg-bar"><i style="width:${Math.max(4, v / catMax * 100)}%;background:${LG_COLORS[i % LG_COLORS.length]}"></i></span><b>${ntd(v)}</b><em>${Math.round(v / c.total * 100)}%</em></div>`).join('')}</div></section>` : ''}
         ${shared ? `<section class="lg-card"><h5>分帳結算</h5>
