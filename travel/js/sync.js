@@ -101,7 +101,25 @@
     setInterval(() => { if (!document.hidden) syncNow(); }, 3 * 60 * 1000);
   }
 
+  // 紙旅帳本匯出的旅行帳（ledger.json，同一個私人專案；由 Claude 從帳本同步過來，旅帖只讀）
+  const LK = 'tabi-ledger';
+  let ledgerAt = 0;
+  function ledgerCached() { try { return JSON.parse(ls.get(LK)) || null; } catch (e) { return null; } }
+  async function ledger(force) {
+    const t = token(); if (!t) return ledgerCached();
+    if (!force && Date.now() - ledgerAt < 5 * 60 * 1000) return ledgerCached();
+    ledgerAt = Date.now();
+    try {
+      const r = await fetch(`${api('/contents/ledger.json')}?ref=${BRANCH}&t=${Date.now()}`, { headers: Object.assign(headers(t), { Accept: 'application/vnd.github.raw' }), cache: 'no-store' });
+      if (r.status === 404) { ls.set(LK, null); return null; }
+      if (!r.ok) return ledgerCached();
+      const txt = await r.text(); JSON.parse(txt); ls.set(LK, txt);
+    } catch (e) { /* 離線：用上次的 */ }
+    return ledgerCached();
+  }
+
   window.Sync = {
+    ledger, ledgerCached,
     init, check, connect, disconnect, syncNow, changed: () => schedule(),
     flush: () => { if (pending || status === 'busy') { clearTimeout(timer); syncNow(); } },
     get enabled() { return !!token(); }, get status() { return status; }, get message() { return message; },
