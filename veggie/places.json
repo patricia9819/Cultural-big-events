@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-11T12:20:17+00:00",
+ "updated": "2026-12-12T06:09:45+00:00",
  "demo": false,
  "errors": [],
  "places": [
@@ -16,7 +16,7 @@
     "大阪素食"
    ],
    "category": "複合大樓",
-   "details_at": 1796991614
+   "details_at": 1797055783
   },
   {
    "id": "6924387106382718213",
@@ -3223,10 +3223,10 @@
    "name": "YIDAKI CAFE",
    "note": "",
    "address": "日本〒650-0021 Hyogo, Kobe, Chuo Ward, Sannomiyacho, 3 Chome−6−6 大栄ビル 2階",
-   "lat": 34.689941499999996,
-   "lng": 135.1899434,
+   "lat": 34.734291999999996,
+   "lng": 134.9832543,
    "fid": "0x60008efce8f36df5:0xd220e772b84f58b8",
-   "gmaps": "https://www.google.com/maps/search/YIDAKI%20CAFE/@34.689941499999996,135.1899434,18z",
+   "gmaps": "https://www.google.com/maps/search/YIDAKI%20CAFE/@34.734291999999996,134.9832543,18z",
    "lists": [
     "神戶素食"
    ],
@@ -4233,7 +4233,7 @@
    ],
    "website": "https://kobe-shashinkan.jp/cenotaph/chuou/chuou19.html",
    "category": "文化地標",
-   "details_at": 1796991614
+   "details_at": 1797055783
   },
   {
    "id": "6924440485097646101",
