@@ -284,7 +284,7 @@
   /** 退回數量＋退回率：數字、百分比各自靠右對齊；沒有申報時百分比顯示「—」 */
   function retRate(r) {
     var rate = r.apply ? Math.round(r.ret / r.apply * 100) + '%' : '—';
-    return { v: fmt(r.ret) + ' (' + rate + ')', x: fmt(r.ret) + ' (' + rate + ')', c: 'ret rr' + (r.ret ? '' : ' zero'),
+    return { v: fmt(r.ret) + ' (' + rate + ')', x: fmt(r.ret) + ' (' + rate + ')', c: 'ret rr',
       h: '<span class="rn">' + fmt(r.ret) + '</span><span class="rp">' + rate + '</span>' };
   }
   function R(r, withRate) {
@@ -307,9 +307,9 @@
   }
   function statHead(L, firstCols, tail) {
     var h1 = firstCols.map(function (t) { return T(t, '', { rs: 2 }); })
-      .concat([T(L.period + '申報活動數量統計', '', { cs: 4 }), T(L.cumH, '', { rs: 2 }), T(L.sameH, '', { rs: 2 }),
-        T(L.pctSameH, '', { rs: 2 }), T(L.totalH, '', { rs: 2 })])
-      .concat((tail || []).map(function (t) { return T(t, '', { rs: 2 }); }));
+      .concat([T(L.period + '申報活動數量統計', '', { cs: 4 }), T(L.cumH, 'wh', { rs: 2 }), T(L.sameH, 'wh', { rs: 2 }),
+        T(L.pctSameH, 'wh', { rs: 2 }), T(L.totalH, 'wh', { rs: 2 })])
+      .concat((tail || []).map(function (t) { return T(t, t === '備註' ? '' : 'wh', { rs: 2 }); }));
     var h2 = [T('申報數量'), T('退回數量'), T('待審核數量'), T('通過數量', 'pass')];
     return [h1, h2];
   }
@@ -332,7 +332,7 @@
     models.push({
       id: 't1', sheet: '表一、表二', cls: 't1', joinNext: true,
       title: '【表一】' + L.y + '年度至' + L.month + '月底臺中市藝文活動統計表', date: L.made,
-      head: [[T('本市'), T(L.cumH), T(L.period + '份新增活動通過數'), T(L.sameH), T(L.pctSameH)]],
+      head: [[T('本市'), T(L.cumH, 'wh'), T(L.period + '份新增活動通過數', 'wh'), T(L.sameH, 'wh'), T(L.pctSameH, 'wh')]],
       body: [[T('臺中', 'name c'), N(city.cum), N(city.pass, 'c'), N(allSame), P(city.cum, allSame, 0)]],
       notes: ['註：篩選時間' + L.start + '起至' + L.cutoff]
     });
@@ -430,7 +430,7 @@
     function retCell(r) { return retRate(r); }
     function head(first) {
       var h1 = first.map(function (t) { return T(t, '', { rs: 2 }); })
-        .concat([T(M + '申報情形', '', { cs: 4 }), T(y + '年度統計', '', { cs: 3 }), T(nextY + '年度預報通過數', '', { rs: 2 })]);
+        .concat([T(M + '申報情形', '', { cs: 4 }), T(y + '年度統計', '', { cs: 3 }), T(nextY + '年度預報通過數', 'wh', { rs: 2 })]);
       return [h1, [T('申報'), T('退回數量'), T('待審'), T('通過', 'pass'), T('累計通過'), T(prev + '年全年'), T('全年比')]];
     }
     function cells(r, total, opt) {
@@ -624,7 +624,6 @@
     if (has('ratio')) fill = 'E9EDF6';
     if (has('c') || has('label')) o.align = { horizontal: 'center' };
     if (has('remark')) o.align = { horizontal: 'left' };
-    if (has('zero')) o.font.color = { rgb: 'A3AFBD' };
     if (rowHas('sub')) { fill = 'E0E8F0'; o.font.bold = true; }
     if (rowHas('total')) { fill = 'C7E0DA'; o.font.bold = true; }
     if (rowHas('sec')) { fill = 'DCE7F1'; o.font.bold = true; }
@@ -658,7 +657,7 @@
         if (rs > 1 || cs > 1) merges.push({ s: { r: rowIdx, c: c }, e: { r: rowIdx + rs - 1, c: c + cs - 1 } });
         if (cs === 1) {
           var w = textWidth(cell.v);
-          if (kind === 'head') w = Math.min(w, 16);
+          if (kind === 'head') w = Math.min(w, (' ' + (cell.c || '') + ' ').indexOf(' wh ') >= 0 ? 10 : 12);
           if (returns && cell.c === 'desc') w = Math.min(w, 80);
           if (returns && cell.c === 'reason') w = Math.min(w, 36);
           widths[c] = Math.max(widths[c] || 0, w);
@@ -684,7 +683,8 @@
         rows.push([m.date]); mark(dr, 0, { kind: 'date', cls: formal ? 'right' : 'left' });
       }
       headStart = rows.length;
-      m.head.forEach(function (h, i) { place(h, headStart + i, 'head'); rowH[headStart + i] = 30; });
+      var tall = m.head.some(function (h) { return h.some(function (c) { return c.c === 'wh' && textWidth(c.v) > 18; }); });
+      m.head.forEach(function (h, i) { place(h, headStart + i, 'head'); rowH[headStart + i] = tall && m.head.length === 1 ? 50 : tall ? 32 : 30; });
       var r1 = headStart + m.head.length;
       m.body.forEach(function (b, i) {
         place(b, r1 + i, 'body', b.rowClass);
