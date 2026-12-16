@@ -22,7 +22,10 @@
       settings: { year: 115, periodStart: '2026-11-01', periodEnd: '2026-11-30', period: '11月', made: todayRoc(), highlight: false, threshold: 50 },
       current: null,
       baseline: clone(window.ARTS_BASELINE_PRESET),
-      mapping: {}
+      mapping: {},
+      returns: null,
+      retTitle: '',
+      retMax: 0
     };
   }
   function loadState() {
@@ -34,6 +37,15 @@
         if (saved.current) s.current = saved.current;
         if (saved.baseline) s.baseline = saved.baseline;
         if (saved.mapping) s.mapping = saved.mapping;
+        if (saved.returns) s.returns = saved.returns;
+        if (saved.retTitle) s.retTitle = saved.retTitle;
+        if (saved.retMax) s.retMax = saved.retMax;
+        // 舊名稱改成新名稱（例如 東勢分館 → 東勢許良宇圖書館）
+        ['same', 'total'].forEach(function (k) {
+          var o = s.baseline[k] || {}, n = {};
+          Object.keys(o).forEach(function (key) { n[key.indexOf('+') >= 0 ? key : C.canon(key)] = o[key]; });
+          s.baseline[k] = n;
+        });
       }
     } catch (e) { /* 壞掉就用預設 */ }
     return s;
@@ -405,13 +417,20 @@
   }
   function renderReport() {
     var el = $('report');
-    if (!state.current) {
-      el.innerHTML = '<div class="empty">請先在上方載入「本期統計表」，報表會出現在這裡。</div>';
+    var models = allModels();
+    if (!models.length) {
+      el.innerHTML = '<div class="empty">請先在上方載入今年原始資料或退回案件清單，報表會出現在這裡。</div>';
       $('toolbar').style.display = 'none';
       return;
     }
     $('toolbar').style.display = '';
-    var html = buildModels().map(function (m) {
+    var html = models.map(function (m) {
+      if (m.returns) {
+        return '<div class="sheet returns landscape" id="' + m.id + '"><div class="rtitle">' + esc(m.title) + '</div>' +
+          '<table class="rt rtab"><thead>' + m.head.map(function (r) { return '<tr>' + r.map(function (c) { return cellHtml('th', c); }).join('') + '</tr>'; }).join('') +
+          '</thead><tbody>' + m.body.map(function (r) { return '<tr' + (r.rowClass ? ' class="' + r.rowClass + '"' : '') + '>' + r.map(function (c) { return cellHtml('td', c); }).join('') + '</tr>'; }).join('') +
+          '</tbody></table></div>';
+      }
       return '<div class="sheet" id="' + m.id + '"><div class="attach">附件一</div>' +
         '<h3 class="' + (m.center ? 'center' : '') + '">' + esc(m.title) + '</h3>' +
         '<div class="date">' + esc(m.date) + '</div>' +
@@ -424,13 +443,13 @@
         '</div>';
     }).join('');
     el.innerHTML = html;
-    var w = state.current.warnings || [];
-    $('checkMsg').textContent = w.length ? '⚠ ' + w.join('；') : '已核對：各表總計與明細加總一致。';
+    var w = state.current ? state.current.warnings || [] : [];
+    $('checkMsg').textContent = !state.current ? '' : w.length ? '⚠ ' + w.join('；') : '已核對：各表總計與明細加總一致。';
   }
 
   // ── 匯出 Excel ─────────────────────────────────────────
   function modelToSheet(m) {
-    var rows = [[m.title], [m.date]], merges = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
+    var rows = m.date ? [[m.title], [m.date]] : [[m.title]], merges = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
     var occupied = {};
     function place(list, rowIdx, isNum) {
       var out = rows[rowIdx] = rows[rowIdx] || [];
@@ -455,13 +474,102 @@
     ws['!cols'] = [{ wch: 6 }, { wch: 22 }].concat(new Array(10).fill({ wch: 12 }));
     return ws;
   }
-  function exportExcel() {
+  function exportExcel(onlyReturns) {
     var wb = XLSX.utils.book_new();
-    buildModels().forEach(function (m) { XLSX.utils.book_append_sheet(wb, modelToSheet(m), m.sheet); });
+    var models = allModels().filter(function (m) { return !onlyReturns || m.returns; });
+    if (!models.length) return;
+    models.forEach(function (m) {
+      var ws = modelToSheet(m);
+      if (m.returns) {
+        ws['!cols'] = [{ wch: 6 }, { wch: 28 }, { wch: 90 }, { wch: 36 }];
+        ws['!merges'][0].e.c = 3;
+      }
+      XLSX.utils.book_append_sheet(wb, ws, m.sheet);
+    });
     var s = state.settings, L = labels();
     var data = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-    download(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-      s.year + '年藝文網活動統計表_' + String(L.cutoff).replace(/\./g, '') + '.xlsx');
+    var name = onlyReturns ? returnsTitle() : s.year + '年藝文網活動統計表_' + String(L.cutoff).replace(/\./g, '');
+    download(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name + '.xlsx');
+  }
+  function allModels() {
+    var list = state.current ? buildModels() : [];
+    var r = returnsModel();
+    if (r) list.push(r);
+    return list;
+  }
+
+  // ── 退回案件 ───────────────────────────────────────────
+  function parseReturns(wb) {
+    var ws = wb.Sheets[wb.SheetNames[0]];
+    var rows = XLSX.utils.sheet_to_json(ws, { defval: null });
+    var need = ['活動名稱', '申報人員', '退回原因'];
+    if (!rows.length || need.some(function (k) { return !(k in rows[0]); }))
+      throw new Error('需要有「活動名稱」「申報人員」「退回原因」欄位。');
+    var items = [];
+    rows.forEach(function (r, i) {
+      if (r['活動名稱'] == null && r['申報人員'] == null) return;
+      items.push({
+        order: i,
+        name: String(r['活動名稱'] || '').trim(),
+        desc: tidy(r['活動內容簡述']),
+        reason: tidy(r['退回原因']),
+        rep: r['申報人員'] == null ? '' : String(r['申報人員'])
+      });
+    });
+    return { items: items, total: items.length };
+  }
+  function tidy(v) {
+    return String(v == null ? '' : v).replace(/\r/g, '').replace(/[ \t\u3000]+\n/g, '\n').replace(/\n{2,}/g, '\n').trim();
+  }
+  function returnsTitle() {
+    return state.retTitle || (state.settings.year + '年' + (state.settings.period || '') + '退回案件');
+  }
+  /** 依目前的申報人員對照重新分類，分成要列出的與略過的 */
+  function classifyReturns() {
+    var keep = [], skipped = {};
+    state.returns.items.forEach(function (x) {
+      var c = C.classify(x.rep, state.mapping);
+      if (c.group === 'culture' || c.group === 'library') keep.push(Object.assign({}, x, { unit: c.unit, group: c.group }));
+      else { var t = C.GROUPS[c.group].title; skipped[t] = (skipped[t] || 0) + 1; }
+    });
+    return { items: keep, skipped: skipped };
+  }
+  function returnsModel() {
+    if (!state.returns) return null;
+    var R = classifyReturns();
+    var max = num(state.retMax);
+    function clip(t) { return max > 0 && t.length > max ? t.slice(0, max) + '…' : t; }
+    var sections = [];
+    C.CULTURE.forEach(function (u) {
+      var list = R.items.filter(function (x) { return x.unit === u; });
+      if (list.length) sections.push([u, list]);
+    });
+    var lib = R.items.filter(function (x) { return x.group === 'library'; });
+    lib.sort(function (a, b) { return (C.LIBRARY.indexOf(a.unit) - C.LIBRARY.indexOf(b.unit)) || (a.order - b.order); });
+    if (lib.length) sections.push(['市立圖書館', lib]);
+    var body = [];
+    sections.forEach(function (sec) {
+      body.push(markRow([T(sec[0], '', { cs: 4 })], 'sec'));
+      sec[1].forEach(function (x, i) {
+        body.push([T(i + 1, 'no'), T(x.name, 'rname'), T(clip(x.desc), 'desc'), T(x.reason, 'reason')]);
+      });
+    });
+    if (!body.length) body.push([T('（本期沒有文化局或市立圖書館的退回案件）', '', { cs: 4 })]);
+    return {
+      id: 'tret', sheet: '退回案件', returns: true, title: returnsTitle(),
+      head: [[T('序號'), T('活動名稱'), T('活動內容簡述'), T('退回原因')]], body: body, notes: []
+    };
+  }
+  function renderReturnsStatus() {
+    var R = state.returns;
+    $('retTitle').placeholder = state.settings.year + '年' + (state.settings.period || '') + '退回案件';
+    if (!state.returns) { setStatus('statusReturns', '', '尚未載入'); return; }
+    var R = Object.assign(classifyReturns(), { fileName: state.returns.fileName, total: state.returns.total });
+    var c = R.items.filter(function (x) { return x.group === 'culture'; }).length, l = R.items.length - c;
+    var sk = Object.keys(R.skipped).map(function (k) { return k + ' ' + R.skipped[k]; });
+    setStatus('statusReturns', 'ok', '已載入：<b>' + esc(R.fileName) + '</b>（共 ' + R.total + ' 筆）<br>' +
+      '挑出 文化局＋文資處＋市美館 ' + c + ' 筆、市立圖書館 ' + l + ' 筆' +
+      (sk.length ? '<br><span class="muted">略過：' + esc(sk.join('、')) + '</span>' : ''));
   }
   function download(blob, name) {
     var a = document.createElement('a');
@@ -690,6 +798,8 @@
     $('setPeriodEnd').value = s.periodEnd;
     $('setThreshold').value = s.threshold;
     $('setHighlight').checked = !!s.highlight;
+    $('retTitle').value = state.retTitle || '';
+    $('retMax').value = state.retMax || 0;
   }
   function renderCurrentStatus() {
     var c = state.current;
@@ -719,6 +829,7 @@
     renderBaselineStatus();
     if (!$('baselinePanel').hidden) renderBaselineEditor();
     renderRaw();
+    renderReturnsStatus();
     renderReport();
   }
 
@@ -845,7 +956,33 @@
       save(); refreshAll();
     };
     $('btnPrint').onclick = function () { window.print(); };
-    $('btnExcel').onclick = exportExcel;
+    $('btnExcel').onclick = function () { exportExcel(false); };
+
+    function onReturnsFile(f) {
+      if (!f) return;
+      readWorkbook(f).then(function (wb) {
+        var r = parseReturns(wb);
+        r.fileName = f.name;
+        state.returns = r;
+        save(); refreshAll();
+        $('tret').scrollIntoView({ behavior: 'smooth' });
+      }).catch(function (err) { setStatus('statusReturns', 'err', '讀取失敗：' + esc(err.message)); });
+    }
+    var dr = $('dropReturns');
+    $('fileReturns').onchange = function (e) { onReturnsFile(e.target.files[0]); e.target.value = ''; };
+    ['dragenter', 'dragover'].forEach(function (ev) { dr.addEventListener(ev, function (e) { e.preventDefault(); dr.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (ev) { dr.addEventListener(ev, function (e) { e.preventDefault(); dr.classList.remove('over'); }); });
+    dr.addEventListener('drop', function (e) { onReturnsFile(e.dataTransfer.files[0]); });
+    $('retTitle').oninput = function () { state.retTitle = $('retTitle').value.trim(); save(); renderReport(); };
+    $('retMax').oninput = function () { state.retMax = num($('retMax').value); save(); renderReport(); };
+    $('btnPrintReturns').onclick = function () {
+      if (!state.returns) return;
+      document.body.classList.add('print-only-returns');
+      window.print();
+    };
+    window.addEventListener('afterprint', function () { document.body.classList.remove('print-only-returns'); });
+    $('btnExcelReturns').onclick = function () { if (state.returns) exportExcel(true); };
+    $('btnClearReturns').onclick = function () { state.returns = null; save(); refreshAll(); };
   }
 
   // 供測試用

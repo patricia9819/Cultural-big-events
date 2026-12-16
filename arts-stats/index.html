@@ -61,6 +61,26 @@
         <button class="link danger" id="btnResetBaseline">還原預設</button>
       </div>
     </div>
+
+    <!-- 3. 退回案件 -->
+    <div class="panel">
+      <h2><span class="step">3</span>退回案件清單</h2>
+      <label class="drop" id="dropReturns">
+        <input type="file" id="fileReturns" accept=".xlsx,.xls">
+        <strong>選擇或拖曳退回案件 Excel</strong>
+        <span>只會挑出文化局＋文資處＋市美館、市立圖書館的案件</span>
+      </label>
+      <div class="status" id="statusReturns">尚未載入</div>
+      <div class="grid2">
+        <label>標題（空白＝自動）<input id="retTitle" placeholder="115年11月退回案件"></label>
+        <label>簡述最多顯示字數（0＝全部）<input id="retMax" type="number" min="0" step="50"></label>
+      </div>
+      <div class="btnrow">
+        <button class="btn" id="btnPrintReturns">只列印退回案件</button>
+        <button class="btn" id="btnExcelReturns">只匯出退回案件 Excel</button>
+        <button class="link danger" id="btnClearReturns">清除</button>
+      </div>
+    </div>
   </section>
 
   <!-- 申報人員分類 -->

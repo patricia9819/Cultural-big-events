@@ -113,6 +113,17 @@ input.tiny { width: 64px; padding: 3px 6px; }
 .rt.t1 { width: auto; min-width: 640px; }
 .rt.t1 td { font-size: 17px; padding: 4px 10px; }
 
+/* 退回案件表 */
+.rt.rtab { font-size: 13px; }
+.rt.rtab thead th { background: #fff; color: var(--ink); font-weight: bold; text-align: left; border-bottom: 2px solid #222; }
+.rt.rtab td { text-align: left; vertical-align: middle; white-space: pre-line; }
+.rt.rtab td.no { text-align: center; }
+.rt.rtab td.rname { background: var(--peach); width: 16%; }
+.rt.rtab td.desc { width: 58%; }
+.rt.rtab td.reason { width: 19%; }
+.rt.rtab tr.sec td { background: var(--peach); font-weight: 500; }
+.sheet .rtitle { text-align: center; font-size: 17px; margin-bottom: 8px; }
+
 @media (max-width: 760px) {
   .grid2 { grid-template-columns: 1fr; }
   #report .sheet { padding: 14px; overflow-x: auto; }
@@ -130,4 +141,8 @@ input.tiny { width: 64px; padding: 3px 6px; }
   .rt th, .rt td { padding: 2px 4px; }
   .rt tr { page-break-inside: avoid; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #report .sheet.landscape { page: landscape; }
+  body.print-only-returns #report .sheet:not(.returns) { display: none; }
+  .rt.rtab { font-size: 10.5px; }
 }
+@page landscape { size: A4 landscape; margin: 10mm; }
