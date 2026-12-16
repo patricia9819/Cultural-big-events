@@ -41,10 +41,10 @@
 </header>
 
 <main>
-  <section class="panels no-print">
+  <section class="panels two no-print">
     <!-- 01 今年資料 -->
     <div class="panel p1">
-      <div class="phead"><svg class="ic lg"><use href="#i-file"/></svg><span class="pill">01</span><h2>今年資料</h2></div>
+      <div class="phead"><svg class="ic lg"><use href="#i-file"/></svg><span class="pill">01</span><h2>上傳資料及選擇區間</h2></div>
       <div class="pbody">
         <label class="drop" id="dropCurrent">
           <input type="file" id="fileCurrent" accept=".xlsx,.xls">
@@ -61,43 +61,24 @@
           <label>報表格式<select id="setFormat"><option value="meeting">開會資料（含明年度預報）</option><option value="formal">正式報表（附件一，含去年同期）</option></select></label>
           <label class="inline full"><input id="setHighlight" type="checkbox"> 百分比低於 <input id="setThreshold" type="number" min="0" max="200" class="tiny">% 標紅</label>
         </div>
-        <label class="link">改用人工統計表（表0、表1、表2-1～2-5）<input type="file" id="fileManual" accept=".xlsx,.xls" hidden></label>
-      </div>
-    </div>
-
-    <!-- 02 去年基準 -->
-    <div class="panel p2">
-      <div class="phead"><svg class="ic lg"><use href="#i-calc"/></svg><span class="pill">02</span><h2>去年基準</h2></div>
-      <div class="pbody">
-        <div id="statusBaseline"></div>
-        <div class="btnrow">
-          <label class="btn primary green"><svg class="ic"><use href="#i-upload"/></svg>上傳去年原始資料<input type="file" id="fileRaw" accept=".xlsx,.xls" hidden></label>
-          <button class="btn" id="btnEditBaseline"><svg class="ic"><use href="#i-pencil"/></svg>檢視／修改</button>
-        </div>
         <details class="rules">
           <summary><svg class="ic chev"><use href="#i-chevron"/></svg>計算規則</summary>
           <ul>
             <li><b>年度</b>看「活動展演起日」：活動在哪一年辦，就算哪一年。</li>
             <li><b>期間</b>看「申報日期」：前一年就申報、今年才辦的活動，併入今年，當作 1/1 申報。</li>
-            <li><b>今年申報</b>、明年才辦的活動，不算今年，留給明年。</li>
-            <li><b>來回申報</b>：所有機關都只算本期最後一次的結果；「退回(已鎖定)」是被取代的舊紀錄，一律不計。</li>
-            <li><b>明年度預報</b>：明年才辦、截止日前已通過的活動數（累計）。</li>
-            <li><b>去年同期</b>：去年活動中，申報日期在去年同一天（含）以前的通過數。</li>
-            <li><b>去年度總數</b>：去年活動的全部通過數（含隔年才補申報的）。</li>
-            <li>沒上傳時，預設用 114 年報表上的數字。</li>
+            <li><b>今年申報</b>、明年才辦的活動，不算今年，列入「明年度預報通過數」。</li>
+            <li><b>來回申報</b>：每個案件只算本期最後一次的結果；「退回(已鎖定)」是被取代的舊紀錄，一律不計。</li>
+            <li><b>以前年度全年</b>：該年 1/1～12/31 辦理的活動全部通過數（含隔年才補申報的）。</li>
+            <li><b>去年同期</b>（正式報表用）：去年活動中，申報日期在去年同一天（含）以前的通過數。</li>
           </ul>
         </details>
-        <div class="linkrow">
-          <button class="link" id="btnExportBaseline"><svg class="ic"><use href="#i-braces"/></svg>匯出基準(JSON)</button>
-          <label class="link"><svg class="ic"><use href="#i-download"/></svg>匯入基準(JSON)<input type="file" id="fileBaselineJson" accept=".json" hidden></label>
-          <button class="link danger" id="btnResetBaseline"><svg class="ic"><use href="#i-undo"/></svg>還原預設</button>
-        </div>
+        <label class="link">改用人工統計表（表0、表1、表2-1～2-5）<input type="file" id="fileManual" accept=".xlsx,.xls" hidden></label>
       </div>
     </div>
 
-    <!-- 03 退回案件 -->
+    <!-- 02 退回案件 -->
     <div class="panel p3">
-      <div class="phead"><svg class="ic lg"><use href="#i-layers"/></svg><span class="pill">03</span><h2>退回案件清單</h2></div>
+      <div class="phead"><svg class="ic lg"><use href="#i-layers"/></svg><span class="pill">02</span><h2>退回案件清單</h2></div>
       <div class="pbody">
         <label class="drop" id="dropReturns">
           <input type="file" id="fileReturns" accept=".xlsx,.xls">
@@ -118,29 +99,35 @@
     </div>
   </section>
 
+  <!-- 以前年度資料 -->
+  <section class="panel wide py no-print" id="yearsPanel">
+    <div class="phead"><svg class="ic lg"><use href="#i-calc"/></svg><span class="pill">03</span><h2>以前年度資料</h2><small>上傳以前年度的原始資料，計算各年度全年（1/1～12/31）通過數，報表自動拿前一年度來比較</small></div>
+    <div class="pbody">
+      <div class="btnrow">
+        <label class="btn primary"><svg class="ic"><use href="#i-upload"/></svg>上傳以前年度原始資料（可多選）<input type="file" id="fileRaw" accept=".xlsx,.xls" multiple hidden></label>
+        <button class="link" id="btnExportBaseline"><svg class="ic"><use href="#i-braces"/></svg>匯出年度資料(JSON)</button>
+        <label class="link"><svg class="ic"><use href="#i-download"/></svg>匯入年度資料(JSON)<input type="file" id="fileBaselineJson" accept=".json" hidden></label>
+      </div>
+      <div id="statusYears"></div>
+      <div class="scroll"><table class="maptable years" id="yearsTable"></table></div>
+      <div id="yearDetail" hidden>
+        <div class="detailhead"><b id="yearDetailTitle"></b><button class="link" id="btnCloseDetail">關閉</button></div>
+        <div class="scroll"><table class="maptable" id="baselineTable"></table></div>
+      </div>
+    </div>
+  </section>
+
   <!-- 申報人員分類 -->
   <section class="panel wide no-print" id="rawPanel" hidden>
     <div class="phead plain"><svg class="ic lg"><use href="#i-users"/></svg><h2>申報人員分類</h2></div>
     <div class="pbody">
       <div class="muted" id="rawSummary"></div>
-      <p class="muted">每個「申報人員」被歸到哪個機關列在下面。分錯的可以直接改，改過的會記住，今年和去年的資料都會套用。</p>
+      <p class="muted">每個「申報人員」被歸到哪個機關列在下面。分錯的可以直接改，改過的會記住，今年和以前年度的資料都會套用。</p>
       <div class="filterrow">
         <label><input type="checkbox" id="rawOnlyOther" checked> 只看歸到「其他」或自訂過的</label>
         <input type="search" id="rawSearch" placeholder="搜尋申報人員…">
       </div>
       <div class="scroll"><table class="maptable" id="mapTable"></table></div>
-    </div>
-  </section>
-
-  <!-- 基準編輯 -->
-  <section class="panel wide no-print" id="baselinePanel" hidden>
-    <div class="phead plain"><svg class="ic lg"><use href="#i-pencil"/></svg><h2>去年基準資料</h2><small>可直接修改數字，會自動存檔</small></div>
-    <div class="pbody">
-      <div class="form narrow">
-        <label>去年年度（民國）<input id="blYear" type="number"></label>
-        <label>同期說明<input id="blSameLabel" placeholder="累計至114.10.31"></label>
-      </div>
-      <div class="scroll"><table class="maptable" id="baselineTable"></table></div>
     </div>
   </section>
 
