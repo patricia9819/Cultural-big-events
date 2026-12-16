@@ -7,8 +7,9 @@
   var GROUP_ORDER = ['culture', 'library', 'agency', 'district', 'reporter', 'other'];
 
   // ── 狀態 ───────────────────────────────────────────────
+  var CALC_VERSION = 2;      // 算法改版時加 1，舊的計算結果就會作廢
   var state = loadState();
-  // 原始資料只放記憶體（含個人姓名，不存檔）
+  // 原始資料存在本機瀏覽器（見 saveRaw），不會上傳
   var rawCurrent = null;     // 今年
   var rawLast = null;        // 去年
 
@@ -34,7 +35,8 @@
       var saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
       if (saved) {
         s.settings = Object.assign(s.settings, saved.settings || {});
-        if (saved.current) s.current = saved.current;
+        // 舊版算法留下的數字（例如把「退回(已鎖定)」算成退回）不再沿用，要重新載入原始資料
+        if (saved.current && (saved.current.source !== 'raw' || saved.current.calc === CALC_VERSION)) s.current = saved.current;
         if (saved.baseline) s.baseline = saved.baseline;
         if (saved.mapping) s.mapping = saved.mapping;
         if (saved.returns) s.returns = saved.returns;
@@ -766,7 +768,7 @@
     state.current = {
       source: 'raw', fileName: raw.fileName, groups: groups, groupRows: groupRows, city: { pass: all.pass, cum: all.cum },
       total: all, info: info, statusValues: raw.statusValues, hasStatus: raw.hasStatus, warnings: [], found: [],
-      periodFinal: periodFinal, periodStamp: periodStamp()
+      periodFinal: periodFinal, periodStamp: periodStamp(), calc: CALC_VERSION
     };
   }
 
