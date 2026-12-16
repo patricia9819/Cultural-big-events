@@ -8,7 +8,7 @@
   python3 -I ledger_export.py <trips 匯出檔> <tx 匯出檔> <輸出 ledger.json> [我的名字]
      （給了名字，帳本裡的「我」就會顯示成這個名字）
   3. 把 ledger.json commit 到 travel-data 的 main，旅帖下次同步就會讀到
-只保留有連結旅行（tripId）的帳；個人日常開銷不會帶過去。
+只保留有旅伴的旅行裡和旅伴分帳的項目；只有自己的消費、日常開銷都不會帶過去。
 """
 import json, sys, time
 
@@ -21,11 +21,18 @@ def rows(path):
         except ValueError: pass
     return [r.get('data') or {} for r in out]
 
+def shared(x):
+    """只帶和旅伴分帳的項目：別人付的、有分給別人的、朋友還款"""
+    if x.get('type') == 'income':
+        return (x.get('repay') or {}).get('from') not in (None, '', 'me')
+    sp = x.get('split') or {}
+    return (sp.get('payer') or 'me') != 'me' or any(i != 'me' for i in sp.get('among') or [])
+
 def main(trips_path, tx_path, out_path, me=''):
-    trips = [{k: t.get(k) for k in ('id', 'name', 'place', 'start', 'end', 'currency', 'budget', 'members')} for t in rows(trips_path) if t.get('id')]
+    trips = [{k: t.get(k) for k in ('id', 'name', 'place', 'start', 'end', 'currency', 'budget', 'members')} for t in rows(trips_path) if t.get('id') and any(m.get('id') != 'me' for m in t.get('members') or [])]
     ids = {t['id'] for t in trips}
     keep = ('id', 'tripId', 'type', 'date', 'amount', 'currency', 'twd', 'merchant', 'category', 'pay', 'via', 'note', 'split', 'repay')
-    tx = [{k: x.get(k) for k in keep if x.get(k) not in (None, '')} for x in rows(tx_path) if x.get('tripId') in ids]
+    tx = [{k: x.get(k) for k in keep if x.get(k) not in (None, '')} for x in rows(tx_path) if x.get('tripId') in ids and shared(x)]
     tx.sort(key=lambda x: (x.get('date', ''), x.get('id', '')))
     if me:  # 帳本裡的「我」在旅帖顯示成這個名字，旅伴才看得懂
         for t in trips:
