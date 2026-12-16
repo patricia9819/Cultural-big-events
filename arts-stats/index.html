@@ -43,11 +43,11 @@
 <main class="layout">
   <aside class="sidebar no-print">
     <!-- 以前年度資料 -->
-    <section class="panel py" id="yearsPanel">
-      <div class="phead"><svg class="ic lg"><use href="#i-calc"/></svg><span class="pill">03</span><h2>以前年度資料</h2></div>
+    <section class="side py" id="yearsPanel">
+      <div class="shead"><span class="sicon"><svg class="ic"><use href="#i-calc"/></svg></span><div><h2>以前年度資料</h2><small>比較基準</small></div></div>
       <div class="pbody">
         <p class="muted">上傳以前年度原始資料，計算各年度全年（1/1～12/31）通過數；報表自動拿前一年度比較。</p>
-        <label class="btn primary block"><svg class="ic"><use href="#i-upload"/></svg>上傳以前年度原始資料（可多選）<input type="file" id="fileRaw" accept=".xlsx,.xls" multiple hidden></label>
+        <label class="btn soft block"><svg class="ic"><use href="#i-upload"/></svg>上傳以前年度原始資料（可多選）<input type="file" id="fileRaw" accept=".xlsx,.xls" multiple hidden></label>
         <div id="statusYears"></div>
         <table class="maptable years" id="yearsTable"></table>
         <div id="yearDetail" hidden>
@@ -62,8 +62,8 @@
     </section>
 
     <!-- 新增統計單位 -->
-    <section class="panel pu" id="unitsPanel">
-      <div class="phead"><svg class="ic lg"><use href="#i-building"/></svg><span class="pill">04</span><h2>新增統計單位</h2></div>
+    <section class="side pu" id="unitsPanel">
+      <div class="shead"><span class="sicon"><svg class="ic"><use href="#i-building"/></svg></span><div><h2>新增統計單位</h2><small>自訂分類</small></div></div>
       <div class="pbody">
         <p class="muted">申報人員含有關鍵字的活動，會歸到這個單位，並出現在所屬群組的表格裡。</p>
         <div class="form one">
@@ -77,7 +77,7 @@
           </select></label>
           <label>申報人員關鍵字（多個用逗號分隔，空白＝用單位名稱）<input id="unitKeys" placeholder="例如：○○分館"></label>
         </div>
-        <button class="btn primary" id="btnAddUnit"><svg class="ic"><use href="#i-check"/></svg>新增單位</button>
+        <button class="btn soft block" id="btnAddUnit"><svg class="ic"><use href="#i-check"/></svg>新增單位</button>
         <ul class="unitlist" id="unitList"></ul>
       </div>
     </section>
@@ -155,7 +155,8 @@
   </div>
 </main>
 
-<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/cpexcel.js"></script>
+<script src="vendor/xlsx-js-style.bundle.js"></script>
 <script src="classify.js"></script>
 <script src="baseline-preset.js"></script>
 <script src="app.js"></script>

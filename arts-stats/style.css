@@ -231,7 +231,6 @@ details.rules li { margin: 3px 0; }
 main.layout { max-width: 1560px; display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: start; }
 .sidebar { display: flex; flex-direction: column; gap: 18px; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
 .content { min-width: 0; }
-.pu .phead { background: var(--c-current); }
 .form.one { grid-template-columns: 1fr; }
 .btn.block { justify-content: center; }
 .maptable.years { border: 1px solid var(--line); border-radius: 8px; }
@@ -254,3 +253,20 @@ main.layout { max-width: 1560px; display: grid; grid-template-columns: 330px min
   .sidebar { position: static; max-height: none; order: 2; }
 }
 .unitlist li .link { white-space: nowrap; flex: none; }
+
+/* 左側欄卡片：與上方兩個主要區塊區隔（無編號、無色帶，左側色條＋小圖示） */
+.side { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--c-years); border-radius: 10px; }
+.side.pu { border-left-color: var(--c-current); }
+.shead { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; border-bottom: 1px dashed var(--line); }
+.shead h2 { margin: 0; font-size: 15px; color: var(--ink); line-height: 1.2; }
+.shead small { color: var(--muted); font-size: 11.5px; letter-spacing: 1px; }
+.sicon { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: #EAF3F1; color: #4F8378; flex: none; }
+.side.pu .sicon { background: var(--blue-bg); color: var(--blue); }
+.side .pbody { padding: 12px 16px 16px; gap: 10px; font-size: 13.5px; }
+.side .muted { font-size: 12.5px; }
+.side .form label { font-size: 12px; }
+.side input, .side select { font-size: 13.5px; padding: 6px 8px; background: #F8FAFC; }
+.btn.soft { background: var(--blue-bg); border-color: #cddbea; color: var(--blue); font-weight: 600; }
+.btn.soft:hover { background: #e2ecf5; }
+.side.py .btn.soft { background: #EAF3F1; border-color: #cfe3de; color: #3f7368; }
+.side.py .btn.soft:hover { background: #ddece8; }

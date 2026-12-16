@@ -279,7 +279,7 @@
   function P(a, b, dec, c, extra) {
     var r = ratio(a, b);
     var low = state.settings.highlight && r != null && r < num(state.settings.threshold) ? ' low' : '';
-    return Object.assign({ v: pctText(r, dec), c: (c || '') + low }, extra || {});
+    return Object.assign({ v: pctText(r, dec), x: r == null ? '-' : r / 100, z: dec ? '0.0%' : '0%', c: (c || '') + low }, extra || {});
   }
   /** 退回數量＋退回率：數字、百分比各自靠右對齊；沒有申報時百分比顯示「—」 */
   function retRate(r) {
@@ -589,39 +589,154 @@
   }
 
   // ── 匯出 Excel ─────────────────────────────────────────
+  // ── Excel 樣式（與網頁、PDF 相同配色）────────────────
+  var XS = (function () {
+    var line = { style: 'thin', color: { rgb: 'CCD7E2' } }, border = { top: line, bottom: line, left: line, right: line };
+    var font = 'Microsoft JhengHei';
+    function f(rgb) { return { patternType: 'solid', fgColor: { rgb: rgb } }; }
+    function st(o) {
+      return {
+        font: Object.assign({ name: font, sz: 11, color: { rgb: '34465D' } }, o.font || {}),
+        fill: o.fill ? f(o.fill) : undefined,
+        border: o.noBorder ? undefined : border,
+        alignment: Object.assign({ vertical: 'center', wrapText: true }, o.align || {})
+      };
+    }
+    return { st: st };
+  })();
+  /** 依網頁的 class 決定 Excel 儲存格樣式 */
+  function cellStyle(kind, cls, rowCls, returns) {
+    var has = function (k) { return (' ' + (cls || '') + ' ').indexOf(' ' + k + ' ') >= 0; };
+    var rowHas = function (k) { return (' ' + (rowCls || '') + ' ').indexOf(' ' + k + ' ') >= 0; };
+    if (kind === 'title') return XS.st({ noBorder: true, font: { sz: 15, bold: true }, align: { horizontal: cls === 'center' ? 'center' : 'left', wrapText: false } });
+    if (kind === 'date') return XS.st({ noBorder: true, font: { sz: 10.5, color: { rgb: '4A5B70' } }, align: { horizontal: cls || 'left', wrapText: false } });
+    if (kind === 'note') return XS.st({ noBorder: true, font: { sz: 10, color: { rgb: cls === 'pink' ? 'D6336C' : '34465D' } }, align: { horizontal: 'left', wrapText: false } });
+    if (kind === 'head') return XS.st({ fill: '7895B0', font: { bold: true, color: { rgb: 'FFFFFF' } }, align: { horizontal: returns ? 'left' : 'center' } });
+    if (kind === 'sub') return XS.st({ fill: 'DCE7F1', font: { bold: true, color: { rgb: has('pass') ? '3F7A68' : '34465D' } }, align: { horizontal: 'center' } });
+    // 內容
+    var o = { align: { horizontal: 'right' }, font: {} }, fill = null;
+    if (returns) { o.align = { horizontal: 'left', vertical: 'center' }; if (has('no')) o.align.horizontal = 'center'; }
+    if (has('name')) { fill = 'EDF3F8'; o.align = { horizontal: 'left' }; }
+    if (has('no')) { fill = 'EDF3F8'; o.align = { horizontal: 'center' }; }
+    if (has('rname')) fill = 'EDF3F8';
+    if (has('cum')) fill = 'E4F2ED';
+    if (has('prev')) fill = 'EDF0F4';
+    if (has('ratio')) fill = 'E9EDF6';
+    if (has('c') || has('label')) o.align = { horizontal: 'center' };
+    if (has('remark')) o.align = { horizontal: 'left' };
+    if (has('zero')) o.font.color = { rgb: 'A3AFBD' };
+    if (rowHas('sub')) { fill = 'E0E8F0'; o.font.bold = true; }
+    if (rowHas('total')) { fill = 'C7E0DA'; o.font.bold = true; }
+    if (rowHas('sec')) { fill = 'DCE7F1'; o.font.bold = true; }
+    if (has('low')) { fill = 'FDE2E2'; o.font.color = { rgb: 'C0392B' }; o.font.bold = true; }
+    o.fill = fill || 'FFFFFF';
+    return XS.st(o);
+  }
+  function textWidth(v) {
+    var s = String(v == null ? '' : v), w = 0;
+    for (var i = 0; i < s.length; i++) w += s.charCodeAt(i) > 255 ? 2 : 1.1;
+    return w;
+  }
+  /** 一或多張表放進同一張工作表，保留合併儲存格、配色、框線、欄寬 */
   function modelsToSheet(list) {
-    var rows = [], merges = [], occupied = {};
-    function place(cells, rowIdx) {
+    var rows = [], merges = [], occupied = {}, meta = {}, rowH = {}, widths = [];
+    var returns = list[0].returns, formal = state.settings.format !== 'meeting';
+    function mark(r, c, m) { meta[r + ',' + c] = m; }
+    function place(cells, rowIdx, kind, rowCls) {
       var out = rows[rowIdx] = rows[rowIdx] || [];
       var c = 0;
       cells.forEach(function (cell) {
         while (occupied[rowIdx + ',' + c]) c++;
         out[c] = cell.x !== undefined ? cell.x : cell.v;
         var rs = cell.rs || 1, cs = cell.cs || 1;
-        for (var dr = 0; dr < rs; dr++) for (var dc = 0; dc < cs; dc++) occupied[(rowIdx + dr) + ',' + (c + dc)] = true;
+        var k = kind === 'head' && rowIdx !== headStart ? 'sub' : kind;
+        if (kind === 'head' && rowIdx === headStart) k = 'head';
+        for (var dr = 0; dr < rs; dr++) for (var dc = 0; dc < cs; dc++) {
+          occupied[(rowIdx + dr) + ',' + (c + dc)] = true;
+          mark(rowIdx + dr, c + dc, { kind: k, cls: cell.c, rowCls: rowCls, z: cell.z });
+        }
         if (rs > 1 || cs > 1) merges.push({ s: { r: rowIdx, c: c }, e: { r: rowIdx + rs - 1, c: c + cs - 1 } });
+        if (cs === 1) {
+          var w = textWidth(cell.v);
+          if (kind === 'head') w = Math.min(w, 16);
+          if (returns && cell.c === 'desc') w = Math.min(w, 80);
+          if (returns && cell.c === 'reason') w = Math.min(w, 36);
+          widths[c] = Math.max(widths[c] || 0, w);
+        }
         c += cs;
       });
     }
+    var headStart = 0;
     list.forEach(function (m, k) {
       if (k) rows.push([], []);
       var width = Math.max.apply(null, m.head.map(function (h) { return h.reduce(function (a, c) { return a + (c.cs || 1); }, 0); })) - 1;
-      merges.push({ s: { r: rows.length, c: 0 }, e: { r: rows.length, c: Math.max(width, 3) } });
-      rows.push([m.title]);
-      if (m.date) rows.push([m.date]);
-      var r0 = rows.length;
-      m.head.forEach(function (h, i) { place(h, r0 + i); });
-      var r1 = r0 + m.head.length;
-      m.body.forEach(function (b, i) { place(b, r1 + i); });
+      if (k === 0 && formal && !returns) {
+        var ar = rows.length;
+        merges.push({ s: { r: ar, c: 0 }, e: { r: ar, c: Math.max(width, 3) } });
+        rows.push(['附件一']); mark(ar, 0, { kind: 'date', cls: 'right' });
+      }
+      var tr = rows.length;
+      merges.push({ s: { r: tr, c: 0 }, e: { r: tr, c: Math.max(width, 3) } });
+      rows.push([m.title]); mark(tr, 0, { kind: 'title', cls: returns || m.center ? 'center' : '' }); rowH[tr] = 26;
+      if (m.date) {
+        var dr = rows.length;
+        merges.push({ s: { r: dr, c: 0 }, e: { r: dr, c: Math.max(width, 3) } });
+        rows.push([m.date]); mark(dr, 0, { kind: 'date', cls: formal ? 'right' : 'left' });
+      }
+      headStart = rows.length;
+      m.head.forEach(function (h, i) { place(h, headStart + i, 'head'); rowH[headStart + i] = 30; });
+      var r1 = headStart + m.head.length;
+      m.body.forEach(function (b, i) {
+        place(b, r1 + i, 'body', b.rowClass);
+        if (returns) {
+          var desc = b.filter(function (c) { return c.c === 'desc'; })[0];
+          var lines = desc ? Math.ceil(textWidth(desc.v) / 78) + (String(desc.v).split('\n').length - 1) : 1;
+          rowH[r1 + i] = Math.max(22, Math.min(400, lines * 15 + 6));
+        } else rowH[r1 + i] = 21;
+      });
       for (var i = 0; i < rows.length; i++) if (!rows[i]) rows[i] = [];
-      m.notes.forEach(function (n) { rows.push([typeof n === 'string' ? n : n.t]); });
+      m.notes.forEach(function (n) { var nr = rows.length; rows.push([typeof n === 'string' ? n : n.t]); mark(nr, 0, { kind: 'note', cls: typeof n === 'string' ? '' : n.c }); });
     });
     var ws = XLSX.utils.aoa_to_sheet(rows);
+    Object.keys(meta).forEach(function (key) {
+      var rc = key.split(','), r = +rc[0], c = +rc[1], m = meta[key];
+      var addr = XLSX.utils.encode_cell({ r: r, c: c });
+      var cell = ws[addr] || (ws[addr] = { t: 's', v: '' });
+      if (cell.v === '-' && m.kind === 'body') cell.t = 's';
+      if (cell.t === 'n') cell.z = m.z || '#,##0';
+      cell.s = cellStyle(m.kind, m.cls, m.rowCls, returns);
+    });
+    var range = XLSX.utils.decode_range(ws['!ref']);
+    Object.keys(meta).forEach(function (key) { var rc = key.split(','); range.e.r = Math.max(range.e.r, +rc[0]); range.e.c = Math.max(range.e.c, +rc[1]); });
+    ws['!ref'] = XLSX.utils.encode_range(range);
     ws['!merges'] = merges;
-    ws['!cols'] = [{ wch: 6 }, { wch: 22 }].concat(new Array(10).fill({ wch: 12 }));
+    ws['!cols'] = widths.map(function (w) { return { wch: Math.max(6, Math.min(returns ? 90 : 30, Math.ceil((w || 6) + 2))) }; });
+    ws['!rows'] = [];
+    Object.keys(rowH).forEach(function (r) { ws['!rows'][r] = { hpt: rowH[r] }; });
+    ws['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+    ws['!landscape'] = !!returns;
     return ws;
   }
   function modelToSheet(m) { return modelsToSheet([m]); }
+  /** 關掉格線、設定紙張（A4、直/橫、寬度符合一頁） */
+  function finishWorkbook(data, sheets) {
+    try {
+      var cfb = XLSX.CFB.read(new Uint8Array(data), { type: 'array' });
+      sheets.forEach(function (sh, i) {
+        var path = '/xl/worksheets/sheet' + (i + 1) + '.xml';
+        var e = XLSX.CFB.find(cfb, path);
+        if (!e) return;
+        var xml = new TextDecoder('utf-8').decode(e.content);
+        xml = xml.replace(/<sheetView\b/, '<sheetView showGridLines="0"');
+        if (xml.indexOf('<sheetPr') < 0) xml = xml.replace(/(<worksheet[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
+        var ps = '<pageSetup paperSize="9" orientation="' + (sh['!landscape'] ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/>';
+        if (/<pageMargins[^>]*\/>/.test(xml)) xml = xml.replace(/(<pageMargins[^>]*\/>)/, '$1' + ps);
+        else xml = xml.replace('</worksheet>', ps + '</worksheet>');
+        XLSX.CFB.utils.cfb_add(cfb, path, new TextEncoder().encode(xml));
+      });
+      return XLSX.CFB.write(cfb, { fileType: 'zip', type: 'array' });
+    } catch (err) { return data; }
+  }
   function exportExcel(onlyReturns) {
     var wb = XLSX.utils.book_new();
     var models = allModels().filter(function (m) { return !onlyReturns || m.returns; });
@@ -632,16 +747,15 @@
       while (models[i].joinNext && models[i + 1] && !models[i + 1].returns) g.push(models[++i]);
       packs.push(g);
     }
+    var sheets = [];
     packs.forEach(function (g) {
       var m = g[0], ws = modelsToSheet(g);
-      if (m.returns) {
-        ws['!cols'] = [{ wch: 6 }, { wch: 28 }, { wch: 90 }, { wch: 36 }];
-        ws['!merges'][0].e.c = 3;
-      }
+      if (m.returns) ws['!cols'] = [{ wch: 6 }, { wch: 28 }, { wch: 86 }, { wch: 36 }];
+      sheets.push(ws);
       XLSX.utils.book_append_sheet(wb, ws, m.sheet);
     });
     var s = state.settings, L = labels();
-    var data = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    var data = finishWorkbook(XLSX.write(wb, { bookType: 'xlsx', type: 'array', cellStyles: true }), sheets);
     var name = onlyReturns ? returnsTitle() : s.year + '年藝文網活動統計表_' + String(L.cutoff).replace(/\./g, '');
     download(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name + '.xlsx');
   }
