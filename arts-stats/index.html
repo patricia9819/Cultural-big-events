@@ -9,27 +9,30 @@
 <body>
 <header class="topbar no-print">
   <h1>藝文網活動統計報表產生器</h1>
-  <p class="sub">把藝文網匯出的統計表丟進來，自動產生表一、表二、表二-1～表二-5。檔案只在你的瀏覽器裡處理，不會上傳。</p>
+  <p class="sub">把藝文網匯出的活動原始資料丟進來，自動分類計算並產生表一、表二、表二-1～表二-5。檔案只在你的瀏覽器裡處理，不會上傳。</p>
 </header>
 
 <main>
   <section class="panels no-print">
-    <!-- 1. 本期 -->
+    <!-- 1. 今年資料 -->
     <div class="panel">
-      <h2><span class="step">1</span>本期統計表</h2>
+      <h2><span class="step">1</span>今年資料</h2>
       <label class="drop" id="dropCurrent">
         <input type="file" id="fileCurrent" accept=".xlsx,.xls">
-        <strong>選擇或拖曳「統計表.xlsx」</strong>
-        <span>藝文網匯出的表0、表1、表2-1～表2-5</span>
+        <strong>選擇或拖曳藝文網匯出的原始資料</strong>
+        <span>活動清單 Excel（有「申報人員」「申報日期」「活動展演起日」「資料狀態」欄位）</span>
       </label>
       <div class="status" id="statusCurrent">尚未載入</div>
       <div class="grid2">
+        <label>本期起日<input id="setPeriodStart" type="date"></label>
+        <label>本期迄日（＝累計截止日）<input id="setPeriodEnd" type="date"></label>
         <label>報表年度（民國）<input id="setYear" type="number" min="100" max="200"></label>
         <label>製表日期<input id="setMade" placeholder="115.12.16"></label>
-        <label>本期名稱<input id="setPeriod" placeholder="11月"></label>
-        <label>累計截止日<input id="setCutoff" placeholder="115.11.30"></label>
-        <label>篩選起日<input id="setStart" placeholder="115.1.1"></label>
+        <label>本期名稱（自動，可改）<input id="setPeriod" placeholder="11月"></label>
         <label class="inline"><input id="setHighlight" type="checkbox"> 百分比低於 <input id="setThreshold" type="number" min="0" max="200" class="tiny">% 標紅</label>
+      </div>
+      <div class="btnrow small">
+        <label class="link">改用人工統計表（表0、表1、表2-1～2-5）<input type="file" id="fileManual" accept=".xlsx,.xls" hidden></label>
       </div>
     </div>
 
@@ -38,16 +41,18 @@
       <h2><span class="step">2</span>去年基準</h2>
       <div class="status" id="statusBaseline"></div>
       <div class="btnrow">
-        <label class="btn">上傳去年原始資料<input type="file" id="fileRaw" accept=".xlsx,.xls" hidden></label>
-        <label class="btn">上傳去年同期統計表<input type="file" id="fileLastStat" accept=".xlsx,.xls" hidden></label>
+        <label class="btn primary">上傳去年原始資料<input type="file" id="fileRaw" accept=".xlsx,.xls" hidden></label>
         <button class="btn" id="btnEditBaseline">檢視／修改</button>
       </div>
-      <details class="help">
-        <summary>這些資料從哪裡來？</summary>
+      <details class="help" open>
+        <summary>計算規則</summary>
         <ul>
-          <li><b>去年同期通過數</b>：上傳去年同一期的「統計表.xlsx」（取「當年度通過數量」），或上傳去年全年的原始資料，依「申報日期」算到去年同一天。</li>
-          <li><b>去年度活動總數</b>：上傳去年全年的原始資料（藝文網活動清單），依「申報人員」自動歸到各機關計數。</li>
-          <li>預設已帶入 114 年數字（取自你提供的 114年12月、115年11月報表）。</li>
+          <li><b>年度</b>看「活動展演起日」：活動在哪一年辦，就算哪一年。</li>
+          <li><b>期間</b>看「申報日期」。前一年就申報、今年才辦的活動，併入今年，當作 1/1 申報。</li>
+          <li>今年申報、明年才辦的活動，不算今年，留給明年。</li>
+          <li><b>去年同期</b>：去年活動中，申報日期在去年同一天（含）以前的通過數。</li>
+          <li><b>去年度總數</b>：去年活動的全部通過數（含隔年才補申報的）。</li>
+          <li>沒上傳時，預設用 114 年報表上的數字。</li>
         </ul>
       </details>
       <div class="btnrow small">
@@ -58,16 +63,11 @@
     </div>
   </section>
 
-  <!-- 原始資料分類結果 -->
+  <!-- 申報人員分類 -->
   <section class="panel wide no-print" id="rawPanel" hidden>
-    <h2>原始資料分類結果 <small id="rawFileName"></small></h2>
-    <div class="rawbar">
-      <label>去年同期截止日 <input type="date" id="rawCutoff"></label>
-      <button class="btn primary" id="btnApplyTotal">套用為「去年度活動總數」</button>
-      <button class="btn primary" id="btnApplySame">套用為「去年同期通過數」</button>
-      <span class="muted" id="rawSummary"></span>
-    </div>
-    <p class="muted">每個「申報人員」被歸到哪個機關列在下面。分錯的可以直接改，改過的會記住，下次自動套用。</p>
+    <h2>申報人員分類</h2>
+    <div class="muted" id="rawSummary"></div>
+    <p class="muted">每個「申報人員」被歸到哪個機關列在下面。分錯的可以直接改，改過的會記住，今年和去年的資料都會套用。</p>
     <div class="filterrow">
       <label><input type="checkbox" id="rawOnlyOther" checked> 只看歸到「其他」或自訂過的</label>
       <input type="search" id="rawSearch" placeholder="搜尋申報人員…">
