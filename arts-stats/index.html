@@ -40,7 +40,50 @@
   <span class="privacy"><svg class="ic"><use href="#i-lock"/></svg>本機處理・資料不外傳</span>
 </header>
 
-<main>
+<main class="layout">
+  <aside class="sidebar no-print">
+    <!-- 以前年度資料 -->
+    <section class="panel py" id="yearsPanel">
+      <div class="phead"><svg class="ic lg"><use href="#i-calc"/></svg><span class="pill">03</span><h2>以前年度資料</h2></div>
+      <div class="pbody">
+        <p class="muted">上傳以前年度原始資料，計算各年度全年（1/1～12/31）通過數；報表自動拿前一年度比較。</p>
+        <label class="btn primary block"><svg class="ic"><use href="#i-upload"/></svg>上傳以前年度原始資料（可多選）<input type="file" id="fileRaw" accept=".xlsx,.xls" multiple hidden></label>
+        <div id="statusYears"></div>
+        <table class="maptable years" id="yearsTable"></table>
+        <div id="yearDetail" hidden>
+          <div class="detailhead"><b id="yearDetailTitle"></b><button class="link" id="btnCloseDetail">關閉</button></div>
+          <div class="scroll short"><table class="maptable" id="baselineTable"></table></div>
+        </div>
+        <div class="linkrow">
+          <button class="link" id="btnExportBaseline"><svg class="ic"><use href="#i-braces"/></svg>匯出(JSON)</button>
+          <label class="link"><svg class="ic"><use href="#i-download"/></svg>匯入(JSON)<input type="file" id="fileBaselineJson" accept=".json" hidden></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 新增統計單位 -->
+    <section class="panel pu" id="unitsPanel">
+      <div class="phead"><svg class="ic lg"><use href="#i-building"/></svg><span class="pill">04</span><h2>新增統計單位</h2></div>
+      <div class="pbody">
+        <p class="muted">申報人員含有關鍵字的活動，會歸到這個單位，並出現在所屬群組的表格裡。</p>
+        <div class="form one">
+          <label>單位名稱<input id="unitName" placeholder="例如：○○分館"></label>
+          <label>歸屬群組<select id="unitGroup">
+            <option value="culture">文化局+文資處+市美館</option>
+            <option value="library" selected>市立圖書館</option>
+            <option value="agency">一級機關</option>
+            <option value="district">區公所</option>
+            <option value="other">其他</option>
+          </select></label>
+          <label>申報人員關鍵字（多個用逗號分隔，空白＝用單位名稱）<input id="unitKeys" placeholder="例如：○○分館"></label>
+        </div>
+        <button class="btn primary" id="btnAddUnit"><svg class="ic"><use href="#i-check"/></svg>新增單位</button>
+        <ul class="unitlist" id="unitList"></ul>
+      </div>
+    </section>
+  </aside>
+
+  <div class="content">
   <section class="panels two no-print">
     <!-- 01 今年資料 -->
     <div class="panel p1">
@@ -99,38 +142,6 @@
     </div>
   </section>
 
-  <!-- 以前年度資料 -->
-  <section class="panel wide py no-print" id="yearsPanel">
-    <div class="phead"><svg class="ic lg"><use href="#i-calc"/></svg><span class="pill">03</span><h2>以前年度資料</h2><small>上傳以前年度的原始資料，計算各年度全年（1/1～12/31）通過數，報表自動拿前一年度來比較</small></div>
-    <div class="pbody">
-      <div class="btnrow">
-        <label class="btn primary"><svg class="ic"><use href="#i-upload"/></svg>上傳以前年度原始資料（可多選）<input type="file" id="fileRaw" accept=".xlsx,.xls" multiple hidden></label>
-        <button class="link" id="btnExportBaseline"><svg class="ic"><use href="#i-braces"/></svg>匯出年度資料(JSON)</button>
-        <label class="link"><svg class="ic"><use href="#i-download"/></svg>匯入年度資料(JSON)<input type="file" id="fileBaselineJson" accept=".json" hidden></label>
-      </div>
-      <div id="statusYears"></div>
-      <div class="scroll"><table class="maptable years" id="yearsTable"></table></div>
-      <div id="yearDetail" hidden>
-        <div class="detailhead"><b id="yearDetailTitle"></b><button class="link" id="btnCloseDetail">關閉</button></div>
-        <div class="scroll"><table class="maptable" id="baselineTable"></table></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 申報人員分類 -->
-  <section class="panel wide no-print" id="rawPanel" hidden>
-    <div class="phead plain"><svg class="ic lg"><use href="#i-users"/></svg><h2>申報人員分類</h2></div>
-    <div class="pbody">
-      <div class="muted" id="rawSummary"></div>
-      <p class="muted">每個「申報人員」被歸到哪個機關列在下面。分錯的可以直接改，改過的會記住，今年和以前年度的資料都會套用。</p>
-      <div class="filterrow">
-        <label><input type="checkbox" id="rawOnlyOther" checked> 只看歸到「其他」或自訂過的</label>
-        <input type="search" id="rawSearch" placeholder="搜尋申報人員…">
-      </div>
-      <div class="scroll"><table class="maptable" id="mapTable"></table></div>
-    </div>
-  </section>
-
   <section class="toolbar no-print" id="toolbar">
     <div class="check" id="checkMsg"></div>
     <div class="btnrow">
@@ -141,6 +152,7 @@
 
   <div class="previewhead no-print" id="previewHead"><svg class="ic lg"><use href="#i-doc"/></svg><h2>報表預覽</h2><span>附件一</span></div>
   <section id="report"></section>
+  </div>
 </main>
 
 <script src="vendor/xlsx.full.min.js"></script>

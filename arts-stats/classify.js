@@ -111,6 +111,14 @@
       return { unit: u, group: groupOf(u), rule: '自訂對照' };
     }
     if (!s) return { unit: '其他', group: 'other', rule: '空白' };
+    // 使用者新增的統計單位（關鍵字比對，優先於內建規則）
+    for (var e = 0; e < EXTRA.length; e++) {
+      var kws = EXTRA[e].keywords || [];
+      for (var k = 0; k < kws.length; k++) {
+        var kw = String(kws[k]).replace(/\s+/g, '').replace(/台中/g, '臺中');
+        if (kw && s.indexOf(kw) >= 0) return { unit: EXTRA[e].name, group: EXTRA[e].group, rule: '新增單位（' + kw + '）' };
+      }
+    }
     if (s.indexOf('孔怡蓉') >= 0 || s.indexOf('通訊員') >= 0) return { unit: '通訊員', group: 'reporter', rule: '通訊員' };
     // 申報人員開頭是縣市名，非臺中者歸其他
     if (/^(臺北市|台北市|新北市|桃園市|臺南市|台南市|高雄市|新竹縣|新竹市|苗栗縣|彰化縣|南投縣|雲林縣|嘉義縣|嘉義市|屏東縣|宜蘭縣|花蓮縣|臺東縣|台東縣|基隆市|澎湖縣|金門縣|連江縣)/.test(raw.replace(/台/g, '臺').replace(/^臺北/, '臺北')))
@@ -150,12 +158,26 @@
     function hit(u, rule) { return { unit: u, group: groupOf(u), rule: rule }; }
   }
 
+  /** 設定使用者新增的統計單位：[{ name, group, keywords:[] }] */
+  var EXTRA = [];
+  function setExtraUnits(list) {
+    EXTRA.forEach(function (u) {
+      var arr = GROUPS[u.group] && GROUPS[u.group].units, i = arr ? arr.indexOf(u.name) : -1;
+      if (i >= 0 && u._added) arr.splice(i, 1);
+    });
+    EXTRA = (list || []).filter(function (u) { return u && u.name && GROUPS[u.group]; }).map(function (u) {
+      var arr = GROUPS[u.group].units, added = arr.indexOf(u.name) < 0;
+      if (added) arr.push(u.name);
+      return { name: u.name, group: u.group, keywords: u.keywords || [], _added: added };
+    });
+  }
+
   function groupOf(unit) {
     for (var g in GROUPS) if (GROUPS[g].units.indexOf(unit) >= 0) return g;
     return 'other';
   }
 
-  var api = { classify: classify, canon: canon, groupOf: groupOf, GROUPS: GROUPS, AGENCY: AGENCY,
+  var api = { classify: classify, canon: canon, groupOf: groupOf, setExtraUnits: setExtraUnits, GROUPS: GROUPS, AGENCY: AGENCY,
     CULTURE: CULTURE, LIBRARY: LIBRARY, DISTRICT_OFFICE: DISTRICT_OFFICE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ArtsClassify = api;

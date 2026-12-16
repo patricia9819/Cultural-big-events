@@ -24,7 +24,8 @@
       baseline: clone(window.ARTS_BASELINE_PRESET),
       mapping: {},
       returns: null,       // 退回清單只留在這次開啟的頁面，不存檔
-      history: {},         // 以前年度：{ 西元年: { fileName, used, byRep:{申報人員:{日序:筆數}} } }
+      history: {},
+      customUnits: [],     // 新增的統計單位：[{ name, group, keywords:[] }]         // 以前年度：{ 西元年: { fileName, used, byRep:{申報人員:{日序:筆數}} } }
       retTitle: '',
       retMax: 0
     };
@@ -40,6 +41,7 @@
         if (saved.baseline) s.baseline = saved.baseline;
         if (saved.mapping) s.mapping = saved.mapping;
         if (saved.history) s.history = saved.history;
+        if (saved.customUnits) s.customUnits = saved.customUnits;
         if (saved.retTitle) s.retTitle = saved.retTitle;
         if (saved.retMax) s.retMax = saved.retMax;
         // 舊名稱改成新名稱（例如 東勢分館 → 東勢許良宇圖書館）
@@ -328,7 +330,7 @@
 
     // 表一
     models.push({
-      id: 't1', sheet: '表一', cls: 't1',
+      id: 't1', sheet: '表一、表二', cls: 't1', joinNext: true,
       title: '【表一】' + L.y + '年度至' + L.month + '月底臺中市藝文活動統計表', date: L.made,
       head: [[T('本市'), T(L.cumH), T(L.period + '份新增活動通過數'), T(L.sameH), T(L.pctSameH)]],
       body: [[T('臺中', 'name c'), N(city.cum), N(city.pass, 'c'), N(allSame), P(city.cum, allSame, 0)]],
@@ -463,7 +465,7 @@
 
     // 表1
     models.push({
-      id: 't1', sheet: '表1 總覽', cls: 't1', title: '【表1】' + y + '年度至' + L.month + '月底臺中市藝文活動統計表', date: sub,
+      id: 't1', sheet: '1 總覽', cls: 't1', joinNext: true, title: '【表1】' + y + '年度至' + L.month + '月底臺中市藝文活動統計表', date: sub,
       head: [[T('本市'), T(M + '新增通過'), T(y + '年度累計通過'), T(prev + '年度活動總數'), T('去年全年達成比例'), T(nextY + '年度預報累計')]],
       body: [[T('臺中', 'name c'), N(all.pass, 'c'), N(all.cum), N(all.total), P(all.cum, all.total, 1), hasNext ? N(all.next) : T('-')]],
       notes: ['註：篩選時間' + L.start + '起至' + L.cutoff]
@@ -550,16 +552,9 @@
       return;
     }
     $('toolbar').style.display = '';
-    var html = models.map(function (m) {
-      if (m.returns) {
-        return '<div class="sheet returns landscape" id="' + m.id + '"><div class="rtitle">' + esc(m.title) + '</div>' +
-          '<table class="rt rtab"><thead>' + m.head.map(function (r) { return '<tr>' + r.map(function (c) { return cellHtml('th', c); }).join('') + '</tr>'; }).join('') +
-          '</thead><tbody>' + m.body.map(function (r) { return '<tr' + (r.rowClass ? ' class="' + r.rowClass + '"' : '') + '>' + r.map(function (c) { return cellHtml('td', c); }).join('') + '</tr>'; }).join('') +
-          '</tbody></table></div>';
-      }
-      var formal = state.settings.format !== 'meeting';
-      return '<div class="sheet' + (formal ? '' : ' meeting') + '" id="' + m.id + '">' + (formal ? '<div class="attach">附件一</div>' : '') +
-        '<h3 class="' + (m.center ? 'center' : '') + '">' + esc(m.title) + '</h3>' +
+    var formal = state.settings.format !== 'meeting';
+    function inner(m) {
+      return '<div class="block" id="' + m.id + '"><h3 class="' + (m.center ? 'center' : '') + '">' + esc(m.title) + '</h3>' +
         '<div class="date">' + esc(m.date) + '</div>' +
         '<table class="rt ' + (m.cls || '') + '"><thead>' +
         m.head.map(function (r) { return '<tr>' + r.map(function (c) { return cellHtml('th', c); }).join('') + '</tr>'; }).join('') +
@@ -568,7 +563,22 @@
         '</tbody></table>' +
         m.notes.map(function (n) { return typeof n === 'string' ? '<div class="note">' + esc(n) + '</div>' : '<div class="note ' + n.c + '">' + esc(n.t) + '</div>'; }).join('') +
         '</div>';
-    }).join('');
+    }
+    var html = '';
+    for (var i = 0; i < models.length; i++) {
+      var m = models[i];
+      if (m.returns) {
+        html += '<div class="sheet returns landscape" id="' + m.id + '"><div class="rtitle">' + esc(m.title) + '</div>' +
+          '<table class="rt rtab"><thead>' + m.head.map(function (r) { return '<tr>' + r.map(function (c) { return cellHtml('th', c); }).join('') + '</tr>'; }).join('') +
+          '</thead><tbody>' + m.body.map(function (r) { return '<tr' + (r.rowClass ? ' class="' + r.rowClass + '"' : '') + '>' + r.map(function (c) { return cellHtml('td', c); }).join('') + '</tr>'; }).join('') +
+          '</tbody></table></div>';
+        continue;
+      }
+      // 表一與表二放在同一頁
+      var group = [m];
+      while (models[i].joinNext && models[i + 1] && !models[i + 1].returns) group.push(models[++i]);
+      html += '<div class="sheet' + (formal ? '' : ' meeting') + '">' + (formal ? '<div class="attach">附件一</div>' : '') + group.map(inner).join('') + '</div>';
+    }
     el.innerHTML = html;
     $('previewHead').lastElementChild.textContent = state.settings.format === 'meeting' ? '開會資料' : '附件一';
     var w = state.current ? state.current.warnings || [] : [];
@@ -579,13 +589,12 @@
   }
 
   // ── 匯出 Excel ─────────────────────────────────────────
-  function modelToSheet(m) {
-    var rows = m.date ? [[m.title], [m.date]] : [[m.title]], merges = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
-    var occupied = {};
-    function place(list, rowIdx, isNum) {
+  function modelsToSheet(list) {
+    var rows = [], merges = [], occupied = {};
+    function place(cells, rowIdx) {
       var out = rows[rowIdx] = rows[rowIdx] || [];
       var c = 0;
-      list.forEach(function (cell) {
+      cells.forEach(function (cell) {
         while (occupied[rowIdx + ',' + c]) c++;
         out[c] = cell.x !== undefined ? cell.x : cell.v;
         var rs = cell.rs || 1, cs = cell.cs || 1;
@@ -594,23 +603,37 @@
         c += cs;
       });
     }
-    var r0 = rows.length;
-    m.head.forEach(function (h, i) { place(h, r0 + i); });
-    var r1 = r0 + m.head.length;
-    m.body.forEach(function (b, i) { place(b, r1 + i); });
-    for (var i = 0; i < rows.length; i++) if (!rows[i]) rows[i] = [];
-    m.notes.forEach(function (n) { rows.push([typeof n === 'string' ? n : n.t]); });
+    list.forEach(function (m, k) {
+      if (k) rows.push([], []);
+      var width = Math.max.apply(null, m.head.map(function (h) { return h.reduce(function (a, c) { return a + (c.cs || 1); }, 0); })) - 1;
+      merges.push({ s: { r: rows.length, c: 0 }, e: { r: rows.length, c: Math.max(width, 3) } });
+      rows.push([m.title]);
+      if (m.date) rows.push([m.date]);
+      var r0 = rows.length;
+      m.head.forEach(function (h, i) { place(h, r0 + i); });
+      var r1 = r0 + m.head.length;
+      m.body.forEach(function (b, i) { place(b, r1 + i); });
+      for (var i = 0; i < rows.length; i++) if (!rows[i]) rows[i] = [];
+      m.notes.forEach(function (n) { rows.push([typeof n === 'string' ? n : n.t]); });
+    });
     var ws = XLSX.utils.aoa_to_sheet(rows);
     ws['!merges'] = merges;
     ws['!cols'] = [{ wch: 6 }, { wch: 22 }].concat(new Array(10).fill({ wch: 12 }));
     return ws;
   }
+  function modelToSheet(m) { return modelsToSheet([m]); }
   function exportExcel(onlyReturns) {
     var wb = XLSX.utils.book_new();
     var models = allModels().filter(function (m) { return !onlyReturns || m.returns; });
     if (!models.length) return;
-    models.forEach(function (m) {
-      var ws = modelToSheet(m);
+    var packs = [];
+    for (var i = 0; i < models.length; i++) {
+      var g = [models[i]];
+      while (models[i].joinNext && models[i + 1] && !models[i + 1].returns) g.push(models[++i]);
+      packs.push(g);
+    }
+    packs.forEach(function (g) {
+      var m = g[0], ws = modelsToSheet(g);
       if (m.returns) {
         ws['!cols'] = [{ wch: 6 }, { wch: 28 }, { wch: 90 }, { wch: 36 }];
         ws['!merges'][0].e.c = 3;
@@ -938,48 +961,17 @@
     saveRaw();
   }
 
-  function renderRaw() {
-    var hy = Object.keys(state.history);
-    if (!rawCurrent && !hy.length) { $('rawPanel').hidden = true; return; }
-    $('rawPanel').hidden = false;
-    var rows = {};
-    function ent(rep) { return rows[rep] = rows[rep] || { rep: rep, nCur: 0, nLast: 0 }; }
-    if (rawCurrent) rawCurrent.recs.forEach(function (rec) { ent(rec.rep).nCur++; });
-    hy.forEach(function (y) {
-      var m = state.history[y].byRep;
-      Object.keys(m).forEach(function (rep) { var e = ent(rep); Object.keys(m[rep]).forEach(function (k) { e.nLast += m[rep][k]; }); });
-    });
-    var only = $('rawOnlyOther').checked, q = $('rawSearch').value.trim();
-    var list = Object.keys(rows).map(function (k) {
-      var e = rows[k];
-      e.cls = C.classify(e.rep, state.mapping);
-      e.auto = C.classify(e.rep);
-      return e;
-    }).filter(function (e) {
-      return (!only || e.cls.unit === '其他' || state.mapping[e.rep]) && (!q || e.rep.indexOf(q) >= 0 || e.cls.unit.indexOf(q) >= 0);
-    }).sort(function (a, b) { return (b.nCur + b.nLast) - (a.nCur + a.nLast); });
-    var parts = [];
-    if (rawCurrent) parts.push('今年：' + esc(rawCurrent.fileName) + '（' + rawCurrent.recs.length.toLocaleString() + ' 筆）');
-    if (hy.length) parts.push('以前年度：' + hy.map(function (y) { return (y - 1911) + '年'; }).join('、'));
-    $('rawSummary').innerHTML = parts.join('　');
-    var opts = unitOptions();
-    $('mapTable').innerHTML = '<tr><th>申報人員</th><th>今年筆數</th><th>以前年度通過數</th><th>歸到</th><th>判斷依據</th></tr>' +
-      (list.length ? list.map(function (e) {
-        return '<tr class="' + (state.mapping[e.rep] ? 'custom' : '') + '"><td>' + esc(e.rep || '（空白）') + '</td>' +
-          '<td class="num">' + (e.nCur || '') + '</td><td class="num">' + (e.nLast || '') + '</td>' +
-          '<td><select data-rep="' + esc(e.rep) + '">' + opts.replace('value="' + esc(e.cls.unit) + '"', 'value="' + esc(e.cls.unit) + '" selected') + '</select></td>' +
-          '<td class="muted">' + esc(e.cls.rule) + (state.mapping[e.rep] ? '（自動：' + esc(e.auto.unit) + '）' : '') + '</td></tr>';
-      }).join('') : '<tr><td colspan="5" class="muted">沒有符合的項目</td></tr>');
-  }
-  var _opts = null;
-  function unitOptions() {
-    if (_opts) return _opts;
-    _opts = GROUP_ORDER.map(function (g) {
-      return '<optgroup label="' + esc(C.GROUPS[g].title) + '">' + C.GROUPS[g].units.map(function (u) {
-        return '<option value="' + esc(u) + '">' + esc(u) + '</option>';
-      }).join('') + '</optgroup>';
-    }).join('');
-    return _opts;
+  // ── 新增統計單位 ───────────────────────────────────────
+  function applyUnits() { C.setExtraUnits(state.customUnits); }
+  function renderUnits() {
+    var list = state.customUnits || [];
+    var counts = {};
+    if (rawCurrent) rawCurrent.recs.forEach(function (r) { var u = unitOf(r.rep); counts[u] = (counts[u] || 0) + 1; });
+    $('unitList').innerHTML = list.length ? list.map(function (u, i) {
+      return '<li><div><b>' + esc(u.name) + '</b><small>' + esc(C.GROUPS[u.group].title) + '｜關鍵字：' + esc(u.keywords.join('、')) +
+        (rawCurrent ? '｜今年 ' + (counts[u.name] || 0) + ' 筆' : '') + '</small></div>' +
+        '<button class="link danger" data-del-unit="' + i + '">刪除</button></li>';
+    }).join('') : '<li class="muted">還沒有新增的單位</li>';
   }
 
   // ── 以前年度資料 ───────────────────────────────────────
@@ -1002,14 +994,11 @@
   function renderYears() {
     var prevAD = num(state.settings.year) - 1 + 1911;
     var list = yearEntries();
-    var gcols = ['culture', 'library', 'agency', 'district', 'reporter', 'other'];
-    $('yearsTable').innerHTML = '<tr><th>年度</th><th>來源</th><th class="num">全年通過</th>' +
-      gcols.map(function (g) { return '<th class="num">' + esc(C.GROUPS[g].title.replace('文化局+文資處+市美館', '文化局等')) + '</th>'; }).join('') + '<th></th><th></th></tr>' +
+    $('yearsTable').innerHTML = '<tr><th>年度</th><th class="num">全年通過</th><th></th></tr>' +
       list.map(function (e) {
-        return '<tr' + (e.ad === prevAD ? ' class="current"' : '') + '><td><b>' + e.roc + '年</b></td><td>' + esc(e.src) + '</td>' +
+        return '<tr' + (e.ad === prevAD ? ' class="current"' : '') + '><td><b>' + e.roc + '年</b>' +
+          (e.ad === prevAD ? ' <span class="tag">比較基準</span>' : '') + '<small>' + esc(e.src) + '</small></td>' +
           '<td class="num"><b>' + fmt(e.sum) + '</b></td>' +
-          gcols.map(function (g) { return '<td class="num">' + fmt(e.groups[g] || 0) + '</td>'; }).join('') +
-          '<td>' + (e.ad === prevAD ? '<span class="tag">本次比較基準</span>' : '') + '</td>' +
           '<td class="acts"><button class="link" data-view="' + e.ad + '">檢視</button>' +
           (e.preset ? '' : '<button class="link danger" data-del="' + e.ad + '">刪除</button>') + '</td></tr>';
       }).join('');
@@ -1091,7 +1080,7 @@
   function refreshAll() {
     renderCurrentStatus();
     renderYears();
-    renderRaw();
+    renderUnits();
     renderReturnsStatus();
     renderReport();
   }
@@ -1194,19 +1183,27 @@
       }
     });
     $('btnCloseDetail').onclick = function () { viewYear = null; renderYearDetail(); };
-    $('rawOnlyOther').onchange = renderRaw;
-    $('rawSearch').oninput = renderRaw;
-    $('mapTable').addEventListener('change', function (e) {
-      var sel = e.target.closest('select');
-      if (!sel) return;
-      var rep = sel.getAttribute('data-rep');
-      if (C.classify(rep).unit === sel.value) delete state.mapping[rep]; else state.mapping[rep] = sel.value;
-      recomputeFromRaw();
-      refreshAll();
+    $('btnAddUnit').onclick = function () {
+      var name = $('unitName').value.trim(), group = $('unitGroup').value;
+      var kws = $('unitKeys').value.split(/[,，、\s]+/).map(function (k) { return k.trim(); }).filter(Boolean);
+      if (!name) { alert('請輸入單位名稱'); return; }
+      if (!kws.length) kws = [name];
+      var list = state.customUnits = (state.customUnits || []).filter(function (u) { return u.name !== name; });
+      list.push({ name: name, group: group, keywords: kws });
+      $('unitName').value = ''; $('unitKeys').value = '';
+      applyUnits(); recomputeFromRaw(); refreshAll();
+    };
+    $('unitList').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-del-unit]');
+      if (!b) return;
+      var u = state.customUnits[+b.dataset.delUnit];
+      if (!u || !confirm('要刪除「' + u.name + '」嗎？原本比對到的申報人員會回到內建規則分類。')) return;
+      state.customUnits.splice(+b.dataset.delUnit, 1);
+      applyUnits(); recomputeFromRaw(); refreshAll();
     });
 
     $('btnExportBaseline').onclick = function () {
-      download(new Blob([JSON.stringify({ history: state.history, mapping: state.mapping }, null, 2)], { type: 'application/json' }),
+      download(new Blob([JSON.stringify({ history: state.history, mapping: state.mapping, customUnits: state.customUnits }, null, 2)], { type: 'application/json' }),
         '藝文網年度資料.json');
     };
     $('fileBaselineJson').onchange = function (e) {
@@ -1217,6 +1214,7 @@
         if (!o.history) throw new Error('格式不對（要用「匯出年度資料」產生的檔案）');
         Object.keys(o.history).forEach(function (y) { state.history[y] = o.history[y]; });
         if (o.mapping) state.mapping = Object.assign(state.mapping, o.mapping);
+        if (o.customUnits) { state.customUnits = o.customUnits; applyUnits(); }
         recomputeFromRaw(); refreshAll();
       }).catch(function (err) { alert('匯入失敗：' + err.message); });
     };
@@ -1253,6 +1251,7 @@
   // 供測試用
   window.ArtsApp = { state: state, buildModels: buildModels, refreshAll: refreshAll };
 
+  applyUnits();
   loadRaw();
   recomputeFromRaw();
   fillSettings();
