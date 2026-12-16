@@ -7,7 +7,7 @@
   var GROUP_ORDER = ['culture', 'library', 'agency', 'district', 'reporter', 'other'];
 
   // ── 狀態 ───────────────────────────────────────────────
-  var CALC_VERSION = 3;      // 算法改版時加 1，舊的計算結果就會作廢
+  var CALC_VERSION = 4;      // 算法改版時加 1，舊的計算結果就會作廢
   var state = loadState();
   // 原始資料存在本機瀏覽器（見 saveRaw），不會上傳
   var rawCurrent = null;     // 今年
@@ -812,22 +812,15 @@
     var P = periodRange();
     if (!P) return;
     var ps = P.ps, pe = P.pe, jan1 = new Date(Y, 0, 1);
-    var info = { folded: 0, otherYear: {}, afterCutoff: 0, used: 0, multi: 0, retAdded: 0, locked: 0, lockedCounted: 0, next: 0 };
-    var recs = [], lockedRet = {}, nextPass = {};
+    var info = { folded: 0, otherYear: {}, afterCutoff: 0, used: 0, multi: 0, retAdded: 0, locked: 0, next: 0 };
+    var recs = [], nextPass = {};
     raw.recs.forEach(function (rec) {
       // 明年度活動：截止日前已通過的，列入「明年度預報通過數」（累計）
       if (rec.year === Y + 1 && rec.status === 'pass' && (!rec.declare || rec.declare <= pe)) {
         var nu = unitOf(rec.rep); nextPass[nu] = (nextPass[nu] || 0) + 1; info.next++;
       }
-      if (rec.status === 'locked') {
-        // 退回(已鎖定)：文化局、市圖只算最後結果（不計）；其他機關每一次退回都算
-        info.locked++;
-        if (rec.year === Y) {
-          var lu = unitOf(rec.rep), lt = effDate(rec, Y), lg = C.groupOf(lu);
-          if (lg !== 'culture' && lg !== 'library' && lt >= ps && lt <= pe) { lockedRet[lu] = (lockedRet[lu] || 0) + 1; info.lockedCounted++; }
-        }
-        return;
-      }
+      // 退回(已鎖定)：重新申報後被取代的舊紀錄，所有表格都不計（只算最後結果）
+      if (rec.status === 'locked') { info.locked++; return; }
       if (rec.year !== Y) { var k = rec.year || '不明'; info.otherYear[k] = (info.otherYear[k] || 0) + 1; return; }
       info.used++;
       if (rec.declare && rec.declare < jan1) info.folded++;
@@ -863,7 +856,6 @@
       }
       if (e.upTo && e.upTo.status === 'pass') row(unitOf(e.upTo.rep)).cum++;
     });
-    Object.keys(lockedRet).forEach(function (u) { var o = row(u); o.apply += lockedRet[u]; o.ret += lockedRet[u]; });
     Object.keys(nextPass).forEach(function (u) { row(u).next += nextPass[u]; });
     var groups = {};
     GROUP_ORDER.forEach(function (g) {
