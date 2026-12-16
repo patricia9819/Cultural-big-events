@@ -7,7 +7,7 @@
   var GROUP_ORDER = ['culture', 'library', 'agency', 'district', 'reporter', 'other'];
 
   // ── 狀態 ───────────────────────────────────────────────
-  var CALC_VERSION = 2;      // 算法改版時加 1，舊的計算結果就會作廢
+  var CALC_VERSION = 3;      // 算法改版時加 1，舊的計算結果就會作廢
   var state = loadState();
   // 原始資料存在本機瀏覽器（見 saveRaw），不會上傳
   var rawCurrent = null;     // 今年
@@ -20,7 +20,7 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function defaultState() {
     return {
-      settings: { year: 115, periodStart: '2026-11-01', periodEnd: '2026-11-30', period: '11月', made: todayRoc(), highlight: false, threshold: 50 },
+      settings: { year: 115, periodStart: '2026-11-01', periodEnd: '2026-11-30', period: '11月', made: todayRoc(), highlight: false, threshold: 50, format: 'meeting' },
       current: null,
       baseline: clone(window.ARTS_BASELINE_PRESET),
       mapping: {},
@@ -144,8 +144,8 @@
     return { rows: rows, total: total };
   }
   function sumRows(rows) {
-    var t = { apply: 0, ret: 0, pend: 0, pass: 0, cum: 0 };
-    rows.forEach(function (r) { ['apply', 'ret', 'pend', 'pass', 'cum'].forEach(function (k) { t[k] += r[k] || 0; }); });
+    var t = { apply: 0, ret: 0, pend: 0, pass: 0, cum: 0, next: 0 };
+    rows.forEach(function (r) { ['apply', 'ret', 'pend', 'pass', 'cum', 'next'].forEach(function (k) { t[k] += r[k] || 0; }); });
     return t;
   }
   function parseStatWorkbook(wb) {
@@ -250,7 +250,7 @@
     else extra.forEach(function (n) { all.splice(all.indexOf(n), 1); insertByRank(all, n, rank); });
     var curMap = {};
     cur.forEach(function (r) { curMap[r.name] = r; });
-    return all.map(function (n) { return curMap[n] || { name: n, apply: 0, ret: 0, pend: 0, pass: 0, cum: 0, missing: true }; });
+    return all.map(function (n) { return curMap[n] || { name: n, apply: 0, ret: 0, pend: 0, pass: 0, cum: 0, next: 0, missing: true }; });
   }
   function insertByRank(arr, n, rank) {
     var r = rank(n);
@@ -407,6 +407,99 @@
     return models;
   }
 
+  // ── 開會資料格式（申報情形＋年度統計＋明年度預報）──────
+  function buildMeetingModels() {
+    var L = labels(), y = L.y, prev = L.prev, nextY = y + 1, M = L.period;
+    var hasNext = !!(state.current && state.current.hasNext);
+    var sub = '統計月份：' + y + '年' + M + '｜資料截至' + L.cutoff + '｜製表日期：' + L.made;
+    var gs = {};
+    GROUP_ORDER.forEach(function (g) { gs[g] = groupSummary(g); });
+    function nx(r) { return hasNext ? N(r.next || 0) : T('-'); }
+    function retCell(r) { return T(fmt(r.ret) + '（' + (r.apply ? Math.round(r.ret / r.apply * 100) + '%' : '—') + '）', 'ret'); }
+    function head(first) {
+      var h1 = first.map(function (t) { return T(t, '', { rs: 2 }); })
+        .concat([T(M + '申報情形', '', { cs: 4 }), T(y + '年度統計', '', { cs: 3 }), T(nextY + '年度預報通過數', '', { rs: 2 })]);
+      return [h1, [T('申報'), T('退回數量'), T('待審'), T('通過', 'pass'), T('累計通過'), T(prev + '年全年'), T('全年比')]];
+    }
+    function cells(r, total, opt) {
+      opt = opt || {};
+      var c = [N(r.apply), retCell(r), N(r.pend), N(r.pass), N(r.cum, 'cum')];
+      if (opt.skipTotal) { /* 合併 */ } else {
+        c.push(Object.assign(N(total, 'prev'), opt.span ? { rs: 2 } : {}));
+        c.push(Object.assign(P(opt.pairCum != null ? opt.pairCum : r.cum, total, 0, 'cum'), opt.span ? { rs: 2 } : {}));
+      }
+      c.push(nx(r));
+      return c;
+    }
+    function unitRows(g, numbered) {
+      var rows = unitsOf(g), body = [];
+      rows.forEach(function (r, i) {
+        var p = pairOf(r.name), opt = {};
+        if (p && state.baseline.total[pairKey(p)] != null) {
+          var other = p[0] === r.name ? p[1] : p[0];
+          var oi = rows.findIndex(function (x) { return x.name === other; });
+          if (oi === i + 1) { opt.span = true; opt.pairCum = r.cum + rows[oi].cum; }
+          else if (oi === i - 1) opt.skipTotal = true;
+        }
+        body.push((numbered ? [T(i + 1, 'no')] : []).concat([T(r.name, 'name')], cells(r, totalOf(r.name), opt)));
+      });
+      return body;
+    }
+    function totalRow(label, r, numbered, cls) {
+      return markRow((numbered ? [T(label, 'label', { cs: 2 })] : [T(label, 'name label')]).concat(cells(r, r.total)), cls || 'total');
+    }
+    var models = [];
+    var all = combine(GROUP_ORDER.map(function (g) { return gs[g]; }));
+
+    // 表1
+    models.push({
+      id: 't1', sheet: '表1 總覽', cls: 't1', title: '【表1】' + y + '年度至' + L.month + '月底臺中市藝文活動統計表', date: sub,
+      head: [[T('本市'), T(M + '新增通過'), T(y + '年度累計通過'), T(prev + '年度活動總數'), T('去年全年達成比例'), T(nextY + '年度預報累計')]],
+      body: [[T('臺中', 'name c'), N(all.pass, 'c'), N(all.cum), N(all.total), P(all.cum, all.total, 1), hasNext ? N(all.next) : T('-')]],
+      notes: ['註：篩選時間' + L.start + '起至' + L.cutoff]
+    });
+    // 表2
+    var b2 = [];
+    function g2(no, title, r) { return [T(no, 'no'), T(title, 'name'), N(r.apply), N(r.ret, 'ret'), N(r.pend), N(r.pass), N(r.cum, 'cum'), N(r.total, 'prev'), P(r.cum, r.total, 1, 'cum')]; }
+    ['culture', 'library', 'agency', 'district'].forEach(function (g, i) { b2.push(g2(i + 1, C.GROUPS[g].title, gs[g])); });
+    var s4 = combine(['culture', 'library', 'agency', 'district'].map(function (g) { return gs[g]; }));
+    b2.push(markRow([T('小計', 'label', { cs: 2 })].concat(g2('', '', s4).slice(2)), 'sub'));
+    ['reporter', 'other'].forEach(function (g, i) { b2.push(g2(i + 5, C.GROUPS[g].title, gs[g])); });
+    b2.push(markRow([T('合計', 'label', { cs: 2 })].concat(g2('', '', all).slice(2)), 'total'));
+    models.push({
+      id: 't2', sheet: '表2', title: '【表2】' + y + '年度臺中市藝文網活動統計表', center: true, date: sub,
+      head: [[T('序號'), T('機關'), T('申報數量'), T('退回'), T('待審核'), T('通過', 'pass'), T(y + '年累計'), T(prev + '年全年'), T('全年比')]],
+      body: b2, notes: [{ t: '註：因文化部通訊員提供資料具時間落差，故本表係提供本府機關參考，非最終數據', c: 'pink' }]
+    });
+    // 表2-1
+    var b21 = unitRows('culture', false);
+    b21.push(totalRow('總計', gs.culture, false));
+    models.push({ id: 't21', sheet: '2-1 文化局各單位', title: '【表2-1】' + y + '年度文化局各單位(含文資處、中美館)藝文網活動統計表', date: sub, head: head(['機關']), body: b21, notes: [] });
+    // 表2-2
+    var b22 = unitRows('library', true);
+    b22.push(totalRow('總計', gs.library, true));
+    models.push({ id: 't22', sheet: '2-2 市立圖書館', title: '【表2-2】' + y + '年度市立圖書館藝文網活動統計表', date: sub, head: head(['序號', '圖書館']), body: b22,
+      notes: ['註：豐原/南嵩分館、大里/大新/德芳分館合併計算；坪林、太平分館' + prev + '年全年合併計算'] });
+    // 表2-3
+    var b23 = unitRows('agency', true), n = b23.length;
+    function grow(no, title, r, cls) { var row = [T(no, 'no'), T(title, 'name')].concat(cells(r, r.total)); return cls ? markRow(row, cls) : row; }
+    b23.push(grow(n + 1, '一級機關小計', gs.agency, 'sub'));
+    b23.push(grow(n + 2, '文化局＋文資處＋中美館', gs.culture));
+    b23.push(grow(n + 3, '市立圖書館', gs.library));
+    var cl = combine([gs.culture, gs.library]);
+    b23.push(grow(n + 4, '文化局及市圖小計', cl, 'sub'));
+    b23.push(totalRow('總計（含文化局及市圖）', combine([gs.agency, gs.culture, gs.library]), true, 'total orange'));
+    models.push({ id: 't23', sheet: '2-3 一級機關', title: '【表2-3】' + y + '年度一級機關藝文網活動統計表', date: sub, head: head(['序號', '機關']), body: b23, notes: [] });
+    // 表2-4
+    var b24 = unitRows('district', true);
+    b24.push(totalRow('總計', gs.district, true));
+    models.push({ id: 't24', sheet: '2-4 區公所', title: '【表2-4】' + y + '年度區公所藝文網活動統計表', date: sub, head: head(['序號', '區公所']), body: b24, notes: [] });
+    // 表2-5
+    var b25 = [[T('通訊員', 'name')].concat(cells(gs.reporter, gs.reporter.total)), [T('其他', 'name')].concat(cells(gs.other, gs.other.total))];
+    models.push({ id: 't25', sheet: '2-5 其他', title: '【表2-5】' + y + '年度通訊員及其他藝文網活動統計表', date: sub, head: head(['申報類別']), body: b25, notes: [] });
+    return models;
+  }
+
   function unitTable(id, sheet, title, g, nameH, L, notes) {
     var rows = unitsOf(g), body = [];
     rows.forEach(function (r, i) {
@@ -454,7 +547,8 @@
           '</thead><tbody>' + m.body.map(function (r) { return '<tr' + (r.rowClass ? ' class="' + r.rowClass + '"' : '') + '>' + r.map(function (c) { return cellHtml('td', c); }).join('') + '</tr>'; }).join('') +
           '</tbody></table></div>';
       }
-      return '<div class="sheet" id="' + m.id + '"><div class="attach">附件一</div>' +
+      var formal = state.settings.format !== 'meeting';
+      return '<div class="sheet' + (formal ? '' : ' meeting') + '" id="' + m.id + '">' + (formal ? '<div class="attach">附件一</div>' : '') +
         '<h3 class="' + (m.center ? 'center' : '') + '">' + esc(m.title) + '</h3>' +
         '<div class="date">' + esc(m.date) + '</div>' +
         '<table class="rt ' + (m.cls || '') + '"><thead>' +
@@ -466,6 +560,7 @@
         '</div>';
     }).join('');
     el.innerHTML = html;
+    $('previewHead').lastElementChild.textContent = state.settings.format === 'meeting' ? '開會資料' : '附件一';
     var w = state.current ? state.current.warnings || [] : [];
     var cm = $('checkMsg');
     cm.className = 'check' + (w.length ? ' warn' : '');
@@ -518,7 +613,7 @@
     download(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name + '.xlsx');
   }
   function allModels() {
-    var list = state.current ? buildModels() : [];
+    var list = !state.current ? [] : state.settings.format === 'meeting' ? buildMeetingModels() : buildModels();
     var r = returnsModel();
     if (r) list.push(r);
     return list;
@@ -717,10 +812,22 @@
     var P = periodRange();
     if (!P) return;
     var ps = P.ps, pe = P.pe, jan1 = new Date(Y, 0, 1);
-    var info = { folded: 0, otherYear: {}, afterCutoff: 0, used: 0, multi: 0, retAdded: 0, locked: 0 };
-    var recs = [];
+    var info = { folded: 0, otherYear: {}, afterCutoff: 0, used: 0, multi: 0, retAdded: 0, locked: 0, lockedCounted: 0, next: 0 };
+    var recs = [], lockedRet = {}, nextPass = {};
     raw.recs.forEach(function (rec) {
-      if (rec.status === 'locked') { info.locked++; return; }
+      // 明年度活動：截止日前已通過的，列入「明年度預報通過數」（累計）
+      if (rec.year === Y + 1 && rec.status === 'pass' && (!rec.declare || rec.declare <= pe)) {
+        var nu = unitOf(rec.rep); nextPass[nu] = (nextPass[nu] || 0) + 1; info.next++;
+      }
+      if (rec.status === 'locked') {
+        // 退回(已鎖定)：文化局、市圖只算最後結果（不計）；其他機關每一次退回都算
+        info.locked++;
+        if (rec.year === Y) {
+          var lu = unitOf(rec.rep), lt = effDate(rec, Y), lg = C.groupOf(lu);
+          if (lg !== 'culture' && lg !== 'library' && lt >= ps && lt <= pe) { lockedRet[lu] = (lockedRet[lu] || 0) + 1; info.lockedCounted++; }
+        }
+        return;
+      }
       if (rec.year !== Y) { var k = rec.year || '不明'; info.otherYear[k] = (info.otherYear[k] || 0) + 1; return; }
       info.used++;
       if (rec.declare && rec.declare < jan1) info.folded++;
@@ -744,7 +851,7 @@
       if (r.t >= ps) { e.n++; if (later(r, e.inPeriod)) e.inPeriod = r; }
     });
     var per = {}, periodFinal = {};
-    function row(u) { return per[u] = per[u] || { name: u, apply: 0, ret: 0, pend: 0, pass: 0, cum: 0 }; }
+    function row(u) { return per[u] = per[u] || { name: u, apply: 0, ret: 0, pend: 0, pass: 0, cum: 0, next: 0 }; }
     Object.keys(byKey).forEach(function (k) {
       var e = byKey[k];
       if (e.inPeriod) {
@@ -756,18 +863,20 @@
       }
       if (e.upTo && e.upTo.status === 'pass') row(unitOf(e.upTo.rep)).cum++;
     });
+    Object.keys(lockedRet).forEach(function (u) { var o = row(u); o.apply += lockedRet[u]; o.ret += lockedRet[u]; });
+    Object.keys(nextPass).forEach(function (u) { row(u).next += nextPass[u]; });
     var groups = {};
     GROUP_ORDER.forEach(function (g) {
       var names = C.GROUPS[g].units.slice();
       Object.keys(per).forEach(function (u) { if (C.groupOf(u) === g && names.indexOf(u) < 0) names.push(u); });
-      groups[g] = names.map(function (u) { return per[u] || { name: u, apply: 0, ret: 0, pend: 0, pass: 0, cum: 0 }; });
+      groups[g] = names.map(function (u) { return per[u] || { name: u, apply: 0, ret: 0, pend: 0, pass: 0, cum: 0, next: 0 }; });
     });
     var groupRows = {};
     GROUP_ORDER.forEach(function (g) { groupRows[g] = sumRows(groups[g]); });
     var all = sumRows(GROUP_ORDER.map(function (g) { return groupRows[g]; }));
     state.current = {
       source: 'raw', fileName: raw.fileName, groups: groups, groupRows: groupRows, city: { pass: all.pass, cum: all.cum },
-      total: all, info: info, statusValues: raw.statusValues, hasStatus: raw.hasStatus, warnings: [], found: [],
+      total: all, info: info, hasNext: true, statusValues: raw.statusValues, hasStatus: raw.hasStatus, warnings: [], found: [],
       periodFinal: periodFinal, periodStamp: periodStamp(), calc: CALC_VERSION
     };
   }
@@ -891,6 +1000,7 @@
     $('setPeriodEnd').value = s.periodEnd;
     $('setThreshold').value = s.threshold;
     $('setHighlight').checked = !!s.highlight;
+    $('setFormat').value = s.format || 'formal';
     $('retTitle').value = state.retTitle || '';
     $('retMax').value = state.retMax || 0;
   }
@@ -991,6 +1101,7 @@
     $('setPeriod').oninput = function () { state.settings.period = $('setPeriod').value; save(); renderReport(); };
     $('setThreshold').oninput = function () { state.settings.threshold = $('setThreshold').value; save(); renderReport(); };
     $('setHighlight').onchange = function () { state.settings.highlight = $('setHighlight').checked; save(); renderReport(); };
+    $('setFormat').onchange = function () { state.settings.format = $('setFormat').value; save(); renderReport(); };
 
     $('fileRaw').onchange = function (e) {
       var f = e.target.files[0]; e.target.value = '';

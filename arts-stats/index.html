@@ -57,7 +57,8 @@
           <label>本期迄日（＝累計截止日）<input id="setPeriodEnd" type="date"></label>
           <label>報表年度（民國）<input id="setYear" type="number" min="100" max="200"></label>
           <label>製表日期<input id="setMade" placeholder="115.12.16"></label>
-          <label class="full">本期名稱（自動，可改）<input id="setPeriod" placeholder="11月"></label>
+          <label>本期名稱（自動，可改）<input id="setPeriod" placeholder="11月"></label>
+          <label>報表格式<select id="setFormat"><option value="meeting">開會資料（含明年度預報）</option><option value="formal">正式報表（附件一，含去年同期）</option></select></label>
           <label class="inline full"><input id="setHighlight" type="checkbox"> 百分比低於 <input id="setThreshold" type="number" min="0" max="200" class="tiny">% 標紅</label>
         </div>
         <label class="link">改用人工統計表（表0、表1、表2-1～2-5）<input type="file" id="fileManual" accept=".xlsx,.xls" hidden></label>
@@ -79,7 +80,8 @@
             <li><b>年度</b>看「活動展演起日」：活動在哪一年辦，就算哪一年。</li>
             <li><b>期間</b>看「申報日期」：前一年就申報、今年才辦的活動，併入今年，當作 1/1 申報。</li>
             <li><b>今年申報</b>、明年才辦的活動，不算今年，留給明年。</li>
-            <li><b>來回申報</b>：只算本期最後一次的結果；「退回(已鎖定)」是被取代的舊紀錄，不計。</li>
+            <li><b>來回申報</b>：文化局、市立圖書館只算本期最後一次的結果（「退回(已鎖定)」不計）；其他機關每一次退回都算。</li>
+            <li><b>明年度預報</b>：明年才辦、截止日前已通過的活動數（累計）。</li>
             <li><b>去年同期</b>：去年活動中，申報日期在去年同一天（含）以前的通過數。</li>
             <li><b>去年度總數</b>：去年活動的全部通過數（含隔年才補申報的）。</li>
             <li>沒上傳時，預設用 114 年報表上的數字。</li>

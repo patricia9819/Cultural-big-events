@@ -159,6 +159,7 @@ details.rules li { margin: 3px 0; }
 .sheet h3.center { text-align: center; }
 .sheet .date { text-align: right; font-size: 15px; margin-bottom: 2px; }
 .sheet .note { font-size: 13px; margin-top: 4px; }
+.sheet.meeting .date { text-align: left; font-size: 13.5px; color: #374151; margin: 2px 0 6px; }
 .sheet .note.pink { color: #d6336c; }
 .rt { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
 .rt th, .rt td { border: 1px solid #222; padding: 3px 6px; }
