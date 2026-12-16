@@ -50,6 +50,27 @@
     } catch (e) { /* 壞掉就用預設 */ }
     return s;
   }
+  // 原始資料存在這台電腦的瀏覽器裡（不會上傳），重新開網頁後改日期不用再上傳
+  var RAW_KEY = 'artsStats.raw.v1';
+  function packRaw(r) {
+    return r && { fileName: r.fileName, year: r.year, years: r.years, statusValues: r.statusValues, hasStatus: r.hasStatus,
+      recs: r.recs.map(function (x) { return [x.rep, x.code, x.name, x.declare ? +x.declare : null, x.year, x.status]; }) };
+  }
+  function unpackRaw(o) {
+    if (!o) return null;
+    o.recs = o.recs.map(function (a, i) { return { rep: a[0], code: a[1], name: a[2], declare: a[3] == null ? null : new Date(a[3]), year: a[4], status: a[5], order: i }; });
+    return o;
+  }
+  function saveRaw() {
+    try { localStorage.setItem(RAW_KEY, JSON.stringify({ cur: packRaw(rawCurrent), last: packRaw(rawLast) })); }
+    catch (e) { try { localStorage.removeItem(RAW_KEY); } catch (e2) { /* 略過 */ } }
+  }
+  function loadRaw() {
+    try {
+      var o = JSON.parse(localStorage.getItem(RAW_KEY) || 'null');
+      if (o) { rawCurrent = unpackRaw(o.cur); rawLast = unpackRaw(o.last); }
+    } catch (e) { rawCurrent = rawLast = null; }
+  }
   function save() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* 空間不足時略過 */ }
   }
@@ -78,7 +99,7 @@
   function readWorkbook(file) {
     return readFile(file).then(function (buf) { return XLSX.read(buf, { type: 'array', cellDates: true }); });
   }
-  function setStatus(id, cls, html) { var el = $(id); el.className = 'status ' + (cls || ''); el.innerHTML = html; }
+  function setStatus(id, cls, html) { setBox(id, note(cls || 'ok', html)); }
 
   // ── 讀「統計表.xlsx」───────────────────────────────────
   function findSheet(wb, key) {
@@ -444,7 +465,10 @@
     }).join('');
     el.innerHTML = html;
     var w = state.current ? state.current.warnings || [] : [];
-    $('checkMsg').textContent = !state.current ? '' : w.length ? '⚠ ' + w.join('；') : '已核對：各表總計與明細加總一致。';
+    var cm = $('checkMsg');
+    cm.className = 'check' + (w.length ? ' warn' : '');
+    cm.innerHTML = !state.current ? '<span class="muted">載入今年資料後會自動核對各表加總。</span>' :
+      icon(w.length ? 'i-alert' : 'i-check', 'lg') + '<span>' + (w.length ? esc(w.join('；')) : '已核對：各表總計與明細加總一致。') + '</span>';
   }
 
   // ── 匯出 Excel ─────────────────────────────────────────
@@ -589,24 +613,22 @@
     };
   }
   function renderReturnsStatus() {
-    var R = state.returns;
     $('retTitle').placeholder = state.settings.year + '年' + (state.settings.period || '') + '退回案件';
-    if (!state.returns) { setStatus('statusReturns', '', '尚未載入'); return; }
-    var R = Object.assign(classifyReturns(), { fileName: state.returns.fileName, total: state.returns.total });
+    if (!state.returns) { setBox('statusReturns', ''); return; }
+    var R = classifyReturns();
     var c = R.items.filter(function (x) { return x.group === 'culture'; }).length, l = R.items.length - c;
     var sk = Object.keys(R.skipped).map(function (k) { return k + ' ' + R.skipped[k]; });
     var notes = [];
-    if (R.otherYear) notes.push('非 ' + state.settings.year + ' 年活動 ' + R.otherYear + ' 筆');
-    if (R.outside) notes.push('申報日期不在本期 ' + R.outside + ' 筆');
-    if (R.dup) notes.push('同一案件重複退回，只留最後一次 ' + R.dup + ' 筆');
-    if (R.resolved.pass) notes.push('之後重新申報已通過 ' + R.resolved.pass + ' 筆');
-    if (R.resolved.pend) notes.push('之後重新申報待審核中 ' + R.resolved.pend + ' 筆');
+    if (R.otherYear) notes.push('非 ' + state.settings.year + ' 年活動 ' + R.otherYear);
+    if (R.outside) notes.push('不在本期 ' + R.outside);
+    if (R.dup) notes.push('重複退回 ' + R.dup);
+    if (R.resolved.pass) notes.push('之後已通過 ' + R.resolved.pass);
+    if (R.resolved.pend) notes.push('之後待審核 ' + R.resolved.pend);
     if (sk.length) notes.push(sk.join('、'));
-    var warn = !state.returns.hasDate ? '<br>⚠ 清單沒有「申報日期」欄位，無法依本期篩選，全部列出。' :
-      !R.usedFinal ? '<br><span class="muted">尚未載入今年原始資料，無法比對退回後是否已重新申報通過。</span>' : '';
-    setStatus('statusReturns', 'ok', '已載入：<b>' + esc(R.fileName) + '</b>（共 ' + R.total + ' 筆）<br>' +
-      '本期列出 文化局＋文資處＋市美館 ' + c + ' 筆、市立圖書館 ' + l + ' 筆' +
-      (notes.length ? '<br><span class="muted">略過：' + esc(notes.join('；')) + '</span>' : '') + warn);
+    var warn = !state.returns.hasDate ? note('warn', '清單沒有「申報日期」欄位，無法依本期篩選，全部列出。') : '';
+    setBox('statusReturns', fileRow('已載入：' + state.returns.fileName + '（共 ' + state.returns.total + ' 筆）',
+        '挑出 文化局＋文資處＋市美館 ' + c + ' 筆、市立圖書館 ' + l + ' 筆' + (notes.length ? '<br>略過：' + esc(notes.join('、')) : '')) +
+      tiles([['總筆數', state.returns.total, 'lav', 'i-layers'], ['文化局等', c, 'lav', 'i-building'], ['市立圖書館', l, 'lav', 'i-book']]) + warn);
   }
   function download(blob, name) {
     var a = document.createElement('a');
@@ -646,6 +668,7 @@
   // ── 原始資料 ───────────────────────────────────────────
   function statusOf(v) {
     var s = String(v == null ? '' : v);
+    if (/鎖定/.test(s) && /退/.test(s)) return 'locked'; // 退回(已鎖定)：被重新申報取代的舊紀錄，不計
     if (/未通過|不通過|退/.test(s)) return 'ret';
     if (/通過/.test(s)) return 'pass';
     return 'pend';
@@ -692,9 +715,10 @@
     var P = periodRange();
     if (!P) return;
     var ps = P.ps, pe = P.pe, jan1 = new Date(Y, 0, 1);
-    var info = { folded: 0, otherYear: {}, afterCutoff: 0, used: 0, multi: 0, retAdded: 0 };
+    var info = { folded: 0, otherYear: {}, afterCutoff: 0, used: 0, multi: 0, retAdded: 0, locked: 0 };
     var recs = [];
     raw.recs.forEach(function (rec) {
+      if (rec.status === 'locked') { info.locked++; return; }
       if (rec.year !== Y) { var k = rec.year || '不明'; info.otherYear[k] = (info.otherYear[k] || 0) + 1; return; }
       info.used++;
       if (rec.declare && rec.declare < jan1) info.folded++;
@@ -776,6 +800,7 @@
     if (rawCurrent) computeCurrent();
     if (rawLast) computeBaseline();
     save();
+    saveRaw();
   }
 
   function renderRaw() {
@@ -826,10 +851,10 @@
   function renderBaselineStatus() {
     var b = state.baseline;
     var nSame = Object.keys(b.same).length, nTotal = Object.keys(b.total).length;
-    setStatus('statusBaseline', nSame && nTotal ? 'ok' : 'warn',
+    $('statusBaseline').className = 'statusbox';
+    $('statusBaseline').innerHTML = '<div class="bcard' + (nSame && nTotal ? '' : ' warn') + '">' + icon('i-chart', 'lg') + '<div>' +
       '<b>' + esc(b.prevYear) + '年</b>：同期 ' + nSame + ' 個單位（' + esc(b.sameLabel || '') + '）、年度總數 ' + nTotal + ' 個單位' +
-      (b.source ? '<br><span class="muted">來源：' + esc(b.source) + '</span>' : '') +
-      (b.fromRaw && !rawLast ? '<br><span class="muted">（改了本期日期後，要重新上傳去年原始資料，去年同期才會跟著重算）</span>' : ''));
+      (b.source ? '<small>來源：' + esc(b.source) + '</small>' : '') + '</div></div>';
   }
   function renderBaselineEditor() {
     var b = state.baseline;
@@ -867,30 +892,33 @@
     $('retTitle').value = state.retTitle || '';
     $('retMax').value = state.retMax || 0;
   }
+  // ── 狀態區塊（檔案列＋數字方塊）──────────────────────
+  function icon(id, cls) { return '<svg class="ic' + (cls ? ' ' + cls : '') + '"><use href="#' + id + '"/></svg>'; }
+  function fileRow(name, sub) {
+    return '<div class="filerow"><span class="xls">X</span><div><b>' + esc(name) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div></div>';
+  }
+  function tiles(list) {
+    return '<div class="tiles' + (list.length === 5 ? ' t5' : '') + '">' + list.map(function (t) {
+      return '<div class="tile ' + t[2] + '">' + (t[3] ? icon(t[3]) : '') + '<span>' + esc(t[0]) + '</span><b>' + fmt(t[1]) + '</b></div>';
+    }).join('') + '</div>';
+  }
+  function setBox(id, html) { var el = $(id); el.className = 'statusbox'; el.innerHTML = html; }
+  function note(cls, html) { return '<div class="snote ' + cls + '">' + icon(cls === 'warn' || cls === 'err' ? 'i-alert' : 'i-check') + '<span>' + html + '</span></div>'; }
+
   function renderCurrentStatus() {
     var c = state.current;
-    if (!c) { setStatus('statusCurrent', '', '尚未載入'); return; }
+    if (!c) { setBox('statusCurrent', ''); return; }
     if (c.source !== 'raw') {
-      var w = c.warnings.length;
-      setStatus('statusCurrent', w ? 'warn' : 'ok', '人工統計表：<b>' + esc(c.fileName) + '</b>（' + c.found.join('、') + '）<br>' +
-        '本期通過 ' + fmt(c.city.pass) + '、當年度累計 ' + fmt(c.city.cum) + (w ? '<br>⚠ ' + esc(c.warnings.join('；')) : ''));
+      setBox('statusCurrent', fileRow(c.fileName, '人工統計表（' + esc(c.found.join('、')) + '）') +
+        tiles([['本期通過', c.city.pass, 'green'], ['累計通過', c.city.cum, 'blue']]) +
+        (c.warnings.length ? note('warn', esc(c.warnings.join('；'))) : ''));
       return;
     }
-    var i = c.info, t = c.total, warn = [];
-    var other = Object.keys(i.otherYear).map(function (k) { return (k === '不明' ? '年份不明' : (k - 1911) + '年') + ' ' + i.otherYear[k] + ' 筆'; });
+    var t = c.total;
     var onlyPass = !c.hasStatus || Object.keys(c.statusValues).length <= 1;
-    if (onlyPass && !state.returns) warn.push('資料裡只有「通過」的活動。載入右邊的退回案件清單後，會算出退回數量；待審核數量需匯出時包含所有審核狀態。');
-    if (!rawCurrent) warn.push('要改本期日期，請重新載入今年原始資料。');
-    setStatus('statusCurrent', warn.length ? 'warn' : 'ok',
-      '原始資料：<b>' + esc(c.fileName) + '</b>，' + state.settings.year + '年活動 ' + i.used.toLocaleString() + ' 筆<br>' +
-      '本期申報 ' + fmt(t.apply) + '、退回 ' + fmt(t.ret) + '、待審核 ' + fmt(t.pend) + '、通過 ' + fmt(t.pass) + '；累計通過 ' + fmt(t.cum) + '<br>' +
-      '<span class="muted">跨年度：前一年申報併入今年 ' + i.folded + ' 筆' +
-      (other.length ? '；非今年活動不計（' + other.join('、') + '）' : '') +
-      (i.afterCutoff ? '；截止日之後申報 ' + i.afterCutoff + ' 筆未計入' : '') + '</span>' +
-      (i.retAdded || i.multi ? '<br><span class="muted">' + (i.retAdded ? '已併入退回清單 ' + i.retAdded + ' 筆' : '') +
-        (i.multi ? (i.retAdded ? '；' : '') + '本期內來回申報的案件 ' + i.multi + ' 件，只算最後結果' : '') + '</span>' : '') +
-      '<br><span class="muted">資料狀態：' + Object.keys(c.statusValues).map(function (k) { return esc(k) + ' ' + c.statusValues[k]; }).join('、') + '</span>' +
-      (warn.length ? '<br>⚠ ' + warn.map(esc).join('<br>⚠ ') : ''));
+    setBox('statusCurrent', fileRow(c.fileName, state.settings.year + '年活動 ' + c.info.used.toLocaleString() + ' 筆') +
+      tiles([['本期申報', t.apply, 'blue'], ['退回', t.ret, 'peach'], ['待審核', t.pend, 'amber'], ['通過', t.pass, 'green'], ['累計通過', t.cum, 'blue']]) +
+      (onlyPass && !state.returns ? note('warn', '資料裡只有「通過」的活動，退回和待審核會是 0。') : ''));
   }
   function refreshAll() {
     renderCurrentStatus();
@@ -935,7 +963,7 @@
       parsed.source = 'manual';
       rawCurrent = null;
       state.current = parsed;
-      save(); refreshAll();
+      save(); saveRaw(); refreshAll();
     }).catch(function (e) { setStatus('statusCurrent', 'err', '讀取失敗：' + esc(e.message)); });
   }
   function onDatesChanged() {
@@ -1021,7 +1049,7 @@
       if (!confirm('要把去年基準還原成預設的 114 年數字嗎？（自訂的申報人員對照會保留）')) return;
       state.baseline = clone(window.ARTS_BASELINE_PRESET);
       rawLast = null;
-      save(); refreshAll();
+      save(); saveRaw(); refreshAll();
     };
     $('btnPrint').onclick = function () { window.print(); };
     $('btnExcel').onclick = function () { exportExcel(false); };
@@ -1056,6 +1084,7 @@
   // 供測試用
   window.ArtsApp = { state: state, buildModels: buildModels, refreshAll: refreshAll };
 
+  loadRaw();
   fillSettings();
   bind();
   refreshAll();
