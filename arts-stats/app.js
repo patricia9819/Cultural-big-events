@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var C = window.ArtsClassify;
-  var LS_KEY = 'artsStats.v1';
+  var LS_KEY = 'artsStats.v2';
   var PAIRS = [['坪林分館', '太平分館']];
   var GROUP_ORDER = ['culture', 'library', 'agency', 'district', 'reporter', 'other'];
 
@@ -18,7 +18,7 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function defaultState() {
     return {
-      settings: { year: 115, period: '9至10月', cutoff: '115.10.31', start: '115.1.1', made: todayRoc(), highlight: false, threshold: 50 },
+      settings: { year: 115, period: '11月', cutoff: '115.11.30', start: '115.1.1', made: todayRoc(), highlight: false, threshold: 50 },
       current: null,
       baseline: clone(window.ARTS_BASELINE_PRESET),
       mapping: {}
