@@ -822,15 +822,23 @@
     if (t.ledgerTrip === 'none') return null;
     if (t.ledgerTrip) return L.trips.find((x) => x.id === t.ledgerTrip) || null;
     const end = t.days.length ? t.days[t.days.length - 1].date : t.start;
-    return L.trips.find((x) => x.name && x.name.trim() === (t.title || '').trim())
-      || L.trips.find((x) => x.start && x.end && x.start <= end && x.end >= t.start) || null;
+    const ts = L.trips.filter(ledgerHasMates);
+    return ts.find((x) => x.name && x.name.trim() === (t.title || '').trim())
+      || ts.find((x) => x.start && x.end && x.start <= end && x.end >= t.start) || null;
   }
+  // 只顯示和旅伴分帳的項目（別人付的、有分給別人的、朋友還款）；只有自己的消費不顯示
+  function ledgerShared(x) {
+    if (!x) return false;
+    if (x.type === 'income') return !!(x.repay && x.repay.from && x.repay.from !== 'me');
+    const sp = x.split; return !!(sp && ((sp.payer && sp.payer !== 'me') || (sp.among || []).some((i) => i !== 'me')));
+  }
+  const ledgerHasMates = (lt) => (lt.members || []).some((m) => m.id !== 'me');
   function ledgerCalc(lt, L) {
     const meName = L.me || '我', fix = (m) => (m.id === 'me' ? { ...m, name: meName } : m);
     const ms = (lt.members && lt.members.length ? lt.members : [{ id: 'me' }]).map(fix);
     const members = ms.some((m) => m.id === 'me') ? ms : [fix({ id: 'me' }), ...ms];
     const name = (id) => (members.find((m) => m.id === id) || {}).name || meName;
-    const tx = L.tx.filter((x) => x.tripId === lt.id);
+    const tx = L.tx.filter((x) => x.tripId === lt.id && ledgerShared(x));
     const bal = {}, paid = {}, share = {}; members.forEach((m) => { bal[m.id] = 0; paid[m.id] = 0; share[m.id] = 0; });
     let total = 0; const cats = {};
     tx.forEach((x) => {
@@ -860,7 +868,7 @@
   }
   async function pasteLedger(done) {
     const save = async (d) => {
-      try { const L = await Sync.saveLedger(d); toast(`帳本已更新：${L.trips.length} 趟旅行・${L.tx.length} 筆帳`); done(L); return true; }
+      try { const L = await Sync.saveLedger(d); toast(`帳本已更新：${L.trips.length} 趟旅行・${L.tx.length} 筆分帳項目`); done(L); return true; }
       catch (e) { toast(`更新失敗：${e.message}`); return false; }
     };
     let txt = ''; try { txt = await navigator.clipboard.readText(); } catch (e) {}
@@ -883,10 +891,11 @@
       if (!Sync.enabled) { body.innerHTML = `<div class="empty small">${icon('ticket', 'big')}<p>帳本資料放在雲端同步的私人專案裡。<br>先到「設定 → 雲端同步」貼上同步密碼，就能讀到紙旅帳本的旅行帳。</p></div>`; return; }
       if (!L) { body.innerHTML = `<div class="empty small">${icon('ticket', 'big')}<p>還沒有紙旅帳本的資料。<br>在紙旅帳本的旅行計畫按「同步到旅帖」，再回來按下面的按鈕。</p></div><div class="lg-wrap">${pasteBtn}</div>`; return; }
       const lt = ledgerTripFor(t, L);
-      const pick = `<label class="lg-pick"><span>對應帳本旅行</span><select data-lg-pick><option value="">自動配對</option>${L.trips.map((x) => `<option value="${esc(x.id)}" ${t.ledgerTrip === x.id ? 'selected' : ''}>${esc(x.name)}（${U.fmtDots(x.start)}–${U.fmtDots(x.end).slice(5)}）</option>`).join('')}<option value="none" ${t.ledgerTrip === 'none' ? 'selected' : ''}>不顯示帳本</option></select></label>`;
+      const pick = `<label class="lg-pick"><span>對應帳本旅行</span><select data-lg-pick><option value="">自動配對</option>${L.trips.filter(ledgerHasMates).map((x) => `<option value="${esc(x.id)}" ${t.ledgerTrip === x.id ? 'selected' : ''}>${esc(x.name)}（${U.fmtDots(x.start)}–${U.fmtDots(x.end).slice(5)}）</option>`).join('')}<option value="none" ${t.ledgerTrip === 'none' ? 'selected' : ''}>不顯示帳本</option></select></label>`;
       const foot = `${pasteBtn}<p class="lg-foot">資料來自紙旅帳本・${L.exported ? '同步於 ' + esc(L.exported.slice(0, 16).replace('T', ' ')) : ''}</p>`;
-      if (!lt) { body.innerHTML = `<div class="lg-wrap"><div class="empty small"><p>${t.ledgerTrip === 'none' ? '這趟旅程設定為不顯示帳本。' : '帳本裡找不到同名或日期重疊的旅行，可以在下面手動指定。'}</p></div>${pick}${foot}</div>`; return; }
+      if (!lt) { body.innerHTML = `<div class="lg-wrap"><div class="empty small"><p>${t.ledgerTrip === 'none' ? '這趟旅程設定為不顯示帳本。' : '這趟旅程在帳本裡沒有和旅伴分帳的項目。帳本只會帶過來和旅伴分帳的花費；如果配對錯了，可以在下面手動指定。'}</p></div>${pick}${foot}</div>`; return; }
       const c = ledgerCalc(lt, L), shared = c.members.length > 1;
+      if (!c.tx.length) { body.innerHTML = `<div class="lg-wrap"><div class="empty small"><p>「${esc(lt.name)}」沒有和旅伴分帳的項目，只有自己的消費不會顯示在這裡。</p></div>${pick}${foot}</div>`; return; }
       const days = Math.max(1, U.diffDays(lt.start, lt.end) + 1);
       const catMax = c.cats.length ? c.cats[0][1] : 1;
       const byDate = {}; c.tx.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).forEach((x) => (byDate[x.date] = byDate[x.date] || []).push(x));
@@ -894,7 +903,7 @@
       const splitTxt = (x) => { if (x.type === 'income') return x.repay && x.repay.from ? `${c.name(x.repay.from)}還款` : '退款'; if (!shared || !x.split || !x.split.payer) return ''; const n = (x.split.among || []).length; return `${c.name(x.split.payer)}付・${n === c.members.length ? '大家' : n + ' 人'}分`; };
       body.innerHTML = `<div class="lg-wrap">
         <section class="lg-card lg-hero">
-          <div><small>旅行總花費</small><b>${ntd(c.total)}</b><em>${esc(lt.name)}・${c.tx.length} 筆・平均每天 ${ntd(c.total / days)}</em></div>
+          <div><small>分帳總花費</small><b>${ntd(c.total)}</b><em>${esc(lt.name)}・${c.tx.length} 筆・平均每天 ${ntd(c.total / days)}</em></div>
           ${shared ? `<div class="lg-mine"><small>${esc(c.meName)}的分攤</small><b>${ntd(c.share.me || 0)}</b></div>` : ''}
         </section>
         ${c.cats.length ? `<section class="lg-card"><h5>分類</h5><div class="lg-cats">${c.cats.map(([k, v], i) => `<div><span class="lg-cn"><i style="background:${LG_COLORS[i % LG_COLORS.length]}"></i>${esc(k)}</span><span class="lg-bar"><i style="width:${Math.max(4, v / catMax * 100)}%;background:${LG_COLORS[i % LG_COLORS.length]}"></i></span><b>${ntd(v)}</b><em>${Math.round(v / c.total * 100)}%</em></div>`).join('')}</div></section>` : ''}
