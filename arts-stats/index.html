@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>藝文網活動統計報表產生器</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar no-print">
+  <h1>藝文網活動統計報表產生器</h1>
+  <p class="sub">把藝文網匯出的統計表丟進來，自動產生表一、表二、表二-1～表二-5。檔案只在你的瀏覽器裡處理，不會上傳。</p>
+</header>
+
+<main>
+  <section class="panels no-print">
+    <!-- 1. 本期 -->
+    <div class="panel">
+      <h2><span class="step">1</span>本期統計表</h2>
+      <label class="drop" id="dropCurrent">
+        <input type="file" id="fileCurrent" accept=".xlsx,.xls">
+        <strong>選擇或拖曳「統計表.xlsx」</strong>
+        <span>藝文網匯出的表0、表1、表2-1～表2-5</span>
+      </label>
+      <div class="status" id="statusCurrent">尚未載入</div>
+      <div class="grid2">
+        <label>報表年度（民國）<input id="setYear" type="number" min="100" max="200"></label>
+        <label>製表日期<input id="setMade" placeholder="115.12.16"></label>
+        <label>本期名稱<input id="setPeriod" placeholder="9至10月"></label>
+        <label>累計截止日<input id="setCutoff" placeholder="115.10.31"></label>
+        <label>篩選起日<input id="setStart" placeholder="115.1.1"></label>
+        <label class="inline"><input id="setHighlight" type="checkbox"> 百分比低於 <input id="setThreshold" type="number" min="0" max="200" class="tiny">% 標紅</label>
+      </div>
+    </div>
+
+    <!-- 2. 去年基準 -->
+    <div class="panel">
+      <h2><span class="step">2</span>去年基準</h2>
+      <div class="status" id="statusBaseline"></div>
+      <div class="btnrow">
+        <label class="btn">上傳去年原始資料<input type="file" id="fileRaw" accept=".xlsx,.xls" hidden></label>
+        <label class="btn">上傳去年同期統計表<input type="file" id="fileLastStat" accept=".xlsx,.xls" hidden></label>
+        <button class="btn" id="btnEditBaseline">檢視／修改</button>
+      </div>
+      <details class="help">
+        <summary>這些資料從哪裡來？</summary>
+        <ul>
+          <li><b>去年同期通過數</b>：上傳去年同一期的「統計表.xlsx」（取「當年度通過數量」），或上傳去年全年的原始資料，依「申報日期」算到去年同一天。</li>
+          <li><b>去年度活動總數</b>：上傳去年全年的原始資料（藝文網活動清單），依「申報人員」自動歸到各機關計數。</li>
+          <li>預設已帶入 114 年數字（取自你提供的 114年11月、115年11月報表）。</li>
+        </ul>
+      </details>
+      <div class="btnrow small">
+        <button class="link" id="btnExportBaseline">匯出基準(JSON)</button>
+        <label class="link">匯入基準(JSON)<input type="file" id="fileBaselineJson" accept=".json" hidden></label>
+        <button class="link danger" id="btnResetBaseline">還原預設</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 原始資料分類結果 -->
+  <section class="panel wide no-print" id="rawPanel" hidden>
+    <h2>原始資料分類結果 <small id="rawFileName"></small></h2>
+    <div class="rawbar">
+      <label>去年同期截止日 <input type="date" id="rawCutoff"></label>
+      <button class="btn primary" id="btnApplyTotal">套用為「去年度活動總數」</button>
+      <button class="btn primary" id="btnApplySame">套用為「去年同期通過數」</button>
+      <span class="muted" id="rawSummary"></span>
+    </div>
+    <p class="muted">每個「申報人員」被歸到哪個機關列在下面。分錯的可以直接改，改過的會記住，下次自動套用。</p>
+    <div class="filterrow">
+      <label><input type="checkbox" id="rawOnlyOther" checked> 只看歸到「其他」或自訂過的</label>
+      <input type="search" id="rawSearch" placeholder="搜尋申報人員…">
+    </div>
+    <div class="scroll"><table class="maptable" id="mapTable"></table></div>
+  </section>
+
+  <!-- 基準編輯 -->
+  <section class="panel wide no-print" id="baselinePanel" hidden>
+    <h2>去年基準資料 <small>可直接修改數字，會自動存檔</small></h2>
+    <div class="grid2 narrow">
+      <label>去年年度（民國）<input id="blYear" type="number"></label>
+      <label>同期說明<input id="blSameLabel" placeholder="累計至114.10.31"></label>
+    </div>
+    <div class="scroll"><table class="maptable" id="baselineTable"></table></div>
+  </section>
+
+  <section class="toolbar no-print" id="toolbar">
+    <button class="btn primary" id="btnPrint">列印／存成 PDF</button>
+    <button class="btn" id="btnExcel">匯出 Excel</button>
+    <span class="muted" id="checkMsg"></span>
+  </section>
+
+  <section id="report"></section>
+</main>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="classify.js"></script>
+<script src="baseline-preset.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
