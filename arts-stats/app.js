@@ -776,9 +776,15 @@
     var need = ['活動名稱', '申報人員', '退回原因'];
     if (!rows.length || need.some(function (k) { return !(k in rows[0]); }))
       throw new Error('需要有「活動名稱」「申報人員」「退回原因」欄位。');
-    var items = [], hasDate = '申報日期' in rows[0];
+    var items = [], hasDate = '申報日期' in rows[0], hasStatus = '資料狀態' in rows[0], locked = 0, other = 0;
     rows.forEach(function (r, i) {
       if (r['活動名稱'] == null && r['申報人員'] == null) return;
+      // 完整原始資料（有「資料狀態」欄）：只留「退回」，退回(已鎖定)、通過、待審核都不列
+      if (hasStatus) {
+        var st = statusOf(r['資料狀態']);
+        if (st === 'locked') { locked++; return; }
+        if (st !== 'ret') { other++; return; }
+      }
       var d = parseDate(r['申報日期']), st = parseDate(r['活動展演起日']);
       items.push({
         order: i,
@@ -792,7 +798,7 @@
         locked: statusOf(r['資料狀態']) === 'locked'
       });
     });
-    return { items: items, total: items.length, hasDate: hasDate };
+    return { items: items, total: items.length, hasDate: hasDate, hasStatus: hasStatus, rows: rows.length, lockedSkipped: locked, notRet: other };
   }
   function tidy(v) {
     return String(v == null ? '' : v).replace(/\r/g, '').replace(/[ \t\u3000]+\n/g, '\n').replace(/\n{2,}/g, '\n').trim();
@@ -899,7 +905,10 @@
     var miss = Object.keys(R.missing).map(function (u) { return u + ' ' + R.missing[u] + ' 件'; });
     if (miss.length) warn += note('warn', '活動原始資料裡本期還有退回案件不在這份清單：' + esc(miss.join('、')) +
       '。表二-1、表二-2 的退回數有算到它們；若要清單一致，請重新從藝文網匯出退回清單（可能是清單較早匯出）。');
-    setBox('statusReturns', fileRow('已載入：' + state.returns.fileName + '（共 ' + state.returns.total + ' 筆）',
+    var src = state.returns.hasStatus
+      ? '（原始資料 ' + fmt(state.returns.rows) + ' 筆，資料狀態「退回」' + state.returns.total + ' 筆；已排除退回(已鎖定) ' + state.returns.lockedSkipped + ' 筆）'
+      : '（共 ' + state.returns.total + ' 筆）';
+    setBox('statusReturns', fileRow('已載入：' + state.returns.fileName + src,
         '挑出 文化局＋文資處＋市美館 ' + c + ' 筆、市立圖書館 ' + l + ' 筆' + (notes.length ? '<br>略過：' + esc(notes.join('、')) : '')) +
       tiles([['總筆數', state.returns.total, 'lav', 'i-layers'], ['文化局等', c, 'lav', 'i-building'], ['市立圖書館', l, 'lav', 'i-book']]) + warn);
   }
@@ -1249,6 +1258,12 @@
       var raw = parseRaw(wb);
       raw.fileName = file.name;
       rawCurrent = raw;
+      // 原始資料若有「退回原因」欄，同時當作退回案件清單
+      var ws0 = wb.Sheets[wb.SheetNames[0]], hdr = [], rg = XLSX.utils.decode_range(ws0['!ref'] || 'A1');
+      for (var ci = rg.s.c; ci <= rg.e.c; ci++) { var cc = ws0[XLSX.utils.encode_cell({ r: rg.s.r, c: ci })]; if (cc) hdr.push(String(cc.v).trim()); }
+      if (hdr.indexOf('退回原因') >= 0 && hdr.indexOf('資料狀態') >= 0) {
+        try { var rt = parseReturns(wb); rt.fileName = file.name; state.returns = rt; } catch (e2) { /* 略過 */ }
+      }
       // 依資料的活動年份自動設定年度與本期日期
       if (raw.year) {
         var s = state.settings, roc = raw.year - 1911;
