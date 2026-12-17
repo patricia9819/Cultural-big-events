@@ -284,5 +284,16 @@ main.layout { max-width: 1560px; display: grid; grid-template-columns: 330px min
 .side .subhead { margin: 18px 0 6px; padding-top: 14px; border-top: 1px dashed var(--line); font-weight: bold; font-size: 15px; }
 .btn.soft.danger { color: #B5473F; }
 /* 退回清單：單位列與第一筆一起換頁；每筆案件不從中間切開 */
-.rtab tbody.keep { break-inside: avoid; page-break-inside: avoid; }
-.rtab tr { break-inside: avoid; page-break-inside: avoid; }
+/* 列印用的分頁版（paginateReturns 產生）：螢幕上不顯示 */
+.rpages { display: none; }
+.rpage .rt.rtab { font-size: 10.5px; }
+.rpage .rt th, .rpage .rt td { padding: 2px 4px; }
+.rpage .rt thead th { font-size: 10px; }
+.rpage .rtitle { text-align: center; font-size: 17px; margin-bottom: 8px; }
+@media print {
+  .sheet.returns.paged > .rtitle, .sheet.returns.paged > table.rtab { display: none; }
+  .sheet.returns.paged .rpages { display: block; }
+  .rpage { break-after: page; page-break-after: always; }
+  .rpage:last-child { break-after: auto; page-break-after: auto; }
+  .rpage .rt tr { page-break-inside: auto; }
+}

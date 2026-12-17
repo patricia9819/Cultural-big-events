@@ -607,6 +607,96 @@
       icon(w.length ? 'i-alert' : 'i-check', 'lg') + '<span>' + (w.length ? esc(w.join('；')) : '已核對：各表總計與明細加總一致。') + '</span>';
   }
 
+  // ── 退回清單列印分頁（與 Excel 相同邏輯）──────────────
+  // 實際量每一列的高度自己分頁：單位列跟第一筆在同一頁；太長的簡述在頁尾切開，下一頁標「（續）」接著印
+  function paginateReturns() {
+    var sheet = document.querySelector('#report .sheet.returns');
+    if (!sheet) return;
+    var old = sheet.querySelector('.rpages');
+    if (old) old.remove();
+    var src = sheet.querySelector('table.rtab'), title = sheet.querySelector('.rtitle');
+    if (!src) return;
+    var MM = 96 / 25.4, W = Math.floor(277 * MM), H = Math.floor(190 * MM * 0.97);  // A4 橫式，邊界 10mm
+    var host = document.createElement('div');
+    host.className = 'rpages';
+    host.style.cssText = 'position:absolute;left:-30000px;top:0;display:block;width:' + W + 'px';
+    document.body.appendChild(host);
+    var items = [].map.call(src.tBodies.length ? src.querySelectorAll('tbody tr') : [], function (tr) {
+      if (tr.classList.contains('sec')) return { sec: true, html: tr.outerHTML };
+      var td = tr.children;
+      return { no: td[0].textContent, name: td[1].textContent, desc: td[2].textContent, reason: td[3].textContent };
+    });
+    var page, tbody, hasRow, pages = [];
+    function newPage() {
+      page = document.createElement('div');
+      page.className = 'rpage';
+      page.innerHTML = (pages.length ? '' : title.outerHTML) + '<table class="rt rtab">' + src.tHead.outerHTML + '<tbody></tbody></table>';
+      host.appendChild(page); pages.push(page);
+      tbody = page.querySelector('tbody'); hasRow = false;
+    }
+    function fits() { return page.offsetHeight <= H; }
+    function caseRow(it, first, desc) {
+      var tr = document.createElement('tr');
+      [['no', first ? it.no : ''], ['rname', first ? it.name : '（續）'], ['desc', desc], ['reason', first ? it.reason : '']].forEach(function (c) {
+        var td = document.createElement('td'); td.className = c[0]; td.textContent = c[1]; tr.appendChild(td);
+      });
+      return tr;
+    }
+    // 在目前頁放入這筆（可能切開）；回傳剩下沒放的簡述，null 表示放完
+    function place(it, first, desc, minChars) {
+      var tr = caseRow(it, first, desc);
+      tbody.appendChild(tr);
+      if (fits()) { hasRow = true; return null; }
+      // 找最多能放幾個字
+      var lo = 0, hi = desc.length, td = tr.children[2];
+      while (lo < hi) {
+        var mid = Math.ceil((lo + hi) / 2);
+        td.textContent = desc.slice(0, mid);
+        if (fits()) lo = mid; else hi = mid - 1;
+      }
+      // 盡量切在換行處
+      var cut = desc.lastIndexOf('\n', lo);
+      if (cut > lo - 40 && cut > minChars) lo = cut + 1;
+      if (lo < minChars || desc.length - lo < 15) { tr.remove(); return false; }
+      td.textContent = desc.slice(0, lo).replace(/\n$/, '');
+      hasRow = true;
+      return desc.slice(lo);
+    }
+    newPage();
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.sec) {
+        tbody.insertAdjacentHTML('beforeend', it.html);
+        var secTr = tbody.lastElementChild, nx = items[i + 1];
+        if (!fits() && hasRow) { secTr.remove(); newPage(); tbody.appendChild(secTr); }
+        if (nx && !nx.sec) {
+          var r = place(nx, true, nx.desc, 60);
+          if (r === false && hasRow) {            // 第一筆放不下：單位列一起移到下一頁
+            secTr.remove(); newPage(); tbody.appendChild(secTr);
+            r = place(nx, true, nx.desc, 60);
+          }
+          i++; it = nx;
+          handleRest(it, r);
+        }
+        continue;
+      }
+      var r2 = place(it, true, it.desc, 60);
+      if (r2 === false) { newPage(); r2 = place(it, true, it.desc, 1); }
+      handleRest(it, r2);
+    }
+    function handleRest(it, rest) {
+      while (typeof rest === 'string') {
+        newPage();
+        var r = place(it, false, rest, 1);
+        if (r === false) { tbody.appendChild(caseRow(it, false, rest)); hasRow = true; r = null; }
+        rest = r;
+      }
+    }
+    host.style.cssText = '';
+    sheet.appendChild(host);
+    sheet.classList.add('paged');
+  }
+
   // ── 匯出 Excel ─────────────────────────────────────────
   // ── Excel 樣式（與網頁、PDF 相同配色）────────────────
   var XS = (function () {
@@ -1538,7 +1628,7 @@
         recomputeFromRaw(); refreshAll();
       }).catch(function (err) { alert('匯入失敗：' + err.message); });
     };
-    $('btnPrint').onclick = function () { window.print(); };
+    $('btnPrint').onclick = function () { paginateReturns(); window.print(); };
     $('btnExcel').onclick = function () { exportExcel(false); };
 
     function onReturnsFile(f) {
@@ -1561,9 +1651,11 @@
     $('btnPrintReturns').onclick = function () {
       if (!state.returns) return;
       document.body.classList.add('print-only-returns');
+      paginateReturns();
       window.print();
     };
     window.addEventListener('afterprint', function () { document.body.classList.remove('print-only-returns'); });
+    window.addEventListener('beforeprint', paginateReturns);
     $('btnExcelReturns').onclick = function () { if (state.returns) exportExcel(true); };
     $('btnClearReturns').onclick = function () { state.returns = null; recomputeFromRaw(); refreshAll(); };
   }
