@@ -135,6 +135,7 @@ function getBootstrap(key) {
     statuses: statuses,
     adOptions: adOptions,
     targets: { FB: Number(settings['FB每月目標']) || 20, IG: Number(settings['IG每月目標']) || 4 },
+    adBudget: access.canSeeAds ? (Number(String(settings['廣告年度預算'] || '').replace(/[^\d.]/g, '')) || 120000) : 0,
     events: events,
     reviewCount: reviewSheet ? Math.max(reviewSheet.getLastRow() - 1, 0) : 0,
     sheetUrl: access.canEdit ? ss.getUrl() : '',

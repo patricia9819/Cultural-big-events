@@ -90,6 +90,19 @@ input[type=checkbox]{accent-color:var(--accent)}
 .bar{height:8px;border-radius:4px;background:#E8EDF2;overflow:hidden}
 .bar>i{display:block;height:100%;background:var(--accent)}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.ad-year{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px;margin:12px 0;align-items:start}
+.ad-sum{display:flex;flex-direction:column;gap:10px}
+.ad-bar{position:relative;display:flex;height:12px;overflow:visible}
+.ad-bar>i:first-child{border-radius:6px 0 0 6px}
+.ad-bar>em{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:1px}
+.ad-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ad-stats>div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;background:#F4F8F7}
+.ad-stats b{font-size:18px}
+.ad-months .wk{gap:8px}.ad-months .wk-x{gap:8px}
+.ad-months .col b{font-size:11px;color:var(--muted);font-weight:600}
+.ad-months .col.cur b{color:var(--ink)}
+.ad-months .wk-x span:nth-child(n){white-space:nowrap}
+@media (max-width:900px){.ad-year{grid-template-columns:1fr}}
 
 /* 標籤 */
 .u{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:700;white-space:nowrap;margin:1px 4px 1px 0}

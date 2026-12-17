@@ -990,7 +990,7 @@
       all.forEach(function (p) {
         if (p.ad && p.ad['金額'] !== '' && p.ad['金額'] != null) { total += +p.ad['金額']; n++; if (p.ad['投放狀態'] === '已投放') paid += +p.ad['金額']; }
       });
-      cards.push(h('div', { class: 'card' }, h('div', { class: 'k' }, '廣告預算'), h('div', { class: 'big' }, money(total)),
+      cards.push(h('div', { class: 'card' }, h('div', { class: 'k' }, S.m + ' 月廣告'), h('div', { class: 'big' }, money(total)),
         h('div', { class: 'bar' }, h('i', { style: { width: (total ? Math.round(paid / total * 100) : 0) + '%' } })),
         h('div', { class: 'k' }, '已投放 ' + money(paid) + '，共 ' + n + ' 則下廣告')));
     }
@@ -1060,7 +1060,65 @@
             statusChip(p['狀態']));
         })) : h('p', { class: 'muted', style: { margin: 0 } }, '目前沒有需要處理的項目。'));
 
-    return [h('div', { class: 'cards' }, cards), h('div', { class: 'grid3' }, chart, units, todoCard)];
+    return [h('div', { class: 'cards' }, cards), S.boot.user.canSeeAds ? adYearCard() : null, h('div', { class: 'grid3' }, chart, units, todoCard)];
+  }
+
+  /** 年度廣告預算：截至目前已投放多少、還排了多少、剩多少，以及每個月的投放金額。 */
+  function adYearCard() {
+    var budget = S.boot.adBudget || 120000;
+    var months = [];
+    for (var i = 0; i < 12; i++) months.push({ paid: 0, plan: 0 });
+    var paid = 0, plan = 0, nPaid = 0;
+    yearData(S.y).posts.forEach(function (p) {
+      var amt = p.ad && p.ad['金額'] !== '' && p.ad['金額'] != null ? +p.ad['金額'] : 0;
+      if (!amt) return;
+      var mo = months[+p['日期'].slice(5, 7) - 1];
+      if (p.ad['投放狀態'] === '已投放') { paid += amt; nPaid++; mo.paid += amt; }
+      else if (p['狀態'] !== '取消') { plan += amt; mo.plan += amt; }
+    });
+    var left = budget - paid - plan;
+    var pct = function (v) { return Math.max(0, Math.min(100, v / budget * 100)) + '%'; };
+    // 依時間推算「到今天應該用掉多少」，看得出投放進度是快還是慢
+    var now = new Date(), isThisYear = S.y === now.getFullYear();
+    var yearFrac = S.y < now.getFullYear() ? 1 : S.y > now.getFullYear() ? 0 :
+      (now - new Date(S.y, 0, 1)) / (new Date(S.y + 1, 0, 1) - new Date(S.y, 0, 1));
+    var pace = budget * yearFrac;
+    var paceNote = yearFrac <= 0 ? '' : paid > pace * 1.1 ? '，比時間進度快，後面要省著用'
+      : paid < pace * 0.9 ? '，比時間進度慢' : '，跟時間進度差不多';
+
+    var mMax = Math.max(budget / 12, Math.max.apply(null, months.map(function (m) { return m.paid + m.plan; }))) || 1;
+    var H = 120;
+    var chart = h('div', { class: 'ad-months' },
+      h('div', { class: 'wk', style: { height: (H + 30) + 'px' }, role: 'img',
+        'aria-label': months.map(function (m, i) { return (i + 1) + '月已投放 ' + m.paid + ' 元'; }).join('，') },
+        h('div', { class: 'target', style: { bottom: Math.round(budget / 12 / mMax * H) + 'px' }, 'aria-hidden': 'true' }),
+        months.map(function (m, i) {
+          var cur = isThisYear && i === now.getMonth();
+          return h('div', { class: 'col' + (cur ? ' cur' : ''), 'aria-hidden': 'true' },
+            h('b', null, m.paid + m.plan ? Math.round((m.paid + m.plan) / 100) / 10 + 'k' : ''),
+            h('i', { style: { height: Math.round(m.plan / mMax * H) + 'px', background: '#B9DACF' } }),
+            h('i', { style: { height: Math.round(m.paid / mMax * H) + 'px', background: '#589B89', borderRadius: m.plan ? '0' : null } }));
+        })),
+      h('div', { class: 'wk-x' }, months.map(function (m, i) { return h('span', null, (i + 1) + '月'); })));
+
+    return h('div', { class: 'card ad-year' },
+      h('div', { class: 'ad-sum' },
+        h('h2', null, S.y + ' 年廣告預算'),
+        h('div', { class: 'big' }, money(paid), h('small', null, ' 已投放 ／ 預算 ' + money(budget))),
+        h('div', { class: 'bar ad-bar', role: 'img', 'aria-label': '已投放 ' + Math.round(paid / budget * 100) + '%，已排定 ' + Math.round(plan / budget * 100) + '%' },
+          h('i', { style: { width: pct(paid), background: '#589B89' } }),
+          h('i', { style: { width: pct(plan), background: '#B9DACF' } }),
+          yearFrac > 0 && yearFrac < 1 ? h('em', { style: { left: (yearFrac * 100) + '%' }, title: '時間進度' }) : null),
+        h('div', { class: 'ad-stats' },
+          h('div', null, h('span', { class: 'k' }, '已投放'), h('b', null, money(paid)), h('span', { class: 'k' }, nPaid + ' 則・' + Math.round(paid / budget * 100) + '%')),
+          h('div', null, h('span', { class: 'k' }, '已排定未投放'), h('b', null, money(plan))),
+          h('div', null, h('span', { class: 'k' }, '剩餘可用'), h('b', { style: left < 0 ? { color: 'var(--hol)' } : null }, money(left)),
+            h('span', { class: 'k' }, left < 0 ? '超過預算了' : '扣掉已排定的'))),
+        h('div', { class: 'k' }, (isThisYear ? '截至今天' : S.y + ' 年') + '已用掉 ' + Math.round(paid / budget * 100) + '%' +
+          (isThisYear ? '；依時間進度應該用到約 ' + money(Math.round(pace / 100) * 100) + paceNote : '') + '。')),
+      h('div', null, h('div', { class: 'k' }, '每月投放金額（虛線是每月平均可用 ' + money(Math.round(budget / 12)) + '）'), chart,
+        h('div', { class: 'legend' }, h('span', null, h('i', { class: 'dot', style: { background: '#589B89' } }), '已投放'),
+          h('span', null, h('i', { class: 'dot', style: { background: '#B9DACF' } }), '已排定未投放'))));
   }
 
   // ---------------------------------------------------------------- 編輯視窗
