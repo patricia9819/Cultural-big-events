@@ -108,10 +108,8 @@ input[type=checkbox]{accent-color:var(--accent)}
 .row.day-end{border-bottom-color:#DDDAD2}
 .row:last-child{border-bottom:0}
 .row>.c{padding:8px 10px;display:flex;align-items:flex-start;gap:4px;min-width:0}
-.row.we>.c,.row.we>.mv{background:var(--we)}
-.row.hol-day>.c,.row.hol-day>.mv{background:var(--hol-bg)}
-.row.hol-day .c-date>span:first-child,.row.hol-day .c-wd{color:var(--hol);font-weight:900}
-.row.hol-day>.c-date{box-shadow:inset 4px 0 0 var(--hol)}
+/* 週六、週日和國定假日：日期、星期用紅字，底色不變 */
+.row.red-day .c-date>span:first-child,.row.red-day .c-wd{color:var(--hol)}
 .row.now>.c,.row.now>.mv{background:var(--today)}
 .row.head{position:sticky;top:var(--stickyH,0px);z-index:5;min-height:38px;background:var(--head);border-bottom-color:#C4D4E4}
 .row.head>.c:first-child{border-top-left-radius:11px}
@@ -186,13 +184,13 @@ input[type=checkbox]{accent-color:var(--accent)}
 .cal-head>div{font-size:13px;font-weight:700;color:var(--ink);padding:6px 4px;background:var(--head);border-radius:8px;text-align:center}
 .cal-head>div:nth-child(n+6){color:var(--hol)}
 .day{min-height:112px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);display:flex;flex-direction:column;gap:4px}
-.day.we{background:var(--we)}.day.out{background:#F1F3F6}.day.hol-day{background:var(--hol-bg);border-color:#E3AEB4}.day.now{border:2px solid var(--accent);background:var(--today)}
-.day.hol-day .day-n{color:var(--hol);font-weight:900}
-.hol-sample{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:var(--hol-bg);color:var(--hol);font-size:12px}
+.day.out{background:#F1F3F6}.day.now{border:2px solid var(--accent);background:var(--today)}
+.day.red-day .day-n{color:var(--hol)}
+.hol-sample{color:var(--hol);font-size:13px}
 .day-top{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px}
 .day-n{font-weight:700}
 .day.now .day-n{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;border-radius:12px;background:var(--accent);color:#fff;font-size:13px}
-.day.now.hol-day .day-n{background:var(--hol);color:#fff}
+.day.now.red-day .day-n{background:var(--hol);color:#fff}
 .hol{font-size:12px;font-weight:700;color:var(--hol);text-align:right}
 .hol.f{color:var(--muted);font-weight:500}
 .chip{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:6px;align-items:flex-start;padding:5px 7px;border-radius:6px;font-size:12px;line-height:1.4;border:1px solid transparent;text-align:left}

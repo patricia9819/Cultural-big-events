@@ -435,7 +435,7 @@
     var d = parse(r.date);
     var we = d.getDay() === 0 || d.getDay() === 6;
     var isHol = eventsOn(r.date).some(function (e) { return e.type === '國定假日'; });
-    el.className = 'row ' + r.kind + (r.date === TODAY ? ' now' : isHol ? ' hol-day' : we ? ' we' : '') + (r.last ? ' day-end' : '') +
+    el.className = 'row ' + r.kind + (r.date === TODAY ? ' now' : '') + (isHol || we ? ' red-day' : '') + (r.last ? ' day-end' : '') +
       (r.kind === 'prop' && r.prop['狀態'] === '退回' ? ' rejected' : '') +
       ((r.post && S.flash[r.post['ID']]) || (r.prop && S.flash[r.prop['ID']]) ? ' flash' : '');
     el.dataset.key = r.key;
@@ -934,8 +934,7 @@
       var fest = evs.filter(function (e) { return e.type === '節慶'; });
       var spans = evs.filter(function (e) { return e.type !== '節慶' && e.type !== '國定假日'; });
       var holText = nat.length ? nat[0].name : fest.length ? fest[0].name.split('\n')[0] : '';
-      var cls = 'day' + (key === TODAY ? ' now' : !inMonth ? ' out' : nat.length ? ' hol-day' : (d.getDay() % 6 === 0 ? ' we' : ''));
-      if (key === TODAY && nat.length) cls += ' hol-day';
+      var cls = 'day' + (key === TODAY ? ' now' : !inMonth ? ' out' : '') + (inMonth && (nat.length || d.getDay() % 6 === 0) ? ' red-day' : '');
       var cell = h('div', { class: cls },
         h('div', { class: 'day-top' },
           h('span', { class: 'day-n' }, inMonth ? d.getDate() : (d.getMonth() + 1) + '/' + d.getDate()),
@@ -948,7 +947,7 @@
     }
     return [
       h('div', { class: 'legend' }, h('span', null, h('b', { class: 'pub-mark' }, '✓'), '已發佈'),
-        h('span', null, h('b', { class: 'hol-sample' }, '1'), '國定假日'),
+        h('span', null, h('b', { class: 'hol-sample' }, '1'), '週末、國定假日'),
         h('span', null, h('i', { class: 'evt', style: { width: '28px', height: '12px', padding: 0 } }), '重點檔期'),
         h('span', null, h('i', { style: { display: 'inline-block', width: '28px', height: '14px', border: '1.5px dashed #A8A39A', borderRadius: '4px' } }), '提案（還沒正式排入）')),
       h('div', { class: 'table-wrap' }, h('div', { class: 'cal' }, rows))
