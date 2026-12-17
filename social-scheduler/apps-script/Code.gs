@@ -41,7 +41,9 @@ function doGet() {
       '<meta name="viewport" content="width=device-width, initial-scale=1">' +
       '<div style="font-family:sans-serif;max-width:520px;margin:80px auto;padding:0 24px;line-height:1.7">' +
       '<h2>沒有權限</h2><p>你目前登入的帳號（' + escapeHtml_(access.email || '未知') + '）' +
-      '還沒有被加入「小尖兵貼文排程」。請聯絡管理者把這個帳號加入試算表的共用名單。</p></div>')
+      '還沒有被加入「小尖兵貼文排程」。請聯絡管理者把這個帳號加入試算表的共用名單。</p>' +
+      (access.error ? '<p style="color:#6B7A8D;font-size:13px">Google 回覆的原因：' + escapeHtml_(access.error) + '</p>' : '') +
+      '</div>')
       .setTitle('小尖兵貼文排程');
   }
   return HtmlService.createTemplateFromFile('Index').evaluate()
@@ -63,6 +65,7 @@ function getAccess_() {
     ss = SpreadsheetApp.openById(SCHEDULE_SHEET_ID);
     out.canView = true;
   } catch (e) {
+    out.error = String(e && e.message || e); // 顯示在「沒有權限」頁，方便查原因
     return out;
   }
   out.canEdit = canEditFile_(ss);
