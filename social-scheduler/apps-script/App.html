@@ -2,18 +2,26 @@
 (function () {
   'use strict';
 
-  var STATUS_STYLE = {
-    '企劃中': ['#EEEDEA', '#4A463F'],
-    '撰稿中': ['#F1EAFB', '#5B2FA0'],
-    '待審': ['#FDF0D5', '#7A4A00'],
-    '已排程': ['#E3EEFB', '#1F5FAD'],
-    '已發布': ['#E2F3E8', '#1B6B3A'],
-    '延後': ['#FBE4E1', '#A33224'],
-    '取消': ['#EEEDEA', '#6B665D'],
-    '歷史紀錄': ['#F3F2EE', '#5F5B53']
+  var PUB = '已發布'; // 試算表裡的值；畫面上顯示「已發佈」
+  var PUB_COLOR = '#6485AD';
+  // 每月主色（與文化局新聞排程相同）：[主色, 淡底色, 深色字]
+  var MONTH_COLORS = { 1: ['#B8C6D9', '#EFF4FB', '#394E6B'], 2: ['#C8BBD6', '#F6F1FB', '#57436A'], 3: ['#D9C2C6', '#F9F1F2', '#674048'],
+    4: ['#C9D5C5', '#F1F5EF', '#3E5437'], 5: ['#BFD1BA', '#EFF6ED', '#3B5534'], 6: ['#B6C8C6', '#EFF5F4', '#245753'],
+    7: ['#E6DAB7', '#F7F3E7', '#5E4B08'], 8: ['#E6C9B8', '#FCF1EB', '#6A4228'], 9: ['#D9B7AE', '#FDF0ED', '#6E3E32'],
+    10: ['#C8B1B7', '#F9F1F3', '#66404C'], 11: ['#C2A8A8', '#FBF1F1', '#684142'], 12: ['#AFC2CE', '#EEF5F9', '#2D5267'] };
+  // 單位配色：[代表色, 標籤底色, 文字色, 邊框色]。試算表「單位」分頁有填這幾欄時以試算表為準。
+  var UNIT_TONES = {
+    '研': ['#8EAAC7', '#CFDFEF', '#355878', '#B7CEE2'], '源': ['#A1B797', '#DFE9D8', '#496743', '#C6D7BE'],
+    '視': ['#A89ACA', '#E7E1F3', '#65518D', '#D5C9E7'], '表藝': ['#CA8DAA', '#F1D8E4', '#94476A', '#E4B8CF'],
+    '秘': ['#A5ADB8', '#E5E7EB', '#555E6D', '#D0D4DC'], '大墩': ['#D6BA78', '#F5E8C9', '#826224', '#E5D3A5'],
+    '葫': ['#B79AB7', '#EAD8E9', '#80567D', '#D9C2D7'], '港': ['#81B3B1', '#D1E9E7', '#356D69', '#B6D6D3'],
+    '屯': ['#AEB880', '#E5E8CE', '#65723D', '#D0D6AC'], '纖': ['#8C9FCB', '#D6E1F1', '#4B5C91', '#BBC8E5'],
+    '文資': ['#B59A83', '#EBDDD1', '#805E48', '#DCC7B6'], '圖': ['#8BBBD2', '#D8EBF5', '#326B88', '#B8D9EA'],
+    '美': ['#DFA88B', '#F8E0D2', '#A25F38', '#ECC6B0'], '行': ['#D99B92', '#F5DAD4', '#A84F48', '#EABFB7'],
+    '綠': ['#6F9C84', '#D5E7DC', '#2F5E45', '#ADCDB9'], '好事': ['#B5A3AE', '#EAE2E7', '#6C5465', '#D6C8D1'],
+    '中山堂': ['#BDB3A5', '#ECE7E0', '#6B5F50', '#D9D0C4']
   };
   var INACTIVE = { '取消': 1, '延後': 1 };
-  var TODO = { '企劃中': 1, '撰稿中': 1, '待審': 1 };
   var WD = '日一二三四五六';
   var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -101,17 +109,28 @@
     toastTimer = setTimeout(function () { t.hidden = true; }, isErr ? 6000 : 2500);
   }
 
+  var unitCache = {};
   function unitInfo(code) {
-    var u = S.boot.units.filter(function (x) { return x.code === code; })[0];
-    return u || { code: code, name: code, color: '#64748B' };
+    if (unitCache[code]) return unitCache[code];
+    var u = S.boot.units.filter(function (x) { return x.code === code; })[0] || { code: code, name: code, color: '#8A94A3' };
+    var t = UNIT_TONES[code];
+    var color = u.color || (t && t[0]) || '#8A94A3';
+    // 試算表的顏色是舊的預設深色時，改用新的莫蘭迪配色
+    if (t && !u.bg && !u.ink) color = t[0];
+    var info = { code: u.code, name: u.name, active: u.active, color: color,
+      bg: u.bg || (t && t[1]) || color + '2E', ink: u.ink || (t && t[2]) || color, border: u.border || (t && t[3]) || color + '66' };
+    unitCache[code] = info;
+    return info;
   }
   function unitChip(code) {
     var u = unitInfo(code);
-    return h('span', { class: 'u', title: u.name, style: { background: u.color + '1A', color: u.color, border: '1px solid ' + u.color + '40' } }, u.name);
+    return h('span', { class: 'u', title: u.name, style: { background: u.bg, color: u.ink, border: '1px solid ' + u.border } }, u.name);
   }
+  function isPub(p) { return p['狀態'] === PUB; }
   function statusChip(st) {
-    var c = STATUS_STYLE[st] || STATUS_STYLE['企劃中'];
-    return h('span', { class: 's', style: { background: c[0], color: c[1] } }, st || '—');
+    if (st === PUB) return h('span', { class: 's pub' }, '已發佈');
+    if (st === '延後' || st === '取消') return h('span', { class: 's warn' }, st);
+    return h('span', { class: 's todo' }, '未發佈');
   }
   function eventsOn(day) {
     return S.boot.events.filter(function (e) { return e.start <= day && day <= e.end; });
@@ -160,7 +179,8 @@
       if (q && !S.search && (p['標題'] + ' ' + p['備註'] + ' ' + p['系列']).toLowerCase().indexOf(q) < 0) return false;
       if (fu && list(p['單位']).indexOf(fu) < 0) return false;
       if (fp && list(p['平台']).indexOf(fp) < 0) return false;
-      if (fs && p['狀態'] !== fs) return false;
+      if (fs === 'pub' && !isPub(p)) return false;
+      if (fs === 'unpub' && isPub(p)) return false;
       return true;
     }).sort(byOrder);
   }
@@ -240,7 +260,7 @@
   }
 
   function render() {
-    $('monthLabel').textContent = S.y + ' 年 ' + S.m + ' 月';
+    renderStrip();
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.view === S.view));
     });
@@ -313,20 +333,20 @@
     });
     var out = [h('div', { class: 'sheet-wrap' }, sheet)];
     if (filtersActive() && !S.search) out.push(h('p', { class: 'note-filter' }, '篩選中：只顯示符合條件的貼文，拖拉排序暫停使用。'));
-    else if (S.boot.user.canEdit) out.push(h('p', { class: 'note-filter' }, '拖拉左邊的 ⋮⋮ 可以調整順序或換日期；標題、單位、IG、狀態、廣告都可以直接改，改完會自動儲存。'));
+    else if (S.boot.user.canEdit) out.push(h('p', { class: 'note-filter' }, '拖拉左邊的 ⋮⋮ 可以調整順序或換日期；標題、備註、單位、IG、已發佈、廣告都可以直接改，改完會自動儲存。'));
     else if (S.boot.user.canPropose) out.push(h('p', { class: 'note-filter' }, '在空白的標題欄直接輸入，或按日期旁的 ＋，就可以提出提案。虛線框的是提案，編輯者確認後才會正式排入。'));
     return out;
   }
 
   function headerRow() {
     var u = S.boot.user;
-    var labels = (u.canEdit ? [''] : []).concat(['單位', '標題', '備註', 'IG貼文', '狀態']).concat(u.canEdit && u.canSeeAds ? ['廣告', '投放'] : []).concat(['']);
+    var labels = (u.canEdit ? [''] : []).concat(['單位', '標題', '備註', 'IG貼文', '已發佈']).concat(u.canEdit && u.canSeeAds ? ['廣告', '投放'] : []).concat(['']);
     return h('div', { class: 'row head', role: 'row' },
       h('div', { class: 'c', role: 'columnheader' }, '日期'),
       h('div', { class: 'c', role: 'columnheader' }, '星期'),
       h('div', { class: 'c', role: 'columnheader' }, '節慶／台中重大活動'),
       h('div', { class: 'mv ' + colsClass() }, labels.map(function (l) {
-        return h('div', { role: 'columnheader', style: l === 'IG貼文' || l === '投放' ? { justifyContent: 'center' } : null }, l);
+        return h('div', { role: 'columnheader', style: l === 'IG貼文' || l === '投放' || l === '已發佈' ? { justifyContent: 'center' } : null }, l);
       })));
   }
 
@@ -347,7 +367,8 @@
   function fillFixed(el, r) {
     var d = parse(r.date);
     var we = d.getDay() === 0 || d.getDay() === 6;
-    el.className = 'row ' + r.kind + (r.date === TODAY ? ' now' : we ? ' we' : '') + (r.last ? ' day-end' : '') +
+    var isHol = eventsOn(r.date).some(function (e) { return e.type === '國定假日'; });
+    el.className = 'row ' + r.kind + (r.date === TODAY ? ' now' : isHol ? ' hol-day' : we ? ' we' : '') + (r.last ? ' day-end' : '') +
       (r.kind === 'prop' && r.prop['狀態'] === '退回' ? ' rejected' : '');
     el.dataset.key = r.key;
     el.dataset.kind = r.kind;
@@ -454,7 +475,7 @@
         actions.childNodes.length ? actions : null));
       cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'note-text' }, p['說明'])));
       cells.push(h('div', { style: { justifyContent: 'center' } }, p['IG'] ? '✓' : ''));
-      cells.push(h('div', null, h('span', { class: 's prop' }, pending ? '提案' : '退回')));
+      cells.push(h('div', { style: { justifyContent: 'center' } }, h('span', { class: 's prop' }, pending ? '提案' : '退回')));
       blank(ads ? 2 : 0);
       cells.push(h('div', null, moreBtn(function () { openProposal(p); })));
       add(mv, cells);
@@ -491,22 +512,17 @@
         setOriginal(v.trim());
         patchPost(post, { '備註': v.trim() });
       }, '', '備註')));
-      var ig = h('input', { type: 'checkbox', class: 'cb', 'aria-label': 'IG 貼文', checked: hasIG(post) });
+      var ig = h('input', { type: 'checkbox', class: 'cb cb-ig', 'aria-label': 'IG 貼文', checked: hasIG(post) });
       ig.addEventListener('change', function () { patchPost(post, { '平台': withIG(post['平台'], ig.checked) }); });
       cells.push(h('div', null, ig));
-      var st = h('select', { class: 'st-sel', 'aria-label': '狀態' });
-      var sts = S.boot.statuses.slice();
-      if (post['狀態'] && sts.indexOf(post['狀態']) < 0) sts.push(post['狀態']);
-      sts.forEach(function (s) { add(st, h('option', null, s)); });
-      st.value = post['狀態'] || '企劃中';
-      paintStatus(st);
-      st.addEventListener('change', function () { paintStatus(st); patchPost(post, { '狀態': st.value }); });
-      cells.push(h('div', null, st));
+      var pub = h('input', { type: 'checkbox', class: 'cb cb-pub', 'aria-label': '已發佈', checked: isPub(post) });
+      pub.addEventListener('change', function () { patchPost(post, { '狀態': pub.checked ? PUB : '企劃中' }); });
+      cells.push(h('div', null, pub));
       if (ads) {
         var ad = post.ad || {};
         var sel = adSelect(ad['金額']);
         sel.setAttribute('aria-label', '廣告金額');
-        var paid = h('input', { type: 'checkbox', class: 'cb', 'aria-label': '已投放', checked: ad['投放狀態'] === '已投放', disabled: ad['金額'] === '' || ad['金額'] == null });
+        var paid = h('input', { type: 'checkbox', class: 'cb cb-ad', 'aria-label': '已投放', checked: ad['投放狀態'] === '已投放', disabled: ad['金額'] === '' || ad['金額'] == null });
         sel.addEventListener('change', function () {
           var amt = sel.value === '' ? '' : Number(sel.value);
           paid.disabled = amt === '';
@@ -522,7 +538,7 @@
       cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'title-text', style: post['原字色'] ? { color: post['原字色'] } : null }, post['標題']), subEl));
       cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'note-text' }, post['備註'])));
       cells.push(h('div', { style: { justifyContent: 'center' } }, hasIG(post) ? '✓' : ''));
-      cells.push(h('div', null, statusChip(post['狀態'])));
+      cells.push(h('div', { style: { justifyContent: 'center' } }, isPub(post) ? h('span', { class: 'pub-mark', 'aria-label': '已發佈' }, '✓') : ''));
     }
     cells.push(h('div', null, ed ? deleteBtn('刪除「' + post['標題'] + '」', function () { deletePostInline(post); })
       : moreBtn(function () { openPost(post); })));
@@ -578,11 +594,6 @@
     if (fn) b.addEventListener('click', fn);
     return b;
   }
-  function paintStatus(sel) {
-    var c = STATUS_STYLE[sel.value] || STATUS_STYLE['企劃中'];
-    sel.style.backgroundColor = c[0];
-    sel.style.color = c[1];
-  }
   function adSelect(current) {
     var opts = [''].concat(S.boot.adOptions);
     if (current !== '' && current != null && opts.indexOf(Number(current)) < 0) opts.push(Number(current));
@@ -613,7 +624,7 @@
         if (cb.checked && i < 0) chosen.push(u.code);
         if (!cb.checked && i >= 0) chosen.splice(i, 1);
       });
-      add(pop, h('label', { style: { color: u.color } }, cb, u.name));
+      add(pop, h('label', { style: { color: unitInfo(u.code).ink } }, cb, h('i', { class: 'dot', style: { background: unitInfo(u.code).color } }), u.name));
     });
     add(pop, h('div', { class: 'pop-foot' },
       h('button', { class: 'btn sm', type: 'button', onclick: function () {
@@ -842,7 +853,8 @@
       var fest = evs.filter(function (e) { return e.type === '節慶'; });
       var spans = evs.filter(function (e) { return e.type !== '節慶' && e.type !== '國定假日'; });
       var holText = nat.length ? nat[0].name : fest.length ? fest[0].name.split('\n')[0] : '';
-      var cls = 'day' + (key === TODAY ? ' now' : !inMonth ? ' out' : (d.getDay() % 6 === 0 ? ' we' : ''));
+      var cls = 'day' + (key === TODAY ? ' now' : !inMonth ? ' out' : nat.length ? ' hol-day' : (d.getDay() % 6 === 0 ? ' we' : ''));
+      if (key === TODAY && nat.length) cls += ' hol-day';
       var cell = h('div', { class: cls },
         h('div', { class: 'day-top' },
           h('span', { class: 'day-n' }, inMonth ? d.getDate() : (d.getMonth() + 1) + '/' + d.getDate()),
@@ -854,22 +866,23 @@
       rows[rows.length - 1].appendChild(cell);
     }
     return [
-      h('div', { class: 'legend' }, Object.keys(STATUS_STYLE).map(function (k) {
-        return h('span', null, h('i', { class: 'dot', style: { background: STATUS_STYLE[k][1] } }), k);
-      }), h('span', null, h('i', { class: 'evt', style: { width: '28px', height: '12px', padding: 0 } }), '重點檔期'),
+      h('div', { class: 'legend' }, h('span', null, h('b', { class: 'pub-mark' }, '✓'), '已發佈'),
+        h('span', null, h('b', { class: 'hol-sample' }, '1'), '國定假日'),
+        h('span', null, h('i', { class: 'evt', style: { width: '28px', height: '12px', padding: 0 } }), '重點檔期'),
         h('span', null, h('i', { style: { display: 'inline-block', width: '28px', height: '14px', border: '1.5px dashed #A8A39A', borderRadius: '4px' } }), '提案（還沒正式排入）')),
       h('div', { class: 'table-wrap' }, h('div', { class: 'cal' }, rows))
     ];
   }
   function calChip(p, isProp) {
     var u = list(p['單位']);
-    var color = u.length ? unitInfo(u[0]).color : '#64748B';
-    var st = isProp ? ['', '#8A857B'] : (STATUS_STYLE[p['狀態']] || STATUS_STYLE['企劃中']);
+    var ui = u.length ? unitInfo(u[0]) : { bg: '#F1F3F6', ink: '#5B6878', border: '#DDE2E8' };
+    var pub = !isProp && isPub(p);
     var ig = isProp ? !!p['IG'] : hasIG(p);
-    return h('button', { class: 'chip' + (isProp ? ' prop' : ''), type: 'button', title: (isProp ? '提案' : p['狀態']) + '：' + p['標題'],
-      style: { background: color + '14', borderColor: color + '33' }, onclick: function () { if (isProp) openProposal(p); else openPost(p); } },
-      h('i', { class: 'dot', style: { background: st[1] }, 'aria-hidden': 'true' }),
-      h('b', { style: { color: color } }, (isProp ? '提案・' : '') + (u.map(function (c) { return unitInfo(c).name; }).join('、') || '—')),
+    return h('button', { class: 'chip' + (isProp ? ' prop' : '') + (pub ? ' is-pub' : ''), type: 'button',
+      title: (isProp ? '提案' : pub ? '已發佈' : '未發佈') + '：' + p['標題'],
+      style: { background: ui.bg, borderColor: ui.border }, onclick: function () { if (isProp) openProposal(p); else openPost(p); } },
+      pub ? h('i', { class: 'pub-mark', 'aria-hidden': 'true' }, '✓') : null,
+      h('b', { style: { color: ui.ink } }, (isProp ? '提案・' : '') + (u.map(function (c) { return unitInfo(c).name; }).join('、') || '—')),
       h('span', { style: !isProp && p['原字色'] ? { color: p['原字色'] } : null }, p['標題'] + (ig ? '・IG' : '')));
   }
 
@@ -879,7 +892,7 @@
     var active = all.filter(function (p) { return !INACTIVE[p['狀態']]; });
     function count(plat, published) {
       return active.filter(function (p) {
-        return list(p['平台']).indexOf(plat) >= 0 && (!published || p['狀態'] === '已發布');
+        return list(p['平台']).indexOf(plat) >= 0 && (!published || isPub(p));
       }).length;
     }
     var T = S.boot.targets;
@@ -887,7 +900,7 @@
       var pct = target ? Math.min(100, Math.round(done / target * 100)) : 0;
       return h('div', { class: 'card' },
         h('div', { class: 'k' }, label),
-        h('div', { class: 'big' }, done, h('small', null, target ? ' 已發布 ／ 目標 ' + target : ' 已發布')),
+        h('div', { class: 'big' }, done, h('small', null, target ? ' 已發佈 ／ 目標 ' + target : ' 已發佈')),
         target ? h('div', { class: 'bar' }, h('i', { style: { width: pct + '%' } })) : null,
         h('div', { class: 'k' }, '本月排定 ' + planned + ' 則' + (target ? (planned >= target ? '，排完可以達標' : '，還差 ' + (target - planned) + ' 則') : '')));
     }
@@ -917,7 +930,7 @@
     }
     active.forEach(function (p) {
       var dd = parse(p['日期']);
-      weeks.forEach(function (w) { if (dd >= w.from && dd <= w.to) { if (p['狀態'] === '已發布') w.done++; else w.plan++; } });
+      weeks.forEach(function (w) { if (dd >= w.from && dd <= w.to) { if (isPub(p)) w.done++; else w.plan++; } });
     });
     var perWeek = T.FB * 7 / last.getDate();
     var max = Math.max(perWeek, Math.max.apply(null, weeks.map(function (w) { return w.done + w.plan; }))) || 1;
@@ -928,14 +941,14 @@
         h('div', { class: 'target', style: { bottom: Math.round(perWeek / max * H) + 'px' }, 'aria-hidden': 'true' }),
         weeks.map(function (w) {
           return h('div', { class: 'col', 'aria-hidden': 'true' }, h('b', { style: { fontSize: '13px' } }, w.done + w.plan),
-            h('i', { style: { height: Math.round(w.plan / max * H) + 'px', background: '#9DBDE4' } }),
-            h('i', { style: { height: Math.round(w.done / max * H) + 'px', background: '#1F5FAD', borderRadius: w.plan ? '0' : null } }));
+            h('i', { style: { height: Math.round(w.plan / max * H) + 'px', background: '#C2D4E6' } }),
+            h('i', { style: { height: Math.round(w.done / max * H) + 'px', background: PUB_COLOR, borderRadius: w.plan ? '0' : null } }));
         })),
       h('div', { class: 'wk-x' }, weeks.map(function (w) {
         return h('span', null, (w.from.getMonth() + 1) + '/' + w.from.getDate() + '–' + w.to.getDate());
       })),
-      h('div', { class: 'legend' }, h('span', null, h('i', { class: 'dot', style: { background: '#1F5FAD' } }), '已發布'),
-        h('span', null, h('i', { class: 'dot', style: { background: '#9DBDE4' } }), '排定中')));
+      h('div', { class: 'legend' }, h('span', null, h('i', { class: 'dot', style: { background: PUB_COLOR } }), '已發佈'),
+        h('span', null, h('i', { class: 'dot', style: { background: '#C2D4E6' } }), '排定中')));
 
     var byUnit = {};
     active.forEach(function (p) { list(p['單位']).forEach(function (u) { byUnit[u] = (byUnit[u] || 0) + 1; }); });
@@ -944,17 +957,17 @@
     var units = h('div', { class: 'card' }, h('h2', null, '各單位發文數'), h('div', { class: 'k' }, '本月排定（不含延後、取消）'),
       unitRows.length ? unitRows.map(function (code) {
         var u = unitInfo(code);
-        return h('div', { class: 'ur' }, h('span', { style: { fontWeight: 700, color: u.color } }, u.name),
+        return h('div', { class: 'ur' }, h('span', { style: { fontWeight: 700, color: u.ink } }, u.name),
           h('div', { class: 'bar' }, h('i', { style: { width: Math.round(byUnit[code] / umax * 100) + '%', background: u.color } })),
           h('span', null, byUnit[code]));
       }) : h('p', { class: 'muted' }, '這個月還沒有貼文。'));
 
     var soon = ymd(addDays(new Date(), 7)), recent = ymd(addDays(new Date(), -7));
     var todo = all.filter(function (p) {
-      return p['狀態'] === '延後' || (TODO[p['狀態']] && p['日期'] <= soon && p['日期'] >= recent);
+      return p['狀態'] === '延後' || (!isPub(p) && !INACTIVE[p['狀態']] && p['狀態'] !== '歷史紀錄' && p['日期'] <= soon && p['日期'] >= recent);
     }).sort(byOrder);
     var todoCard = h('div', { class: 'card' }, h('h2', null, '需要處理'),
-      h('div', { class: 'k' }, '待確認的提案、一週內要發但還沒排程的貼文、延後的貼文'),
+      h('div', { class: 'k' }, '待確認的提案、一週內要發但還沒發佈的貼文、延後的貼文'),
       (pendingProps.length || todo.length) ? h('div', null,
         pendingProps.map(function (r) {
           return h('div', { class: 'li' }, h('span', { class: 'd' }, r['希望日期'].slice(5).replace('-', '/')),
@@ -980,7 +993,7 @@
     shown.forEach(function (u) {
       var on = edUnits.indexOf(u.code) >= 0;
       add(box, h('button', { type: 'button', 'aria-pressed': String(on), disabled: disabled,
-        style: on ? { background: u.color, borderColor: u.color } : { color: u.color, borderColor: u.color + '66' },
+        style: on ? { background: unitInfo(u.code).bg, color: unitInfo(u.code).ink, borderColor: unitInfo(u.code).ink } : { color: unitInfo(u.code).ink, borderColor: unitInfo(u.code).border },
         onclick: function () {
           var i = edUnits.indexOf(u.code);
           if (i >= 0) edUnits.splice(i, 1); else edUnits.push(u.code);
@@ -1005,12 +1018,7 @@
     var p = data;
     var date = mode === 'accept' || isProp ? p['希望日期'] : p['日期'];
     $('edDate').value = date;
-    var stSel = $('edStatus');
-    stSel.textContent = '';
-    var sts = S.boot.statuses.slice();
-    if (p['狀態'] && sts.indexOf(p['狀態']) < 0 && !isProp && mode !== 'accept') sts.push(p['狀態']);
-    sts.forEach(function (s) { add(stSel, h('option', null, s)); });
-    stSel.value = mode === 'accept' ? '企劃中' : (p['狀態'] || '企劃中');
+    $('edPub').checked = mode !== 'accept' && !isProp && isPub(p);
     $('edText').value = p['標題'] || '';
     $('edText').style.color = p['原字色'] || '';
     edUnits = list(p['單位']);
@@ -1074,7 +1082,8 @@
   function collectPost(base) {
     var out = {
       '日期': $('edDate').value, '單位': edUnits.join(','), '標題': $('edText').value.trim(),
-      '平台': withIG(base['平台'] || 'FB', $('edIG').checked), '狀態': $('edStatus').value,
+      '平台': withIG(base['平台'] || 'FB', $('edIG').checked),
+      '狀態': $('edPub').checked ? PUB : (base['狀態'] && base['狀態'] !== PUB ? base['狀態'] : '企劃中'),
       '系列': $('edSeries').value.trim(), '備註': $('edNote').value.trim()
     };
     if (S.boot.user.canSeeAds && S.boot.user.canEdit) {
@@ -1241,12 +1250,88 @@
 
   // ---------------------------------------------------------------- 啟動
   function goMonth(delta) {
+    if (!delta) return;
+    var before = snapStrip();
     var d = new Date(S.y, S.m - 1 + delta, 1);
     S.y = d.getFullYear();
     S.m = d.getMonth() + 1;
     S.search = null;
     S.drafts = {};
     render();
+    flipStrip(before, delta > 0 ? 1 : -1);
+  }
+
+  // ---------------------------------------------------------------- 月份輪播
+  var stripKey = null;
+  function renderStrip() {
+    var key = S.y * 12 + S.m;
+    if (stripKey === key) return;
+    stripKey = key;
+    var strip = $('strip');
+    strip.textContent = '';
+    for (var off = -5; off <= 5; off++) {
+      var d = new Date(S.y, S.m - 1 + off, 1), y = d.getFullYear(), m = d.getMonth() + 1, c = MONTH_COLORS[m];
+      var ab = Math.abs(off);
+      var b = h('button', { class: 'mo' + (off === 0 ? ' cur' : ''), type: 'button', 'data-key': y + '-' + m, 'data-d': ab, 'data-off': off,
+        style: { color: c[2], '--mc': c[0] } },
+        h('span', { class: 'y' }, String(y)), h('span', { class: 'm' }, String(m), h('small', null, '月')));
+      if (off === 0) b.setAttribute('aria-current', 'date');
+      else b.setAttribute('aria-label', y + ' 年 ' + m + ' 月');
+      if (ab === 5) { b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); }
+      strip.appendChild(b);
+    }
+  }
+  function snapStrip() {
+    var out = {};
+    Array.prototype.forEach.call(document.querySelectorAll('#strip .mo'), function (b) {
+      out[b.dataset.key] = { r: b.getBoundingClientRect(), o: getComputedStyle(b).opacity };
+    });
+    return out;
+  }
+  function flipStrip(before, dir) {
+    if (REDUCED) return;
+    var els = Array.prototype.slice.call(document.querySelectorAll('#strip .mo'));
+    els.forEach(function (b) {
+      var p = before[b.dataset.key], r = b.getBoundingClientRect();
+      b.style.transition = 'none';
+      if (p && r.height) {
+        var dx = (p.r.left + p.r.width / 2) - (r.left + r.width / 2), dy = (p.r.top + p.r.height / 2) - (r.top + r.height / 2);
+        b.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + (p.r.height / r.height) + ')';
+        b.style.opacity = p.o;
+      } else {
+        b.style.transform = 'translateX(' + (dir * 60) + 'px)';
+        b.style.opacity = '0';
+      }
+    });
+    void $('strip').offsetWidth;
+    els.forEach(function (b) {
+      b.style.transition = 'transform .5s cubic-bezier(.22,.8,.24,1),opacity .5s ease';
+      b.style.transform = '';
+      b.style.opacity = '';
+    });
+    clearTimeout(flipStrip.t);
+    flipStrip.t = setTimeout(function () { els.forEach(function (b) { b.style.transition = ''; }); }, 560);
+  }
+
+  // 表頭固定在最上方：捲動後縮小；清單的欄位標題接在表頭下面
+  function watchSticky() {
+    var top = $('stickyTop'), root = document.documentElement.style, compact = false, ticking = false;
+    function setH() { root.setProperty('--stickyH', top.offsetHeight + 'px'); }
+    window.addEventListener('scroll', function () {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(function () {
+        ticking = false;
+        var y = window.scrollY;
+        if (!compact && y > 80) { compact = true; document.body.classList.add('compact'); }
+        else if (compact && y < 10) { compact = false; document.body.classList.remove('compact'); }
+        setH();
+      });
+    }, { passive: true });
+    window.addEventListener('resize', setH);
+    top.addEventListener('transitionend', setH);
+    if (window.ResizeObserver) new ResizeObserver(setH).observe(top);
+    setH();
   }
 
   function init(boot) {
@@ -1259,21 +1344,21 @@
     var who = $('who');
     who.textContent = '';
     add(who, [h('span', null, u.email || ''), h('span', { class: 'role' }, role)]);
-    $('newPost').hidden = !u.canEdit;
     $('newProposal').hidden = u.canEdit || !u.canPropose;
     fillSelect($('fUnit'), '單位', boot.units.map(function (x) { return x.code; }), boot.units.map(function (x) { return x.name; }));
-    fillSelect($('fStatus'), '狀態', boot.statuses);
 
-    $('prevMonth').onclick = function () { goMonth(-1); };
-    $('nextMonth').onclick = function () { goMonth(1); };
-    $('thisMonth').onclick = function () { var n = new Date(); S.y = n.getFullYear(); S.m = n.getMonth() + 1; S.search = null; render(); };
+    $('thisMonth').onclick = function () { var n = new Date(); goMonth((n.getFullYear() - S.y) * 12 + (n.getMonth() + 1 - S.m)); };
+    $('strip').addEventListener('click', function (e) {
+      var b = e.target.closest('.mo');
+      if (b && +b.dataset.off) goMonth(+b.dataset.off);
+    });
+    watchSticky();
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
       b.onclick = function () { S.view = b.dataset.view; if (S.view !== 'list') S.search = null; render(); };
     });
     $('q').addEventListener('input', onSearch);
     $('qAll').addEventListener('change', onSearch);
     ['fUnit', 'fPlatform', 'fStatus', 'fProposals'].forEach(function (id) { $(id).addEventListener('change', render); });
-    $('newPost').onclick = function () { openNewPost(); };
     $('newProposal').onclick = function () { openNewProposal(); };
     $('edForm').addEventListener('submit', submitDialog);
     $('edCancel').onclick = function () { $('editor').close(); };

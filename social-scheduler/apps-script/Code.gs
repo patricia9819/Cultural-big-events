@@ -41,11 +41,11 @@ function doGet() {
       '<meta name="viewport" content="width=device-width, initial-scale=1">' +
       '<div style="font-family:sans-serif;max-width:520px;margin:80px auto;padding:0 24px;line-height:1.7">' +
       '<h2>沒有權限</h2><p>你目前登入的帳號（' + escapeHtml_(access.email || '未知') + '）' +
-      '還沒有被加入「社群貼文排程」。請聯絡管理者把這個帳號加入試算表的共用名單。</p></div>')
-      .setTitle('社群貼文排程');
+      '還沒有被加入「小尖兵貼文排程」。請聯絡管理者把這個帳號加入試算表的共用名單。</p></div>')
+      .setTitle('小尖兵貼文排程');
   }
   return HtmlService.createTemplateFromFile('Index').evaluate()
-    .setTitle('社群貼文排程')
+    .setTitle('小尖兵貼文排程')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
@@ -100,6 +100,7 @@ function getBootstrap() {
     .filter(function (u) { return String(u['代碼']).trim(); })
     .map(function (u) {
       return { code: String(u['代碼']).trim(), name: String(u['名稱'] || u['代碼']), color: String(u['顏色'] || '#64748B'),
+        bg: String(u['標籤底色'] || ''), ink: String(u['文字色'] || ''), border: String(u['邊框色'] || ''),
         active: String(u['啟用'] || '是') !== '否' };
     });
   const settings = {};

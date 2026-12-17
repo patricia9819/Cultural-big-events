@@ -4,20 +4,17 @@
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet">
 <?!= include('Styles'); ?>
 </head>
 <body>
 <div class="page">
+  <div class="sticky-top" id="stickyTop">
   <header class="top">
-    <div class="top-left">
-      <h1>社群貼文排程</h1>
-      <div class="month-nav">
-        <button class="btn icon" id="prevMonth" aria-label="上個月"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
-        <span id="monthLabel" class="month-label"></span>
-        <button class="btn icon" id="nextMonth" aria-label="下個月"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
-        <button class="btn" id="thisMonth">本月</button>
-      </div>
+    <h1>小尖兵貼文排程</h1>
+    <div class="month-nav">
+      <div class="strip" id="strip" role="group" aria-label="切換月份"></div>
+      <button class="btn sm" id="thisMonth">本月</button>
     </div>
     <div class="top-right">
       <nav class="tabs" aria-label="檢視">
@@ -34,20 +31,20 @@
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
       <input type="search" id="q" placeholder="搜尋本月標題、備註" aria-label="搜尋">
     </label>
-    <label class="check"><input type="checkbox" id="qAll"> 搜尋所有年份</label>
+    <label class="check cb-all"><input type="checkbox" id="qAll"> 搜尋所有年份</label>
     <select id="fUnit" aria-label="單位"></select>
     <select id="fPlatform" aria-label="IG 貼文">
       <option value="">IG：全部</option><option value="IG">只看 IG 貼文</option>
     </select>
-    <select id="fStatus" aria-label="狀態"></select>
-    <label class="check"><input type="checkbox" id="fProposals" checked> 顯示提案</label>
+    <select id="fStatus" aria-label="發佈">
+      <option value="">發佈：全部</option><option value="pub">已發佈</option><option value="unpub">未發佈</option>
+    </select>
+    <label class="check cb-prop"><input type="checkbox" id="fProposals" checked> 顯示提案</label>
     <span class="grow"></span>
     <button class="btn" id="newProposal" hidden>
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>新增提案
     </button>
-    <button class="btn primary" id="newPost" hidden>
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>新增貼文
-    </button>
+  </div>
   </div>
 
   <div id="banner" class="banner" hidden></div>
@@ -65,17 +62,17 @@
     <div id="edMsg" class="ed-msg" hidden></div>
     <div class="ed-grid">
       <label>日期<input type="date" id="edDate" required></label>
-      <label class="post-only">狀態<select id="edStatus"></select></label>
+      <label class="check post-only cb-pub"><input type="checkbox" id="edPub"> 已發佈</label>
       <label class="full">標題<textarea id="edText" rows="2" required></textarea></label>
       <fieldset class="full"><legend>單位（可以多選）</legend><div id="edUnits" class="unit-picker"></div></fieldset>
-      <label class="check full"><input type="checkbox" id="edIG"> IG 貼文</label>
+      <label class="check full cb-ig"><input type="checkbox" id="edIG"> IG 貼文</label>
       <label class="full post-only">系列<input type="text" id="edSeries" placeholder="例如：藝文沙龍、州式會社"></label>
       <label class="full" id="edNoteLabel">備註<textarea id="edNote" rows="3"></textarea></label>
       <fieldset class="full ad-box post-only" id="edAdBox" hidden>
         <legend>廣告（只有可以看廣告的人看得到）</legend>
         <div class="ad-grid">
           <label>金額<select id="edAdAmount"></select></label>
-          <label class="check"><input type="checkbox" id="edAdPaid"> 已投放</label>
+          <label class="check cb-ad"><input type="checkbox" id="edAdPaid"> 已投放</label>
           <label>投放天數<input type="number" id="edAdDays" min="0" step="1"></label>
           <label class="full">廣告備註<input type="text" id="edAdNote"></label>
         </div>
