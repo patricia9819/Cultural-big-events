@@ -104,6 +104,11 @@
 
   /** 傳回 { unit, group, rule }；rule 說明是依哪條規則判斷，方便檢查 */
   function classify(reporter, custom) {
+    var r = classifyBase(reporter, custom);
+    if (HIDDEN.indexOf(r.unit) >= 0) return { unit: '其他', group: 'other', rule: '已刪減單位（原：' + r.unit + '）' };
+    return r;
+  }
+  function classifyBase(reporter, custom) {
     var raw = reporter == null ? '' : String(reporter);
     var s = raw.replace(/\s+/g, '').replace(/台中/g, '臺中').replace(/捿/g, '棲');
     if (custom && custom[raw]) {
@@ -172,12 +177,31 @@
     });
   }
 
+  /** 刪減（不列出）的統計單位：這些單位的活動改算到「其他」 */
+  var HIDDEN = [], HIDDEN_POS = [];
+  function setHiddenUnits(list) {
+    // 先放回原本位置
+    for (var i = HIDDEN_POS.length - 1; i >= 0; i--) {
+      var h = HIDDEN_POS[i], arr = GROUPS[h.group].units;
+      if (arr.indexOf(h.name) < 0) arr.splice(Math.min(h.idx, arr.length), 0, h.name);
+    }
+    HIDDEN = []; HIDDEN_POS = [];
+    (list || []).forEach(function (n) {
+      for (var g in GROUPS) {
+        if (g === 'other') continue;
+        var arr = GROUPS[g].units, k = arr.indexOf(n);
+        if (k >= 0) { HIDDEN_POS.push({ name: n, group: g, idx: k }); arr.splice(k, 1); HIDDEN.push(n); return; }
+      }
+    });
+  }
+  function isHidden(n) { return HIDDEN.indexOf(n) >= 0; }
+
   function groupOf(unit) {
     for (var g in GROUPS) if (GROUPS[g].units.indexOf(unit) >= 0) return g;
     return 'other';
   }
 
-  var api = { classify: classify, canon: canon, groupOf: groupOf, setExtraUnits: setExtraUnits, GROUPS: GROUPS, AGENCY: AGENCY,
+  var api = { classify: classify, canon: canon, groupOf: groupOf, setExtraUnits: setExtraUnits, setHiddenUnits: setHiddenUnits, isHidden: isHidden, GROUPS: GROUPS, AGENCY: AGENCY,
     CULTURE: CULTURE, LIBRARY: LIBRARY, DISTRICT_OFFICE: DISTRICT_OFFICE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ArtsClassify = api;

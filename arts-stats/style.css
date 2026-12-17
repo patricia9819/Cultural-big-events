@@ -281,3 +281,5 @@ main.layout { max-width: 1560px; display: grid; grid-template-columns: 330px min
 .side.py .btn.soft:hover { background: #ddece8; }
 .topbar .guide-link{grid-area:guide;justify-self:end;font-size:13px;padding:4px 12px;border-radius:999px;background:#EDF3F8;color:#597B9F;text-decoration:none;white-space:nowrap}
 .topbar .guide-link:hover{background:#DCE7F1}
+.side .subhead { margin: 18px 0 6px; padding-top: 14px; border-top: 1px dashed var(--line); font-weight: bold; font-size: 15px; }
+.btn.soft.danger { color: #B5473F; }

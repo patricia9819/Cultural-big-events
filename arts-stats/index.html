@@ -64,7 +64,7 @@
 
     <!-- 新增統計單位 -->
     <section class="side pu" id="unitsPanel">
-      <div class="shead"><span class="sicon"><svg class="ic"><use href="#i-building"/></svg></span><div><h2>新增統計單位</h2><small>自訂分類</small></div></div>
+      <div class="shead"><span class="sicon"><svg class="ic"><use href="#i-building"/></svg></span><div><h2>統計單位</h2><small>新增／刪減</small></div></div>
       <div class="pbody">
         <p class="muted">申報人員含有關鍵字的活動，會歸到這個單位，並出現在所屬群組的表格裡。</p>
         <div class="form one">
@@ -80,6 +80,19 @@
         </div>
         <button class="btn soft block" id="btnAddUnit"><svg class="ic"><use href="#i-check"/></svg>新增單位</button>
         <ul class="unitlist" id="unitList"></ul>
+        <div class="subhead">刪減統計單位</div>
+        <p class="muted">不再列出的單位（例如已裁撤、合併），它的活動會改算到「其他」，總數不變。</p>
+        <div class="form one">
+          <label>群組<select id="delGroup">
+            <option value="culture">文化局+文資處+市美館</option>
+            <option value="library" selected>市立圖書館</option>
+            <option value="agency">一級機關</option>
+            <option value="district">區公所</option>
+          </select></label>
+          <label>單位<select id="delUnit"></select></label>
+        </div>
+        <button class="btn soft block danger" id="btnDelUnit"><svg class="ic"><use href="#i-trash"/></svg>刪減單位</button>
+        <ul class="unitlist" id="hiddenList"></ul>
       </div>
     </section>
   </aside>

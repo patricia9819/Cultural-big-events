@@ -26,6 +26,7 @@
       returns: null,       // 退回清單只留在這次開啟的頁面，不存檔
       history: {},
       customUnits: [],     // 新增的統計單位：[{ name, group, keywords:[] }]         // 以前年度：{ 西元年: { fileName, used, byRep:{申報人員:{日序:筆數}} } }
+      hiddenUnits: [],     // 刪減的統計單位名稱（活動改算到「其他」）
       retTitle: '',
       retMax: 0
     };
@@ -36,12 +37,14 @@
       var saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
       if (saved) {
         s.settings = Object.assign(s.settings, saved.settings || {});
+        s.settings.made = todayRoc();   // 製表日期一律預設為打開網頁的這天
         // 舊版算法留下的數字（例如把「退回(已鎖定)」算成退回）不再沿用，要重新載入原始資料
         if (saved.current && (saved.current.source !== 'raw' || saved.current.calc === CALC_VERSION)) s.current = saved.current;
         if (saved.baseline) s.baseline = saved.baseline;
         if (saved.mapping) s.mapping = saved.mapping;
         if (saved.history) s.history = saved.history;
         if (saved.customUnits) s.customUnits = saved.customUnits;
+        if (saved.hiddenUnits) s.hiddenUnits = saved.hiddenUnits;
         if (saved.retTitle) s.retTitle = saved.retTitle;
         if (saved.retMax) s.retMax = saved.retMax;
         // 舊名稱改成新名稱（例如 東勢分館 → 東勢許良宇圖書館）
@@ -1076,7 +1079,17 @@
   }
 
   // ── 新增統計單位 ───────────────────────────────────────
-  function applyUnits() { C.setExtraUnits(state.customUnits); }
+  function applyUnits() { C.setHiddenUnits([]); C.setExtraUnits(state.customUnits); C.setHiddenUnits(state.hiddenUnits || []); }
+  var DEL_GROUPS = ['culture', 'library', 'agency', 'district'];
+  function renderDelUnits() {
+    var g = $('delGroup').value || 'library';
+    $('delUnit').innerHTML = C.GROUPS[g].units.map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
+    var hid = state.hiddenUnits || [];
+    $('hiddenList').innerHTML = hid.length ? hid.map(function (n, i) {
+      return '<li><div><b>' + esc(n) + '</b><small>已刪減，活動改算到「其他」</small></div>' +
+        '<button class="link" data-restore-unit="' + i + '">恢復</button></li>';
+    }).join('') : '<li class="muted">沒有刪減的單位</li>';
+  }
   function renderUnits() {
     var list = state.customUnits || [];
     var counts = {};
@@ -1086,6 +1099,7 @@
         (rawCurrent ? '｜今年 ' + (counts[u.name] || 0) + ' 筆' : '') + '</small></div>' +
         '<button class="link danger" data-del-unit="' + i + '">刪除</button></li>';
     }).join('') : '<li class="muted">還沒有新增的單位</li>';
+    renderDelUnits();
   }
 
   // ── 以前年度資料 ───────────────────────────────────────
@@ -1316,8 +1330,25 @@
       applyUnits(); recomputeFromRaw(); refreshAll();
     });
 
+    $('delGroup').onchange = renderDelUnits;
+    $('btnDelUnit').onclick = function () {
+      var n = $('delUnit').value;
+      if (!n) return;
+      if (!confirm('要刪減「' + n + '」嗎？\n報表不再列出這個單位，它的活動會改算到「其他」。之後可以按「恢復」。')) return;
+      var custom = (state.customUnits || []).filter(function (u) { return u.name === n; });
+      if (custom.length) state.customUnits = state.customUnits.filter(function (u) { return u.name !== n; });
+      else { state.hiddenUnits = (state.hiddenUnits || []).concat([n]); }
+      applyUnits(); recomputeFromRaw(); refreshAll();
+    };
+    $('hiddenList').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-restore-unit]');
+      if (!b) return;
+      state.hiddenUnits.splice(+b.dataset.restoreUnit, 1);
+      applyUnits(); recomputeFromRaw(); refreshAll();
+    });
+
     $('btnExportBaseline').onclick = function () {
-      download(new Blob([JSON.stringify({ history: state.history, mapping: state.mapping, customUnits: state.customUnits }, null, 2)], { type: 'application/json' }),
+      download(new Blob([JSON.stringify({ history: state.history, mapping: state.mapping, customUnits: state.customUnits, hiddenUnits: state.hiddenUnits }, null, 2)], { type: 'application/json' }),
         '藝文網年度資料.json');
     };
     $('fileBaselineJson').onchange = function (e) {
@@ -1328,7 +1359,9 @@
         if (!o.history) throw new Error('格式不對（要用「匯出年度資料」產生的檔案）');
         Object.keys(o.history).forEach(function (y) { state.history[y] = o.history[y]; });
         if (o.mapping) state.mapping = Object.assign(state.mapping, o.mapping);
-        if (o.customUnits) { state.customUnits = o.customUnits; applyUnits(); }
+        if (o.customUnits) state.customUnits = o.customUnits;
+        if (o.hiddenUnits) state.hiddenUnits = o.hiddenUnits;
+        applyUnits();
         recomputeFromRaw(); refreshAll();
       }).catch(function (err) { alert('匯入失敗：' + err.message); });
     };
