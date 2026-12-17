@@ -465,10 +465,10 @@
 
     // 表1
     models.push({
-      id: 't1', sheet: '1 總覽', cls: 't1', joinNext: true, title: '【表1】' + y + '年度至' + L.month + '月底臺中市藝文活動統計表', date: sub,
+      id: 't1', sheet: '1 總覽', cls: 't1', joinNext: true, title: '【表1】' + y + '年度至' + L.month + '月底臺中市藝文活動統計表', date: '',
       head: [[T('本市'), T(M + '新增通過'), T(y + '年度累計通過'), T(prev + '年度活動總數'), T('去年全年達成比例'), T(nextY + '年度預報累計')]],
       body: [[T('臺中', 'name c'), N(all.pass, 'c'), N(all.cum), N(all.total), P(all.cum, all.total, 1), hasNext ? N(all.next) : T('-')]],
-      notes: ['註：篩選時間' + L.start + '起至' + L.cutoff]
+      notes: ['註：' + sub]
     });
     // 表2
     var b2 = [];
@@ -479,18 +479,18 @@
     ['reporter', 'other'].forEach(function (g, i) { b2.push(g2(i + 5, C.GROUPS[g].title, gs[g])); });
     b2.push(markRow([T('合計', 'label', { cs: 2 })].concat(g2('', '', all).slice(2)), 'total'));
     models.push({
-      id: 't2', sheet: '表2', title: '【表2】' + y + '年度臺中市藝文網活動統計表', center: true, date: sub,
+      id: 't2', sheet: '表2', title: '【表2】' + y + '年度臺中市藝文網活動統計表', center: true, date: '',
       head: [[T('序號'), T('機關'), T('申報數量'), T('退回'), T('待審核'), T('通過', 'pass'), T(y + '年累計'), T(prev + '年全年'), T('全年比')]],
       body: b2, notes: [{ t: '註：因文化部通訊員提供資料具時間落差，故本表係提供本府機關參考，非最終數據', c: 'pink' }]
     });
     // 表2-1
     var b21 = unitRows('culture', false);
     b21.push(totalRow('總計', gs.culture, false));
-    models.push({ id: 't21', sheet: '2-1 文化局各單位', title: '【表2-1】' + y + '年度文化局各單位(含文資處、中美館)藝文網活動統計表', date: sub, head: head(['機關']), body: b21, notes: [] });
+    models.push({ id: 't21', sheet: '2-1 文化局各單位', title: '【表2-1】' + y + '年度文化局各單位藝文網活動統計表', date: '', head: head(['機關']), body: b21, notes: [] });
     // 表2-2
     var b22 = unitRows('library', true);
     b22.push(totalRow('總計', gs.library, true));
-    models.push({ id: 't22', sheet: '2-2 市立圖書館', title: '【表2-2】' + y + '年度市立圖書館藝文網活動統計表', date: sub, head: head(['序號', '圖書館']), body: b22,
+    models.push({ id: 't22', sheet: '2-2 市立圖書館', title: '【表2-2】' + y + '年度市立圖書館藝文網活動統計表', date: '', head: head(['序號', '圖書館']), body: b22,
       notes: ['註：豐原/南嵩分館、大里/大新/德芳分館合併計算；坪林、太平分館' + prev + '年全年合併計算'] });
     // 表2-3
     var b23 = unitRows('agency', true), n = b23.length;
@@ -501,14 +501,14 @@
     var cl = combine([gs.culture, gs.library]);
     b23.push(grow(n + 4, '文化局及市圖小計', cl, 'sub'));
     b23.push(totalRow('總計（含文化局及市圖）', combine([gs.agency, gs.culture, gs.library]), true, 'total orange'));
-    models.push({ id: 't23', sheet: '2-3 一級機關', title: '【表2-3】' + y + '年度一級機關藝文網活動統計表', date: sub, head: head(['序號', '機關']), body: b23, notes: [] });
+    models.push({ id: 't23', sheet: '2-3 一級機關', title: '【表2-3】' + y + '年度一級機關藝文網活動統計表', date: '', head: head(['序號', '機關']), body: b23, notes: [] });
     // 表2-4
     var b24 = unitRows('district', true);
     b24.push(totalRow('總計', gs.district, true));
-    models.push({ id: 't24', sheet: '2-4 區公所', title: '【表2-4】' + y + '年度區公所藝文網活動統計表', date: sub, head: head(['序號', '區公所']), body: b24, notes: [] });
+    models.push({ id: 't24', sheet: '2-4 區公所', title: '【表2-4】' + y + '年度區公所藝文網活動統計表', date: '', head: head(['序號', '區公所']), body: b24, notes: [] });
     // 表2-5
     var b25 = [[T('通訊員', 'name')].concat(cells(gs.reporter, gs.reporter.total)), [T('其他', 'name')].concat(cells(gs.other, gs.other.total))];
-    models.push({ id: 't25', sheet: '2-5 其他', title: '【表2-5】' + y + '年度通訊員及其他藝文網活動統計表', date: sub, head: head(['申報類別']), body: b25, notes: [] });
+    models.push({ id: 't25', sheet: '2-5 其他', title: '【表2-5】' + y + '年度通訊員及其他藝文網活動統計表', date: '', head: head(['申報類別']), body: b25, notes: [] });
     return models;
   }
 
@@ -555,7 +555,7 @@
     var formal = state.settings.format !== 'meeting';
     function inner(m) {
       return '<div class="block" id="' + m.id + '"><h3 class="' + (m.center ? 'center' : '') + '">' + esc(m.title) + '</h3>' +
-        '<div class="date">' + esc(m.date) + '</div>' +
+        (m.date ? '<div class="date">' + esc(m.date) + '</div>' : '') +
         '<table class="rt ' + (m.cls || '') + '"><thead>' +
         m.head.map(function (r) { return '<tr>' + r.map(function (c) { return cellHtml('th', c); }).join('') + '</tr>'; }).join('') +
         '</thead><tbody>' +
