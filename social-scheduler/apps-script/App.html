@@ -91,7 +91,7 @@
       var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) {
         reject(e && e.message ? e : new Error(String(e)));
       });
-      r[fn].apply(r, args);
+      r[fn].apply(r, [window.ACCESS_KEY || ''].concat(args)); // 個人網址的代碼，伺服器用來確認身分
     });
   }
   /** 所有寫入依序送出，避免同一則貼文版本號打架。 */

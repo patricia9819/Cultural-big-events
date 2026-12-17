@@ -1,17 +1,21 @@
 /**
- * 社群貼文排程 — Apps Script 網頁
+ * 小尖兵貼文排程 — Apps Script 網頁
  *
  * 部署前請把下面三個 ID 換成你們的試算表 ID
  * （試算表網址 https://docs.google.com/spreadsheets/d/這一段/edit）
  *
- * 權限完全由 Google 的共用設定決定：
- *   排程資料試算表：可以編輯的人 = 網頁上可以排程；只能檢視的人 = 網頁上只能看
- *   廣告資料試算表：打得開的人才看得到廣告金額
- *   提案試算表：可以編輯的人才能提案（20 人都設為編輯者）
+ * 誰能用、能做什麼，全部寫在「廣告資料」試算表的「成員」分頁：
+ *   每個人一列，執行「產生個人網址」後，每個人會拿到一條專屬網址。
+ *   網頁用部署者（你）的身分讀寫試算表，所以同事不用登入、不用授權，
+ *   三份試算表也不用共用給同事。
+ *
+ * 部署設定：執行身分「我」，誰可以存取「任何人」。
  */
 const SCHEDULE_SHEET_ID = '請貼上排程資料試算表的 ID';
 const ADS_SHEET_ID = '請貼上廣告資料試算表的 ID';
 const PROPOSAL_SHEET_ID = '請貼上提案試算表的 ID';
+// 網頁網址（部署作業裡複製的網址，結尾是 /exec）。用來產生每個人的個人網址。
+const WEB_APP_URL = '請貼上網頁網址';
 
 const POST_SHEET = '貼文';
 const UNIT_SHEET = '單位';
@@ -20,6 +24,8 @@ const SETTING_SHEET = '設定';
 const REVIEW_SHEET = '待確認';
 const AD_SHEET = '廣告';
 const PROPOSAL_SHEET = '提案';
+const MEMBER_SHEET = '成員';
+const MEMBER_FIELDS = ['姓名', '權限', '看廣告', '可提案', '啟用', '金鑰', '個人網址', '備註'];
 
 const POST_FIELDS = ['ID', '日期', '單位', '標題', '平台', '狀態', '系列', '備註', '負責人', '原字色', '來源',
   '建立者', '更新者', '更新時間', '版本', '排序'];
@@ -34,19 +40,21 @@ const HOLIDAY_SOURCE = '人事行政總處';
 
 // ------------------------------------------------------------------ 網頁入口
 
-function doGet() {
-  const access = getAccess_();
+function doGet(e) {
+  const key = String((e && e.parameter && e.parameter.k) || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 64);
+  const access = getAccess_(key);
   if (!access.canView) {
     return HtmlService.createHtmlOutput(
       '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-      '<div style="font-family:sans-serif;max-width:520px;margin:80px auto;padding:0 24px;line-height:1.7">' +
-      '<h2>沒有權限</h2><p>你目前登入的帳號（' + escapeHtml_(access.email || '未知') + '）' +
-      '還沒有被加入「小尖兵貼文排程」。請聯絡管理者把這個帳號加入試算表的共用名單。</p>' +
-      (access.error ? '<p style="color:#6B7A8D;font-size:13px">Google 回覆的原因：' + escapeHtml_(access.error) + '</p>' : '') +
-      '</div>')
+      '<div style="font-family:sans-serif;max-width:520px;margin:80px auto;padding:0 24px;line-height:1.7;color:#34465D">' +
+      '<h2>請使用你的個人網址</h2><p>' +
+      (key ? '這條網址已經失效或被停用。' : '這個網址沒有帶個人代碼。') +
+      '請向管理者索取你的個人網址（網址最後會有 <code>?k=</code> 加一串英數字）。</p></div>')
       .setTitle('小尖兵貼文排程');
   }
-  return HtmlService.createTemplateFromFile('Index').evaluate()
+  const t = HtmlService.createTemplateFromFile('Index');
+  t.accessKey = key;
+  return t.evaluate()
     .setTitle('小尖兵貼文排程')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
@@ -57,46 +65,87 @@ function include(name) {
 
 // ------------------------------------------------------------------ 權限
 
-function getAccess_() {
-  const email = Session.getActiveUser().getEmail();
-  const out = { email: email, canView: false, canEdit: false, canSeeAds: false, canPropose: false };
-  let ss;
-  try {
-    ss = SpreadsheetApp.openById(SCHEDULE_SHEET_ID);
+/**
+ * 依個人網址的代碼查「成員」分頁，決定這個人能做什麼。
+ * 沒帶代碼、但打開網頁的就是部署者本人時，給完整權限（方便你自己直接用部署網址）。
+ */
+function getAccess_(key) {
+  const out = { email: '', canView: false, canEdit: false, canSeeAds: false, canPropose: false };
+  key = String(key || '');
+  if (key) {
+    const m = readMembers_().filter(function (r) { return r.key === key; })[0];
+    if (!m || !m.active) return out;
+    out.email = m.name;
     out.canView = true;
-  } catch (e) {
-    out.error = String(e && e.message || e); // 顯示在「沒有權限」頁，方便查原因
+    out.canEdit = m.role === '編輯者';
+    out.canSeeAds = out.canEdit && m.ads;
+    out.canPropose = out.canEdit || m.propose;
     return out;
   }
-  out.canEdit = canEditFile_(ss);
-  try {
-    SpreadsheetApp.openById(ADS_SHEET_ID).getId();
-    out.canSeeAds = true;
-  } catch (e) {
-    out.canSeeAds = false;
-  }
-  try {
-    out.canPropose = canEditFile_(SpreadsheetApp.openById(PROPOSAL_SHEET_ID));
-  } catch (e) {
-    out.canPropose = false;
+  let me = '', owner = '';
+  try { me = Session.getActiveUser().getEmail(); owner = Session.getEffectiveUser().getEmail(); } catch (e) { /* 匿名訪客 */ }
+  if (me && me === owner) {
+    out.email = me;
+    out.canView = out.canEdit = out.canSeeAds = out.canPropose = true;
   }
   return out;
 }
 
-function canEditFile_(ss) {
-  try {
-    ss.getEditors(); // 沒有編輯權限的人呼叫會出錯
-    return true;
-  } catch (e) {
-    return false;
+let membersCache_ = null;
+function readMembers_() {
+  if (membersCache_) return membersCache_;
+  const sheet = SpreadsheetApp.openById(ADS_SHEET_ID).getSheetByName(MEMBER_SHEET);
+  if (!sheet) return (membersCache_ = []);
+  const yes = function (v) { return v === true || /^(是|v|V|✓|✔|y|Y|yes|TRUE|true)$/.test(String(v).trim()); };
+  membersCache_ = readTable_(sheet).rows.filter(function (r) { return String(r['姓名']).trim() && String(r['金鑰']).trim(); })
+    .map(function (r) {
+      return { name: String(r['姓名']).trim(), key: String(r['金鑰']).trim(), role: String(r['權限']).trim() === '編輯者' ? '編輯者' : '檢視者',
+        ads: yes(r['看廣告']), propose: yes(r['可提案']), active: String(r['啟用'] || '是').trim() !== '否' };
+    });
+  return membersCache_;
+}
+
+/** 手動執行：建立「成員」分頁（如果還沒有），幫還沒有金鑰的人產生金鑰和個人網址。 */
+function 產生個人網址() {
+  const ss = SpreadsheetApp.openById(ADS_SHEET_ID);
+  let sheet = ss.getSheetByName(MEMBER_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(MEMBER_SHEET);
+    sheet.getRange(1, 1, 2, MEMBER_FIELDS.length).setValues([MEMBER_FIELDS,
+      ['（範例）王小明', '檢視者', '否', '是', '是', '', '', '權限填「編輯者」或「檢視者」；看廣告、可提案、啟用填「是」或「否」']]);
+    sheet.setFrozenRows(1);
   }
+  ensureColumns_(sheet, MEMBER_FIELDS);
+  let base = String(WEB_APP_URL || '').trim();
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(base)) {
+    const svc = ScriptApp.getService().getUrl() || '';
+    if (/\/exec$/.test(svc)) base = svc;
+    else throw new Error('請先在 Code.gs 最上面的 WEB_APP_URL 貼上網頁網址（部署作業裡複製的、結尾是 /exec 的網址）');
+  }
+  const table = readTable_(sheet);
+  const used = {};
+  table.rows.forEach(function (r) { if (r['金鑰']) used[String(r['金鑰'])] = 1; });
+  let made = 0;
+  table.rows.forEach(function (r, i) {
+    if (!String(r['姓名']).trim()) return;
+    let k = String(r['金鑰'] || '').trim();
+    if (!k) {
+      do { k = Utilities.getUuid().replace(/-/g, ''); } while (used[k]);
+      used[k] = 1;
+      r['金鑰'] = k;
+      made++;
+    }
+    r['個人網址'] = base + '?k=' + k;
+    writeRow_(sheet, i + 2, table.col, r);
+  });
+  return '產生 ' + made + ' 個新的個人網址，請到「成員」分頁複製給每個人';
 }
 
 // ------------------------------------------------------------------ 給網頁呼叫的函式：讀取
 
 /** 第一次載入：使用者權限、單位、設定、節慶檔期。 */
-function getBootstrap() {
-  const access = getAccess_();
+function getBootstrap(key) {
+  const access = getAccess_(key);
   if (!access.canView) throw new Error('沒有權限');
   const ss = SpreadsheetApp.openById(SCHEDULE_SHEET_ID);
   const units = readTable_(ss.getSheetByName(UNIT_SHEET)).rows
@@ -128,8 +177,8 @@ function getBootstrap() {
 }
 
 /** 取得某一年的貼文和提案。看得到廣告的人會一起拿到廣告欄位。 */
-function getYear(year) {
-  const access = getAccess_();
+function getYear(key, year) {
+  const access = getAccess_(key);
   if (!access.canView) throw new Error('沒有權限');
   const prefix = String(year);
   const posts = readPosts_().filter(function (p) { return p['日期'].slice(0, 4) === prefix; });
@@ -137,8 +186,8 @@ function getYear(year) {
 }
 
 /** 跨年度搜尋標題、備註、系列。最多回傳 300 則。 */
-function searchPosts(query) {
-  const access = getAccess_();
+function searchPosts(key, query) {
+  const access = getAccess_(key);
   if (!access.canView) throw new Error('沒有權限');
   const q = String(query || '').trim().toLowerCase();
   if (!q) return [];
@@ -156,8 +205,8 @@ function searchPosts(query) {
  * post.ID 空白 = 新增。post.版本 要和試算表裡一樣，不一樣代表別人剛改過，會回傳 conflict。
  * post.ad 有給、而且使用者看得到廣告時，會一起更新廣告資料（只改有給的欄位）。
  */
-function savePost(post) {
-  const access = getAccess_();
+function savePost(key, post) {
+  const access = getAccess_(key);
   if (!access.canEdit) throw new Error('你只有檢視權限，不能修改');
   validatePost_(post, !post['ID']);
   return withLock_(function () {
@@ -169,8 +218,8 @@ function savePost(post) {
 }
 
 /** 拖拉排序：一次改好幾則的日期和順序。items = [{ID, 版本, 日期, 排序}] */
-function reorderPosts(items) {
-  const access = getAccess_();
+function reorderPosts(key, items) {
+  const access = getAccess_(key);
   if (!access.canEdit) throw new Error('你只有檢視權限，不能修改');
   if (!Array.isArray(items) || !items.length) return { posts: [] };
   items.forEach(function (it) { validateDate_(it['日期']); });
@@ -202,8 +251,8 @@ function reorderPosts(items) {
 }
 
 /** 刪除一則貼文（連同廣告資料）。 */
-function deletePost(id, version) {
-  const access = getAccess_();
+function deletePost(key, id, version) {
+  const access = getAccess_(key);
   if (!access.canEdit) throw new Error('你只有檢視權限，不能刪除');
   return withLock_(function () {
     const sheet = postSheet_();
@@ -228,8 +277,8 @@ function deletePost(id, version) {
 // ------------------------------------------------------------------ 給網頁呼叫的函式：提案
 
 /** 新增提案（可以提案的人都能用）。 */
-function createProposal(p) {
-  const access = getAccess_();
+function createProposal(key, p) {
+  const access = getAccess_(key);
   if (!access.canPropose) throw new Error('你沒有提案的權限');
   validateDate_(p['希望日期']);
   if (!String(p['標題'] || '').trim()) throw new Error('請填標題');
@@ -251,8 +300,8 @@ function createProposal(p) {
 }
 
 /** 修改自己還沒被處理的提案。 */
-function updateProposal(p) {
-  const access = getAccess_();
+function updateProposal(key, p) {
+  const access = getAccess_(key);
   if (!access.canPropose) throw new Error('你沒有提案的權限');
   if (p['希望日期'] != null) validateDate_(p['希望日期']);
   return withLock_(function () {
@@ -269,8 +318,8 @@ function updateProposal(p) {
 }
 
 /** 撤回自己的提案（直接刪除）。 */
-function withdrawProposal(id) {
-  const access = getAccess_();
+function withdrawProposal(key, id) {
+  const access = getAccess_(key);
   return withLock_(function () {
     const found = findProposal_(id);
     if (found.proposal['提案人'] !== access.email) throw new Error('只能撤回自己的提案');
@@ -281,8 +330,8 @@ function withdrawProposal(id) {
 }
 
 /** 編輯者採用提案：用 post 的內容（可以先調整）建立正式貼文。 */
-function acceptProposal(id, version, post) {
-  const access = getAccess_();
+function acceptProposal(key, id, version, post) {
+  const access = getAccess_(key);
   if (!access.canEdit) throw new Error('只有編輯者可以採用提案');
   validatePost_(post, true);
   return withLock_(function () {
@@ -304,8 +353,8 @@ function acceptProposal(id, version, post) {
 }
 
 /** 編輯者退回提案。 */
-function rejectProposal(id, version, reason) {
-  const access = getAccess_();
+function rejectProposal(key, id, version, reason) {
+  const access = getAccess_(key);
   if (!access.canEdit) throw new Error('只有編輯者可以退回提案');
   return withLock_(function () {
     const found = findProposal_(id);
