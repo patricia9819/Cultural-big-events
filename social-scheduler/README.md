@@ -1,6 +1,6 @@
 # 小尖兵貼文排程網頁
 
-用 Google 試算表存資料、Google Apps Script 做網頁。每個人用自己的個人網址打開，不用登入。
+用 Google 試算表存資料、Google Apps Script 做網頁。同事打開網址就能用，不用登入。
 
 - `apps-script/`：網頁程式（貼到 Apps Script）
 - `migrate/convert.py`：把舊的排程表 Excel 轉成新格式
