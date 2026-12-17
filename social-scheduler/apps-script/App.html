@@ -149,17 +149,17 @@
     S.loading[y] = run('getYear', y).then(function (data) {
       S.cache[y] = data;
       S.revs[y] = data.rev;
-      mergeHolidays(y, data.holidays);
+      mergeEvents(y, data.events);
       delete S.loading[y];
       return data;
     }, function (e) { delete S.loading[y]; throw e; });
     return S.loading[y];
   }
-  /** 伺服器回傳某一年的國定假日（會自動去人事行政總處抓），換掉畫面上同一年的舊資料。 */
-  function mergeHolidays(y, hols) {
-    if (!Array.isArray(hols)) return;
-    var pre = String(y);
-    S.boot.events = S.boot.events.filter(function (e) { return !(e.type === '國定假日' && e.start.slice(0, 4) === pre); }).concat(hols);
+  /** 伺服器回傳跟某一年有重疊的節慶、檔期、國定假日（國定假日會自動去人事行政總處抓），換掉畫面上同一年的舊資料。 */
+  function mergeEvents(y, evs) {
+    if (!Array.isArray(evs)) return;
+    var a = y + '-01-01', b = y + '-12-31';
+    S.boot.events = S.boot.events.filter(function (e) { return !(e.start <= b && e.end >= a); }).concat(evs);
   }
 
   // ---------------------------------------------------------------- 即時同步
@@ -168,7 +168,7 @@
   var LIVE_MS = 4000, FULL_MS = 60000;
   function busy() {
     var a = document.activeElement;
-    if (S.drag || popState || S.inflight > 0 || $('editor').open || $('nameDlg').open) return true;
+    if (S.drag || popState || S.inflight > 0 || $('editor').open || $('nameDlg').open || $('evDlg').open) return true;
     return !!(a && $('view').contains(a) && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || (a.tagName === 'INPUT' && /^(text|number|search|date)$/.test(a.type))));
   }
   function startLive() {
@@ -191,7 +191,7 @@
     var old = S.cache[y];
     S.revs[y] = data.rev;
     var oldHol = JSON.stringify(S.boot.events);
-    mergeHolidays(y, data.holidays);
+    mergeEvents(y, data.events);
     if (old && JSON.stringify([old.posts, old.proposals]) === JSON.stringify([data.posts, data.proposals]) &&
       oldHol === JSON.stringify(S.boot.events)) return;
     if (old) {
@@ -458,8 +458,62 @@
     var fest = evs.filter(function (e) { return e.type === '節慶'; }).map(function (e) { return e.name.replace(/\n/g, '、'); });
     var spans = evs.filter(function (e) { return e.type !== '國定假日' && e.type !== '節慶'; });
     if (nat.length) add(cHol, h('span', { class: 'hol-n' }, nat.join('、')));
-    if (fest.length) add(cHol, h('span', { class: 'hol-f' }, fest.join('、')));
-    spans.forEach(function (e) { add(cHol, h('span', { class: 'evt', title: e.name }, e.name)); });
+    var festEv = evs.filter(function (e) { return e.type === '節慶'; });
+    if (!u.canEdit || S.search) {
+      if (fest.length) add(cHol, h('span', { class: 'hol-f' }, fest.join('、')));
+      spans.forEach(function (e) { add(cHol, h('span', { class: 'evt', title: e.name }, e.name)); });
+      return;
+    }
+    // 編輯者：點節日或活動可以修改，滑過去會出現「＋ 節日／活動」
+    if (festEv.length) add(cHol, h('span', { class: 'hol-f' }, festEv.map(function (e, i) {
+      return [i ? '、' : null, h('button', { class: 'ev-btn', type: 'button', title: '修改「' + e.name + '」', onclick: function () { openEvent(e); } },
+        e.name.replace(/\n/g, '、'))];
+    })));
+    spans.forEach(function (e) {
+      add(cHol, h('button', { class: 'evt ev-btn', type: 'button', title: '修改「' + e.name + '」', onclick: function () { openEvent(e); } }, e.name));
+    });
+    add(cHol, h('button', { class: 'ev-add', type: 'button', 'aria-label': r.date + ' 新增節日或活動', onclick: function () { openEvent(null, r.date); } }, '＋ 節日／活動'));
+  }
+
+  // ---------------------------------------------------------------- 節日、活動（編輯者自己加的）
+  function openEvent(ev, date) {
+    var d = $('evDlg');
+    S.evOrig = ev;
+    $('evTitle').textContent = ev ? '修改節日／活動' : '新增節日／活動';
+    $('evName').value = ev ? ev.name : '';
+    $('evStart').value = ev ? ev.start : date;
+    $('evEnd').value = ev ? ev.end : date;
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=evType]'), function (r) { r.checked = r.value === (ev ? ev.type : '節慶'); });
+    $('evDelete').hidden = !ev;
+    $('evMsg').hidden = true;
+    d.showModal();
+    $('evName').focus();
+  }
+  function evSubmit(e) {
+    e.preventDefault();
+    var t = document.querySelector('input[name=evType]:checked');
+    var ev = { name: $('evName').value.trim(), start: $('evStart').value, end: $('evEnd').value || $('evStart').value, type: t ? t.value : '節慶' };
+    var msg = !ev.name ? '請輸入名稱' : !ev.start ? '請選開始日期' : ev.end < ev.start ? '結束日期不能早於開始日期' : '';
+    if (msg) { $('evMsg').textContent = msg; $('evMsg').hidden = false; return; }
+    var orig = S.evOrig;
+    $('evSave').disabled = true;
+    run('saveEvent', ev, orig).then(function (res) {
+      S.boot.events = res.events;
+      $('evDlg').close();
+      renderKeepScroll();
+      toast(orig ? '已修改' : '已新增「' + ev.name + '」');
+    }, function (err) { $('evMsg').textContent = err.message; $('evMsg').hidden = false; })
+      .then(function () { $('evSave').disabled = false; });
+  }
+  function evDelete() {
+    var orig = S.evOrig;
+    if (!orig || !confirm('要刪除「' + orig.name + '」嗎？')) return;
+    run('deleteEvent', orig).then(function (res) {
+      S.boot.events = res.events;
+      $('evDlg').close();
+      renderKeepScroll();
+      toast('已刪除');
+    }, function (err) { $('evMsg').textContent = err.message; $('evMsg').hidden = false; });
   }
 
   function grow(t) {
@@ -940,7 +994,10 @@
           h('span', { class: 'day-n' }, inMonth ? d.getDate() : (d.getMonth() + 1) + '/' + d.getDate()),
           holText ? h('span', { class: 'hol' + (nat.length ? '' : ' f'), title: nat.concat(fest).map(function (e) { return e.name; }).join('、') },
             holText.length > 7 ? holText.slice(0, 7) + '…' : holText) : null),
-        spans.map(function (e) { return h('div', { class: 'evt', title: e.name }, e.name); }),
+        spans.map(function (e) {
+          return S.boot.user.canEdit ? h('button', { class: 'evt ev-btn', type: 'button', title: '修改「' + e.name + '」', onclick: function () { openEvent(e); } }, e.name)
+            : h('div', { class: 'evt', title: e.name }, e.name);
+        }),
         (byDay[key] || []).map(function (p) { return calChip(p, false); }),
         (propDay[key] || []).map(function (r) { return calChip(r, true); }));
       rows[rows.length - 1].appendChild(cell);
@@ -1502,6 +1559,9 @@
     $('newProposal').onclick = function () { openNewProposal(); };
     $('edForm').addEventListener('submit', submitDialog);
     $('edCancel').onclick = function () { $('editor').close(); };
+    $('evForm').addEventListener('submit', evSubmit);
+    $('evCancel').onclick = function () { $('evDlg').close(); };
+    $('evDelete').onclick = evDelete;
     $('edClose').onclick = function () { $('editor').close(); };
     $('edDelete').onclick = deleteFromDialog;
     $('edReject').onclick = function () { rejectProp(S.dlg.data); };

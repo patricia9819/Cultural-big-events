@@ -133,6 +133,25 @@ input[type=checkbox]{accent-color:var(--accent)}
 .hol-n{color:var(--hol);font-weight:700}
 .hol-f{color:var(--muted)}
 .evt{padding:1px 6px;border-radius:4px;background:#F5E8C9;color:#826224;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ev-btn{all:unset;cursor:pointer;border-radius:3px}
+.ev-btn.evt{padding:1px 6px;border-radius:4px;box-sizing:border-box;background:#F5E8C9;color:#826224;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ev-btn:hover{text-decoration:underline;text-underline-offset:2px}
+.ev-btn:focus-visible,.ev-add:focus-visible{outline:2px solid var(--accent)}
+.c-hol{position:relative}
+.ev-add{all:unset;cursor:pointer;position:absolute;right:6px;bottom:4px;font-size:11px;line-height:1.5;color:var(--accent);background:rgba(255,255,255,.92);opacity:0;padding:0 5px;border-radius:4px;white-space:nowrap}
+.row:hover .ev-add,.ev-add:focus-visible{opacity:1}
+.ev-add:hover{background:#E6F0F0}
+.ev-dlg{width:min(440px,calc(100vw - 24px))}
+.ev-dlg form{padding:22px 24px 18px;display:flex;flex-direction:column;gap:12px}
+.ev-dlg h2{margin:0;font-size:18px}
+.ev-dlg label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.ev-dlg input[type=text],.ev-dlg input[type=date]{font:inherit;color:var(--ink);padding:8px 10px;border:1px solid var(--tab);border-radius:8px}
+.ev-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ev-type{border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:6px;margin:0}
+.ev-type label{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
+.ev-dlg .k{margin:0}
+.ev-dlg .ed-foot{padding:4px 0 0;border:0}
+@media (hover:none){.ev-add{opacity:1}}
 .add-day{all:unset;cursor:pointer;width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);font-weight:700;flex:none}
 .add-day:hover{background:#E8EDF2;color:var(--ink)}
 .add-day:focus-visible{outline:2px solid var(--accent)}

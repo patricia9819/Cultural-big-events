@@ -98,6 +98,29 @@
   </form>
 </dialog>
 
+<dialog id="evDlg" class="ev-dlg" aria-labelledby="evTitle">
+  <form id="evForm" method="dialog">
+    <h2 id="evTitle">新增節日／活動</h2>
+    <div id="evMsg" class="ed-msg" hidden></div>
+    <label>名稱<input type="text" id="evName" maxlength="60" placeholder="例如：臺中爵士音樂節" required></label>
+    <div class="ev-dates">
+      <label>開始<input type="date" id="evStart" required></label>
+      <label>結束<input type="date" id="evEnd"></label>
+    </div>
+    <fieldset class="ev-type"><legend>顯示方式</legend>
+      <label><input type="radio" name="evType" value="節慶" checked> <span class="hol-f">節日（灰字）</span></label>
+      <label><input type="radio" name="evType" value="檔期"> <span class="evt">重大活動、檔期（黃底標籤）</span></label>
+    </fieldset>
+    <p class="k">好幾天的活動（例如音樂節），在範圍內的每一天都會顯示。國定假日由人事行政總處自動同步，不用自己加。</p>
+    <div class="ed-foot">
+      <button type="button" class="btn danger" id="evDelete" hidden>刪除</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="evCancel">取消</button>
+      <button type="submit" class="btn primary" id="evSave">儲存</button>
+    </div>
+  </form>
+</dialog>
+
 <div id="toast" class="toast" role="status" hidden></div>
 <script>window.ACCESS_KEY = <?!= JSON.stringify(accessKey || '') ?>;</script>
 <?!= include('App'); ?>

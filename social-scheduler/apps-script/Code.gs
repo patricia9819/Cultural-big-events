@@ -123,9 +123,7 @@ function getBootstrap(key) {
     });
   const settings = {};
   readTable_(ss.getSheetByName(SETTING_SHEET)).rows.forEach(function (r) { settings[r['項目']] = r['值']; });
-  const events = readTable_(ss.getSheetByName(EVENT_SHEET)).rows.map(function (e) {
-    return { start: toDateStr_(e['開始']), end: toDateStr_(e['結束'] || e['開始']), name: String(e['名稱']), type: String(e['類型'] || '') };
-  }).filter(function (e) { return e.start; });
+  const events = readEvents_();
   const reviewSheet = ss.getSheetByName(REVIEW_SHEET);
   const statuses = settings['狀態選項'] ? String(settings['狀態選項']).split(/[、,]/).map(function (s) { return s.trim(); }).filter(String) : DEFAULT_STATUSES;
   const adOptions = settings['廣告金額選項'] ? String(settings['廣告金額選項']).split(/[、,]/).map(Number).filter(function (n) { return n > 0; }) : [250, 500, 800, 1000];
@@ -149,9 +147,9 @@ function getYear(key, year) {
   if (!access.canView) throw new Error('沒有權限');
   const prefix = String(year);
   const rev = getRev_(); // 先記下版本，讀資料途中有人改的話，下一輪輪詢會再抓一次
-  const holidays = ensureHolidays_(Number(year));
+  ensureHolidays_(Number(year));
   const posts = readPosts_().filter(function (p) { return p['日期'].slice(0, 4) === prefix; });
-  return { posts: attachAds_(posts, access), proposals: readProposals_(access, prefix), holidays: holidays, rev: rev };
+  return { posts: attachAds_(posts, access), proposals: readProposals_(access, prefix), events: eventsOfYear_(Number(year)), rev: rev };
 }
 
 /** 即時同步：網頁每幾秒問一次，版本變了才重新抓整年的資料。 */
@@ -189,24 +187,92 @@ function setCachedProp_(k, v) {
 
 /** 某一年的國定假日。分頁裡還沒有這一年的資料時，自動去人事行政總處抓（失敗的話 6 小時內不再重試）。 */
 function ensureHolidays_(year) {
-  const read = function () {
-    return readTable_(SpreadsheetApp.openById(SCHEDULE_SHEET_ID).getSheetByName(EVENT_SHEET)).rows
-      .filter(function (e) { return String(e['類型']) === '國定假日' && toDateStr_(e['開始']).slice(0, 4) === String(year); })
-      .map(function (e) { return { start: toDateStr_(e['開始']), end: toDateStr_(e['結束'] || e['開始']), name: String(e['名稱']), type: '國定假日' }; });
-  };
-  let list = read();
   const now = new Date().getFullYear();
   const props = PropertiesService.getScriptProperties();
   // HOL_OK_年份：這一年已經用新版規則（排除補行上班）抓過，就不用再抓
-  if (year < 2017 || year > now + 1 || cachedProp_('HOL_OK_' + year)) return list;
+  if (year < 2017 || year > now + 1 || cachedProp_('HOL_OK_' + year)) return;
   const tried = Number(props.getProperty('HOL_TRY_' + year)) || 0;
-  if (Date.now() - tried < 6 * 3600 * 1000) return list;
+  if (Date.now() - tried < 6 * 3600 * 1000) return;
   props.setProperty('HOL_TRY_' + year, String(Date.now()));
   try {
     withLock_(function () { syncHolidays(year); });
-    list = read();
   } catch (e) { /* 還沒公布或暫時抓不到，下次再試 */ }
-  return list;
+}
+
+// ------------------------------------------------------------------ 節慶／台中重大活動
+
+const EVENT_TYPES = ['節慶', '檔期']; // 網頁上能新增的類型；「國定假日」由人事行政總處自動同步，不能在網頁上改
+
+function readEvents_() {
+  return readTable_(SpreadsheetApp.openById(SCHEDULE_SHEET_ID).getSheetByName(EVENT_SHEET)).rows.map(function (e) {
+    return { start: toDateStr_(e['開始']), end: toDateStr_(e['結束'] || e['開始']), name: String(e['名稱']), type: String(e['類型'] || '') };
+  }).filter(function (e) { return e.start; });
+}
+
+/** 跟某一年有重疊的節慶、檔期、國定假日（即時同步時一起更新）。 */
+function eventsOfYear_(year) {
+  const a = year + '-01-01', b = year + '-12-31';
+  return readEvents_().filter(function (e) { return e.start <= b && e.end >= a; });
+}
+
+function sameEvent_(row, ev) {
+  return toDateStr_(row['開始']) === ev.start && toDateStr_(row['結束'] || row['開始']) === ev.end &&
+    String(row['名稱']) === String(ev.name) && String(row['類型'] || '') === String(ev.type);
+}
+
+function validateEvent_(ev) {
+  ev = ev || {};
+  const out = { start: String(ev.start || ''), end: String(ev.end || ev.start || ''), name: String(ev.name || '').trim(), type: String(ev.type || '') };
+  validateDate_(out.start);
+  validateDate_(out.end);
+  if (out.end < out.start) throw new Error('結束日期不能早於開始日期');
+  if (!out.name) throw new Error('請輸入名稱');
+  if (out.name.length > 60) throw new Error('名稱太長了（最多 60 個字）');
+  if (EVENT_TYPES.indexOf(out.type) < 0) throw new Error('類型不正確');
+  return out;
+}
+
+/**
+ * 編輯者新增或修改節日、重大活動。original 是修改前的內容（新增時不給）。
+ * 回傳最新的那一年活動清單，網頁直接換上。
+ */
+function saveEvent(key, ev, original) {
+  const access = getAccess_(key);
+  if (!access.canEdit) throw new Error('只有編輯者可以新增節日或活動');
+  ev = validateEvent_(ev);
+  return withLock_(function () {
+    const sheet = SpreadsheetApp.openById(SCHEDULE_SHEET_ID).getSheetByName(EVENT_SHEET);
+    ensureColumns_(sheet, ['開始', '結束', '名稱', '類型', '來源']);
+    const table = readTable_(sheet);
+    const row = { '開始': ev.start, '結束': ev.end, '名稱': ev.name, '類型': ev.type };
+    if (original) {
+      if (original.type === '國定假日') throw new Error('國定假日是自動同步的，不能修改');
+      const i = table.rows.findIndex(function (r) { return sameEvent_(r, original); });
+      if (i < 0) throw new Error('找不到原本的資料，可能已經被別人改過，請重新整理');
+      row['來源'] = table.rows[i]['來源'] || ('網頁：' + access.email);
+      sheet.getRange(i + 2, table.col['開始'] + 1, 1, 2).setNumberFormat('@');
+      writeRow_(sheet, i + 2, table.col, Object.assign({}, table.rows[i], row));
+    } else {
+      row['來源'] = '網頁：' + access.email;
+      const r = sheet.getLastRow() + 1;
+      sheet.getRange(r, table.col['開始'] + 1, 1, 2).setNumberFormat('@');
+      writeRow_(sheet, r, table.col, row);
+    }
+    return { events: readEvents_() };
+  });
+}
+
+function deleteEvent(key, original) {
+  const access = getAccess_(key);
+  if (!access.canEdit) throw new Error('只有編輯者可以刪除節日或活動');
+  if (!original || original.type === '國定假日') throw new Error('國定假日是自動同步的，不能刪除');
+  return withLock_(function () {
+    const sheet = SpreadsheetApp.openById(SCHEDULE_SHEET_ID).getSheetByName(EVENT_SHEET);
+    const table = readTable_(sheet);
+    const i = table.rows.findIndex(function (r) { return sameEvent_(r, original); });
+    if (i >= 0) sheet.deleteRow(i + 2);
+    return { events: readEvents_() };
+  });
 }
 
 /** 跨年度搜尋標題、備註、系列。最多回傳 300 則。 */
