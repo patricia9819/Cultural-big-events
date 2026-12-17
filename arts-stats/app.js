@@ -708,9 +708,7 @@
       m.body.forEach(function (b, i) {
         place(b, r1 + i, 'body', b.rowClass);
         if (returns) {
-          var desc = b.filter(function (c) { return c.c === 'desc'; })[0];
-          var lines = desc ? Math.ceil(textWidth(desc.v) / 78) + (String(desc.v).split('\n').length - 1) : 1;
-          rowH[r1 + i] = Math.max(22, Math.min(400, lines * 15 + 6));
+          rowH[r1 + i] = 22;
         } else rowH[r1 + i] = 21;
       });
       for (var i = 0; i < rows.length; i++) if (!rows[i]) rows[i] = [];
@@ -736,6 +734,107 @@
     ws['!landscape'] = !!returns;
     return ws;
   }
+  /** 退回清單的 Excel：精算每列高度，自己決定欄寬、縮放、邊界與換頁；
+   *  單位列跟第一筆一起換頁，太長的簡述在頁尾切開、下一頁標「（續）」接著印，不留大片空白 */
+  function returnsSheet(m) {
+    var LH = 15.6 * 1.03, PAD = 5, MAXH = 409, TITLE_H = 26, HEAD_H = 22, SEC_H = 22;
+    var MARG = { left: 0.25, right: 0.25, top: 0.3, bottom: 0.3, header: 0.1, footer: 0.1 };
+    var PAGE_W = 842 - (MARG.left + MARG.right) * 72, PAGE_H = (595 - (MARG.top + MARG.bottom) * 72) * 0.96;
+    function cw(ch) { var c = ch.charCodeAt(0); return c > 0x2E7F ? 2.1 : c > 255 ? 1.6 : 1.15; }
+    function wrap(text, wch) {
+      var cap = wch - 1.2, out = [];
+      String(text == null ? '' : text).split('\n').forEach(function (ln) {
+        var w = 0, cur = '';
+        for (var i = 0; i < ln.length; i++) {
+          var x = cw(ln[i]);
+          if (w + x > cap && cur) { out.push(cur); cur = ''; w = 0; }
+          cur += ln[i]; w += x;
+        }
+        out.push(cur);
+      });
+      return out;
+    }
+    function hOf(n) { return Math.ceil(Math.max(n, 1) * LH + PAD); }
+    function colPt(wch) { return ((wch + 0.83) * 7.5 + 5) * 0.75; }
+    var MAXL = Math.floor((MAXH - PAD) / LH);
+    function plan(cols) {
+      var total = cols.reduce(function (a, w) { return a + colPt(w); }, 0);
+      var scale = Math.min(1, Math.floor(PAGE_W / total * 100) / 100);
+      var H = PAGE_H / scale, cur = TITLE_H + HEAD_H, top = cur, pages = 1, blank = 0, items = [];
+      function brk() { blank += H - cur; pages++; cur = HEAD_H; top = HEAD_H; return true; }
+      var body = m.body;
+      for (var i = 0; i < body.length; i++) {
+        var b = body[i];
+        if (b.rowClass === 'sec') {
+          var nx = body[i + 1], nxH = 0;
+          if (nx && nx.rowClass !== 'sec') {
+            var nl = Math.max(wrap(nx[2].v, cols[2]).length, wrap(nx[1].v, cols[1]).length, wrap(nx[3].v, cols[3]).length);
+            nxH = hOf(Math.min(nl, 4));
+          }
+          var bb = cur + SEC_H + nxH > H && cur > top && brk();
+          items.push({ sec: true, text: b[0].v, h: SEC_H, brk: bb }); cur += SEC_H;
+          continue;
+        }
+        var dl = wrap(b[2].v, cols[2]), other = Math.max(wrap(b[1].v, cols[1]).length, wrap(b[3].v, cols[3]).length, 1), first = true, pendBrk = false;
+        while (true) {
+          var need = Math.max(dl.length, first ? other : 1);
+          var cap = Math.min(MAXL, Math.floor((H - cur - PAD) / LH));
+          if (need <= cap) {
+            items.push({ cells: b, first: first, desc: dl.join('\n'), h: hOf(need), brk: pendBrk }); cur += hOf(need); break;
+          }
+          var minFirst = Math.max(first ? other : 1, 4);
+          if (cap >= minFirst && dl.length - cap >= 2) {
+            items.push({ cells: b, first: first, desc: dl.slice(0, cap).join('\n'), h: hOf(cap), brk: pendBrk });
+            cur += hOf(cap); dl = dl.slice(cap); first = false; brk(); pendBrk = true;
+            continue;
+          }
+          if (cur > top) { brk(); pendBrk = true; continue; }
+          // 已在頁首仍放不下（理論上不會發生）：強制切開
+          var k = Math.max(cap, 1);
+          items.push({ cells: b, first: first, desc: dl.slice(0, k).join('\n'), h: hOf(k), brk: pendBrk });
+          cur += hOf(k); dl = dl.slice(k); first = false; brk(); pendBrk = true;
+          if (!dl.length) break;
+        }
+      }
+      // 最後一頁的空白不算
+      return { cols: cols, scale: scale, items: items, pages: pages, blank: blank / H,
+        score: pages + blank / H * 0.3 + (1 - scale) * 3 };
+    }
+    var best = null;
+    [[5, 24, 80, 30], [5, 24, 90, 32], [5, 26, 100, 34], [5, 26, 112, 36], [5, 28, 125, 38]].forEach(function (cols) {
+      var p = plan(cols);
+      if (p.scale >= 0.72 && (!best || p.score < best.score)) best = p;
+    });
+    // 組工作表
+    var aoa = [[m.title], m.head[0].map(function (c) { return c.v; })], merges = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 3 } }];
+    var heights = [{ hpt: TITLE_H }, { hpt: HEAD_H }], breaks = [], styles = [];
+    best.items.forEach(function (it) {
+      var r = aoa.length;
+      if (it.brk) breaks.push(r);
+      if (it.sec) {
+        aoa.push([it.text, '', '', '']); merges.push({ s: { r: r, c: 0 }, e: { r: r, c: 3 } });
+        styles.push([r, ['', '', '', ''], 'sec']);
+      } else {
+        var c = it.cells;
+        aoa.push(it.first ? [c[0].v, c[1].v, it.desc, c[3].v] : ['', '（續）', it.desc, '']);
+        styles.push([r, ['no', 'rname', 'desc', 'reason'], '']);
+      }
+      heights.push({ hpt: it.h });
+    });
+    var ws = XLSX.utils.aoa_to_sheet(aoa);
+    function put(r, c, st) { var a = XLSX.utils.encode_cell({ r: r, c: c }); var cell = ws[a] || (ws[a] = { t: 's', v: '' }); if (cell.t === 'n') cell.t = 'n'; cell.s = st; }
+    for (var c0 = 0; c0 < 4; c0++) { put(0, c0, cellStyle('title', 'center', '', true)); put(1, c0, cellStyle('head', m.head[0][c0].c, '', true)); }
+    styles.forEach(function (x) { for (var c = 0; c < 4; c++) put(x[0], c, cellStyle('body', x[1][c], x[2], true)); });
+    ws['!merges'] = merges;
+    ws['!cols'] = best.cols.map(function (w) { return { wch: w }; });
+    ws['!rows'] = heights;
+    ws['!margins'] = MARG;
+    ws['!landscape'] = true;
+    ws['!scale'] = Math.round(best.scale * 100);
+    ws['!breaks'] = breaks;
+    ws['!printTitle'] = 1;
+    return ws;
+  }
   function modelToSheet(m) { return modelsToSheet([m]); }
   /** 關掉格線、設定紙張（A4、直/橫、寬度符合一頁） */
   function finishWorkbook(data, sheets) {
@@ -747,8 +846,17 @@
         if (!e) return;
         var xml = new TextDecoder('utf-8').decode(e.content);
         xml = xml.replace(/<sheetView\b/, '<sheetView showGridLines="0"');
-        if (xml.indexOf('<sheetPr') < 0) xml = xml.replace(/(<worksheet[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
-        var ps = '<pageSetup paperSize="9" orientation="' + (sh['!landscape'] ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/>';
+        var orient = sh['!landscape'] ? 'landscape' : 'portrait', ps;
+        if (sh['!scale']) {
+          // 自己算好的縮放與換頁（Excel 用「調整為一頁寬」時會忽略手動分頁）
+          ps = '<pageSetup paperSize="9" orientation="' + orient + '" scale="' + sh['!scale'] + '"/>';
+          var br = sh['!breaks'] || [];
+          if (br.length) ps += '<rowBreaks count="' + br.length + '" manualBreakCount="' + br.length + '">' +
+            br.map(function (r) { return '<brk id="' + r + '" max="16383" man="1"/>'; }).join('') + '</rowBreaks>';
+        } else {
+          if (xml.indexOf('<sheetPr') < 0) xml = xml.replace(/(<worksheet[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
+          ps = '<pageSetup paperSize="9" orientation="' + orient + '" fitToWidth="1" fitToHeight="0"/>';
+        }
         if (/<pageMargins[^>]*\/>/.test(xml)) xml = xml.replace(/(<pageMargins[^>]*\/>)/, '$1' + ps);
         else xml = xml.replace('</worksheet>', ps + '</worksheet>');
         XLSX.CFB.utils.cfb_add(cfb, path, new TextEncoder().encode(xml));
@@ -768,10 +876,15 @@
     }
     var sheets = [];
     packs.forEach(function (g) {
-      var m = g[0], ws = modelsToSheet(g);
-      if (m.returns) ws['!cols'] = [{ wch: 6 }, { wch: 28 }, { wch: 86 }, { wch: 36 }];
+      var m = g[0], ws = m.returns ? returnsSheet(m) : modelsToSheet(g);
       sheets.push(ws);
       XLSX.utils.book_append_sheet(wb, ws, m.sheet);
+    });
+    sheets.forEach(function (ws, idx) {
+      if (ws['!printTitle'] == null) return;
+      wb.Workbook = wb.Workbook || {};
+      wb.Workbook.Names = (wb.Workbook.Names || []).concat([{ Name: '_xlnm.Print_Titles', Sheet: idx,
+        Ref: "'" + wb.SheetNames[idx] + "'!$" + (ws['!printTitle'] + 1) + ':$' + (ws['!printTitle'] + 1) }]);
     });
     var s = state.settings, L = labels();
     var data = finishWorkbook(XLSX.write(wb, { bookType: 'xlsx', type: 'array', cellStyles: true }), sheets);
