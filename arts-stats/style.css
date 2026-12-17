@@ -283,3 +283,6 @@ main.layout { max-width: 1560px; display: grid; grid-template-columns: 330px min
 .topbar .guide-link:hover{background:#DCE7F1}
 .side .subhead { margin: 18px 0 6px; padding-top: 14px; border-top: 1px dashed var(--line); font-weight: bold; font-size: 15px; }
 .btn.soft.danger { color: #B5473F; }
+/* 退回清單：單位列與第一筆一起換頁；每筆案件不從中間切開 */
+.rtab tbody.keep { break-inside: avoid; page-break-inside: avoid; }
+.rtab tr { break-inside: avoid; page-break-inside: avoid; }

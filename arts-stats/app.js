@@ -567,14 +567,30 @@
         m.notes.map(function (n) { return typeof n === 'string' ? '<div class="note">' + esc(n) + '</div>' : '<div class="note ' + n.c + '">' + esc(n.t) + '</div>'; }).join('') +
         '</div>';
     }
+    // 單位列跟它的第一筆案件放在同一個 tbody，列印換頁時不會單獨留在上一頁
+    function returnsBody(body) {
+      var out = '', open = false;
+      function tr(r) { return '<tr' + (r.rowClass ? ' class="' + r.rowClass + '"' : '') + '>' + r.map(function (c) { return cellHtml('td', c); }).join('') + '</tr>'; }
+      for (var j = 0; j < body.length; j++) {
+        var r = body[j];
+        if (r.rowClass === 'sec') {
+          if (open) out += '</tbody>';
+          out += '<tbody class="keep">' + tr(r) + (body[j + 1] && body[j + 1].rowClass !== 'sec' ? tr(body[++j]) : '') + '</tbody><tbody>';
+          open = true;
+        } else {
+          if (!open) { out += '<tbody>'; open = true; }
+          out += tr(r);
+        }
+      }
+      return out + (open ? '</tbody>' : '');
+    }
     var html = '';
     for (var i = 0; i < models.length; i++) {
       var m = models[i];
       if (m.returns) {
         html += '<div class="sheet returns landscape" id="' + m.id + '"><div class="rtitle">' + esc(m.title) + '</div>' +
           '<table class="rt rtab"><thead>' + m.head.map(function (r) { return '<tr>' + r.map(function (c) { return cellHtml('th', c); }).join('') + '</tr>'; }).join('') +
-          '</thead><tbody>' + m.body.map(function (r) { return '<tr' + (r.rowClass ? ' class="' + r.rowClass + '"' : '') + '>' + r.map(function (c) { return cellHtml('td', c); }).join('') + '</tr>'; }).join('') +
-          '</tbody></table></div>';
+          '</thead>' + returnsBody(m.body) + '</table></div>';
         continue;
       }
       // 表一與表二放在同一頁
