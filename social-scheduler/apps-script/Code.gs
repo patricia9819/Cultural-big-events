@@ -380,10 +380,11 @@ function fetchOfficialCalendar_(year) {
   try {
     const meta = JSON.parse(UrlFetchApp.fetch('https://data.gov.tw/api/v2/rest/dataset/14718', { muteHttpExceptions: true }).getContentText());
     const roc = String(year - 1911);
+    // 同一年可能有原版和「更新」版，清單後面的比較新，所以取最後一筆
     const dist = ((meta.result || {}).distribution || []).filter(function (d) {
       const desc = String(d.resourceDescription || '');
-      return desc.indexOf(roc + '年') >= 0 && String(d.resourceFormat || '').toUpperCase() === 'CSV' && desc.indexOf('Google') < 0;
-    })[0];
+      return desc.indexOf(roc + '年') === 0 && String(d.resourceFormat || '').toUpperCase() === 'CSV' && desc.indexOf('Google') < 0;
+    }).pop();
     if (!dist) return null;
     const blob = UrlFetchApp.fetch(dist.resourceDownloadUrl, { muteHttpExceptions: true, followRedirects: true }).getBlob();
     let text = blob.getDataAsString('UTF-8').replace(/^\uFEFF/, '');
