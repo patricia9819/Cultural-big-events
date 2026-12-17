@@ -10,7 +10,7 @@ var TABLES = {
   todos:     { sheet: '待辦', cols: ['id', 'chatId', 'text', 'assignee', 'addedBy', 'addedAt', 'done', 'doneBy', 'doneAt'] },
   messages:  { sheet: '訊息紀錄', cols: ['id', 'chatId', 'at', 'time', 'userId', 'name', 'type', 'text'] },
   chats:     { sheet: '聊天室', cols: ['chatId', 'type', 'active', 'joinedAt', 'ai', 'image',
-    'briefTime', 'lastBrief', 'digestTime', 'lastDigest'] }
+    'briefTime', 'lastBrief', 'digestTime', 'lastDigest', 'privacy'] }
 };
 
 var spreadsheetCache_ = null;
@@ -33,6 +33,11 @@ function sheetFor_(key) {
     head.setNumberFormat('@');
     head.setValues([def.cols]);
     sh.setFrozenRows(1);
+  } else if (sh.getLastColumn && sh.getLastColumn() < def.cols.length) {
+    // 舊版的表少了新欄位：補上標題
+    var h2 = sh.getRange(1, 1, 1, def.cols.length);
+    h2.setNumberFormat('@');
+    h2.setValues([def.cols]);
   }
   return sh;
 }
@@ -118,7 +123,7 @@ function touchChat_(chatId, type, active) {
   var c = getChat_(chatId);
   if (!c) {
     return insert_('chats', { chatId: chatId, type: type, active: flag, joinedAt: String(now_().getTime()),
-      ai: '', image: '', briefTime: '', lastBrief: '', digestTime: '', lastDigest: '' });
+      ai: '', image: '', briefTime: '', lastBrief: '', digestTime: '', lastDigest: '', privacy: '' });
   }
   if (c.active !== flag) { c.active = flag; update_('chats', c); }
   return c;

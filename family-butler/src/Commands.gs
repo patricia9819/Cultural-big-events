@@ -29,22 +29,22 @@ var HELP_TEXT = [
   '管家 清單｜管家 取消 2｜管家 今天',
   '管家 待辦 買衛生紙｜管家 待辦｜管家 完成 1',
   '',
-  '🗒 統整訊息（需要 AI）',
-  '管家 統整｜管家 統整 昨天｜管家 統整 本週',
-  '管家 晚報 開啟 21:30（每晚自動統整）',
-  '管家 晨報 開啟 7:30（每早推播今日行程）',
+  '🔒 隱私（預設開啟）',
+  '我只看「管家」開頭或 @管家 的訊息，平常聊天不讀取、不儲存',
+  '管家 隱私模式（看目前狀態）',
   '',
-  '🤖 AI 自動抓重點',
-  '群組裡提到「下週三兩點家長會」這類事情，我會自動記下並回覆確認',
-  '管家 AI 關閉｜管家 看圖 開啟（看帳單、通知單照片）',
+  '🤖 AI（有設定時）',
+  '叫我時可以直接說：管家 下週二早上帶媽媽回診',
+  '私訊傳帳單、藥袋照片給我，我會幫你設提醒',
+  '隱私模式關閉後才有：管家 統整、管家 晚報 開啟、自動抓重點',
   '',
+  '☀️ 管家 晨報 開啟 7:30（每早推播今日行程）',
   '📊 管家 額度（看本月推播用量）'
 ].join('\n');
 
 var QUICK_MENU = [
   { label: '📋 清單', text: '管家 清單' },
   { label: '📅 今天', text: '管家 今天' },
-  { label: '🗒 統整', text: '管家 統整' },
   { label: '📝 待辦', text: '管家 待辦' },
   { label: '❓ 說明', text: '管家 說明' }
 ];
@@ -58,7 +58,7 @@ function handleEvent_(ev) {
   switch (ev.type) {
     case 'join':
       withLock_(function () { touchChat_(chatId, src.type); });
-      replyText_(ev.replyToken, '大家好，我是家庭管家 🏠\n我會幫忙提醒吃藥、繳費、開會，也會整理群組裡的重要訊息。\n\n輸入「管家 說明」看怎麼用。\n\n💡 想收到私人的吃藥提醒，請各自加我好友。', QUICK_MENU);
+      replyText_(ev.replyToken, '大家好，我是家庭管家 🏠\n我會幫忙提醒吃藥、繳費、開會。\n\n' + (privacyOn_(getChat_(chatId)) ? '🔒 我只會看「管家」開頭或 @管家 的訊息，大家平常聊天的內容我不會讀取、也不會儲存。\n\n' : '') + '輸入「管家 說明」看怎麼用。\n\n💡 想收到私人的吃藥提醒，請各自加我好友。', QUICK_MENU);
       return;
     case 'leave':
       withLock_(function () { touchChat_(chatId, src.type, false); });
@@ -84,15 +84,21 @@ function handleMessage_(ev, chatId, isGroup) {
   var chat;
   withLock_(function () {
     chat = touchChat_(chatId, src.type);
-    insert_('messages', {
-      id: msg.id, chatId: chatId, at: String(now.getTime()), time: formatDateTime_(now),
-      userId: src.userId || '', name: name, type: msg.type, text: msg.type === 'text' ? msg.text : ''
-    });
+    // 隱私模式：不保存任何聊天內容
+    if (!privacyOn_(chat)) {
+      insert_('messages', {
+        id: msg.id, chatId: chatId, at: String(now.getTime()), time: formatDateTime_(now),
+        userId: src.userId || '', name: name, type: msg.type, text: msg.type === 'text' ? msg.text : ''
+      });
+    }
   });
+  var privacy = privacyOn_(chat);
   var ctx = { chatId: chatId, isGroup: isGroup, userId: src.userId || '', name: name, chat: chat,
-    replyToken: ev.replyToken, now: now, mentions: [] };
+    replyToken: ev.replyToken, now: now, mentions: [], privacy: privacy };
 
   if (msg.type === 'image') {
+    // 隱私模式下不看群組照片；私訊傳給管家的照片是本人主動給的，照常處理
+    if (privacy && isGroup) return;
     var imgOn = isGroup ? chat.image === 'on' : chat.image !== 'off';
     if (imgOn && aiEnabledFor_(chat)) handleImage_(ctx, msg.id);
     return;
@@ -109,7 +115,7 @@ function handleMessage_(ev, chatId, isGroup) {
   } else {
     // 群組閒聊：只有幾個簡短回應不用加「管家」
     reply = shortcut_(ctx, text);
-    if (reply === null && aiEnabledFor_(chat) && looksActionable_(text)) {
+    if (reply === null && !privacy && aiEnabledFor_(chat) && looksActionable_(text)) {
       reply = autoExtract_(ctx, text);
     }
   }
@@ -122,6 +128,15 @@ function sendReply_(ctx, reply) {
   var quick = typeof reply === 'string' ? null : reply.quick;
   if (!replyText_(ctx.replyToken, text, quick) && ctx.pushIfReplyFails) pushText_(ctx.chatId, text);
 }
+
+/** 這個聊天室是否開啟隱私模式（沒有個別設定就用 CONFIG 的預設值）。 */
+function privacyOn_(chat) {
+  if (chat && chat.privacy === 'on') return true;
+  if (chat && chat.privacy === 'off') return false;
+  return !!CONFIG.PRIVACY_MODE;
+}
+
+var PRIVACY_NOTE = '🔒 隱私模式開啟中：我只看叫我的訊息（「管家」開頭或 @管家），其他聊天內容不讀取、不儲存，所以沒辦法統整群組對話。';
 
 function aiEnabledFor_(chat) {
   return aiAvailable_() && (!chat || chat.ai !== 'off');
@@ -193,6 +208,7 @@ function runCommand_(ctx, text) {
   if ((m = /^AI\s*(.*)$/i.exec(text))) return cmdToggle_(ctx, 'ai', m[1]);
   if ((m = /^看圖\s*(.*)$/.exec(text))) return cmdToggle_(ctx, 'image', m[1]);
   if (/^(額度|訊息額度|推播額度)$/.test(text)) return cmdQuota_();
+  if ((m = /^隱私(?:模式)?\s*(.*)$/.exec(text))) return cmdPrivacy_(ctx, m[1]);
   if (/^(好|要|好的|好啊|好喔|麻煩了|麻煩你|對|設吧|可以|ok)$/i.test(text)) return confirmPending_(ctx);
   return null;
 }
@@ -347,6 +363,7 @@ function cmdTodoDone_(ctx, args) {
 /* ---------- 統整、排程設定 ---------- */
 
 function cmdDigest_(ctx, args) {
+  if (ctx.privacy) return PRIVACY_NOTE + '\n\n想看接下來的行程，可以打「管家 今天」或「管家 清單」。';
   if (!aiAvailable_()) return '統整功能需要 AI，請先在指令碼屬性設定 ANTHROPIC_API_KEY（見說明文件）';
   var now = ctx.now, from, to = now, label;
   args = normalizeText_(args);
@@ -381,6 +398,7 @@ function cmdSchedulePost_(ctx, type, args) {
     withLock_(function () { var c = getChat_(ctx.chatId); c[field] = ''; update_('chats', c); });
     return '已關閉' + name + ' 👌';
   }
+  if (type === 'digest' && ctx.privacy) return PRIVACY_NOTE + '\n晚報（每日統整）需要讀群組對話，所以無法開啟。';
   if (type === 'digest' && !aiAvailable_()) return '晚報（每日統整）需要 AI，請先設定 ANTHROPIC_API_KEY';
   var t = parseClock_(args.replace(/^(開啟|開|on)\s*/i, '')) || hm_(def);
   var hhmm = formatTime_(t.h, t.mi);
@@ -400,6 +418,7 @@ function cmdToggle_(ctx, field, args) {
   }
   withLock_(function () { var c = getChat_(ctx.chatId); c[field] = on ? 'on' : 'off'; update_('chats', c); });
   var tip = on && !aiAvailable_() ? '\n⚠️ 尚未設定 ANTHROPIC_API_KEY，AI 功能暫時無法使用' : '';
+  if (on && ctx.privacy && ctx.isGroup) tip += '\n🔒 隱私模式開啟中，' + (field === 'ai' ? '不會自動讀群組對話；只有叫我時才會用 AI 理解你說的話' : '群組照片不會看；私訊傳給我的照片才會看');
   return (on ? '✅ 已開啟' : '已關閉') + label + tip;
 }
 
@@ -420,7 +439,7 @@ function cmdQuota_() {
 
 /** 群組閒聊中自動找出要辦的事。高把握直接建立，中等把握先問。 */
 function autoExtract_(ctx, text) {
-  var items = aiExtractFromText_(ctx.chatId, ctx.name, text);
+  var items = aiExtractFromText_(ctx.chatId, ctx.name, text, false);
   return handleAiItems_(ctx, items, false);
 }
 
@@ -436,7 +455,8 @@ function handleImage_(ctx, messageId) {
 /** 有叫管家、但不是固定格式的指令：先交給 AI，沒有 AI 就試著當成一般提醒。 */
 function naturalLanguage_(ctx, text) {
   if (aiEnabledFor_(ctx.chat)) {
-    var items = aiExtractFromText_(ctx.chatId, ctx.name, text);
+    // 隱私模式：只把這一句交給 AI，不附上前面的聊天內容
+    var items = aiExtractFromText_(ctx.chatId, ctx.name, text, ctx.privacy);
     var r = handleAiItems_(ctx, items, true);
     if (r) return r;
   }
@@ -533,4 +553,23 @@ function createFromAiItem_(ctx, it) {
   var res = createReminders_(ctx, kind, sched, { amount: it.amount || 0, assignee: it.assignee || '', source: 'ai' });
   if (!res.ok) return null;
   return { text: describeReminder_(res.rows[0], ctx.now), ids: res.rows.map(function (r) { return 'r:' + r.id; }) };
+}
+
+function cmdPrivacy_(ctx, args) {
+  args = normalizeText_(args);
+  var on = /^(開啟|開|on|打開)$/i.test(args), off = /^(關閉|關|off)$/i.test(args);
+  if (!on && !off) {
+    return ctx.privacy
+      ? PRIVACY_NOTE + '\n\n要讓我讀群組對話（自動抓重點、統整），可以回「管家 隱私模式 關閉」。'
+      : '🔓 隱私模式關閉中：我會記錄群組訊息（保留 ' + CONFIG.MESSAGE_KEEP_DAYS + ' 天），用來自動抓重點和統整。\n回「管家 隱私模式 開啟」可以改成只看叫我的訊息。';
+  }
+  withLock_(function () {
+    var c = getChat_(ctx.chatId);
+    c.privacy = on ? 'on' : 'off';
+    update_('chats', c);
+    // 開啟時，把之前存的聊天內容一併刪除
+    if (on) deleteWhere_('messages', function (m) { return m.chatId === ctx.chatId; });
+  });
+  return on ? '🔒 已開啟隱私模式：之後只看「管家」開頭或 @管家 的訊息，之前記錄的聊天內容也已刪除。'
+    : '🔓 已關閉隱私模式：之後會記錄群組訊息（保留 ' + CONFIG.MESSAGE_KEEP_DAYS + ' 天），用來自動抓重點和統整。請先讓家人知道喔。';
 }

@@ -150,8 +150,8 @@ function existingRemindersText_(chatId) {
 function escapeTag_(s) { return String(s).replace(/</g, '＜').replace(/>/g, '＞'); }
 
 /** 文字訊息 → 事項陣列 */
-function aiExtractFromText_(chatId, senderName, text) {
-  var history = recentMessages_(chatId, CONFIG.AI_CONTEXT_MESSAGES + 1);
+function aiExtractFromText_(chatId, senderName, text, noHistory) {
+  var history = noHistory ? [] : recentMessages_(chatId, CONFIG.AI_CONTEXT_MESSAGES + 1);
   history = history.slice(0, Math.max(0, history.length - 1)); // 最後一則就是現在這則
   var ctx = history.map(function (m) { return m.time + ' ' + m.name + '：' + escapeTag_(m.text); }).join('\n');
   var prompt =

@@ -46,6 +46,7 @@ test('Webhook 金鑰錯誤時不處理', () => {
 
 test('群組閒聊不加「管家」不回應（沒有 AI 時）', () => {
   const h = createHarness();
+  h.ctx.CONFIG.PRIVACY_MODE = false;
   assert.strictEqual(h.send('今天好冷喔').replies.length, 0);
   assert.strictEqual(h.send('明天 8:00 帶便當').replies.length, 0);
   assert.strictEqual(h.rows('messages').length, 2, '訊息仍要記錄，給統整用');
@@ -212,6 +213,7 @@ test('AI：群組對話自動抓出行程並建立，中等把握先詢問', () 
       return { items: [] };
     }
   });
+  h.ctx.CONFIG.PRIVACY_MODE = false;
   assert.strictEqual(h.send('哈哈好可愛').replies.length, 0);
   assert.strictEqual(calls.length, 0, '沒有時間、事項的閒聊不呼叫 AI（省錢）');
 
@@ -262,6 +264,7 @@ test('AI：統整訊息', () => {
     props: { ANTHROPIC_API_KEY: 'sk-test' },
     claude: (body) => { prompt = body.messages[0].content; return '📌 重點：\n1. 媽媽週三去家長會'; }
   });
+  h.ctx.CONFIG.PRIVACY_MODE = false;
   h.send('今天晚餐吃什麼', { userId: 'U_kid' });
   h.send('吃火鍋好了', { userId: 'U_mom' });
   const r = h.send('管家 統整');
@@ -273,6 +276,7 @@ test('AI：統整訊息', () => {
 
 test('晨報與晚報：時間到推播一次', () => {
   const h = createHarness({ now: T0, props: { ANTHROPIC_API_KEY: 'sk-test' }, claude: () => '📌 今天大家都很忙' });
+  h.ctx.CONFIG.PRIVACY_MODE = false;
   h.send('管家 提醒 明天 12:00 拿包裹');
   assert.match(h.send('管家 晨報 開啟 7:30').replies[0], /每天 07:30/);
   assert.match(h.send('管家 晚報 開啟').replies[0], /每天 21:30/);
@@ -335,7 +339,63 @@ test('加入群組、被退出、加好友', () => {
 
 test('以 = 開頭的訊息不會被試算表當成公式', () => {
   const h = createHarness();
+  h.ctx.CONFIG.PRIVACY_MODE = false;
   h.send('=IMPORTXML("http://x")');
   assert.strictEqual(h.rows('messages')[0].text, '=IMPORTXML("http://x")');
   assert.strictEqual(h.ctx.toCells_(h.ctx.TABLES.messages, { text: '=1+1' })[7], "'=1+1");
+});
+
+test('隱私模式（預設）：群組聊天不儲存、不送 AI；叫管家才處理', () => {
+  const calls = [];
+  const h = createHarness({
+    now: T0,
+    props: { ANTHROPIC_API_KEY: 'sk-test' },
+    claude: (body) => {
+      calls.push(body);
+      return { items: [{ kind: 'event', title: '回診', date: '2026-12-22', time: '09:00', repeat: '', amount: 0, assignee: '媽媽', confidence: 'high' }] };
+    }
+  });
+  h.send('媽最近膝蓋又在痛了');
+  h.send('下週三下午兩點學校家長會');
+  h.send('', { image: true });
+  assert.strictEqual(calls.length, 0, '沒叫管家：完全不送 AI');
+  assert.strictEqual(h.rows('messages').length, 0, '沒叫管家：完全不儲存');
+
+  const r = h.send('管家 下週二早上9點帶媽媽回診');
+  assert.strictEqual(calls.length, 1);
+  assert.match(calls[0].messages[0].content, /<history>\n（無）/, '只送這一句，不附前面的聊天');
+  assert.doesNotMatch(calls[0].messages[0].content, /膝蓋/);
+  assert.match(r.replies[0], /回診/);
+  assert.strictEqual(h.rows('messages').length, 0, '叫管家的訊息也不存');
+
+  assert.match(h.send('管家 統整').replies[0], /隱私模式開啟中/);
+  assert.match(h.send('管家 晚報 開啟').replies[0], /無法開啟/);
+});
+
+test('隱私模式下，「吃了」仍可直接回；私訊照片照常看', () => {
+  const h = createHarness({
+    now: T0, props: { ANTHROPIC_API_KEY: 'sk-test' },
+    claude: () => ({ items: [{ kind: 'bill', title: '電費', date: '2026-12-28', time: '', repeat: '', amount: 1520, assignee: '', confidence: 'high' }] })
+  });
+  h.send('管家 吃藥 每天 12:00 血壓藥');
+  h.setNow('2026-12-17T12:00:00+08:00');
+  h.tick();
+  assert.match(h.send('吃了').replies[0], /收到/);
+  assert.match(h.send('', { image: true, user: true }).replies[0], /電費/);
+});
+
+test('隱私模式可以個別關閉、再開啟（開啟時刪除已存的聊天）', () => {
+  const h = createHarness();
+  assert.match(h.send('管家 隱私模式').replies[0], /隱私模式開啟中/);
+  assert.match(h.send('管家 隱私模式 關閉').replies[0], /已關閉隱私模式/);
+  h.send('今天晚餐吃什麼');
+  assert.strictEqual(h.rows('messages').length, 1);
+  assert.match(h.send('管家 隱私模式 開啟').replies[0], /已開啟隱私模式/);
+  assert.strictEqual(h.rows('messages').length, 0);
+});
+
+test('加入群組時告知隱私模式', () => {
+  const h = createHarness();
+  const j = h.event({ type: 'join', source: { type: 'group', groupId: 'G2' } });
+  assert.match(j.replies[0], /平常聊天的內容我不會讀取、也不會儲存/);
 });
