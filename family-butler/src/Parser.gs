@@ -1,12 +1,14 @@
 /**
- * 文字解析：時間、提醒、購物品項、金額。
+ * 文字解析：時間、日期、重複規則、金額。
  * 這個檔案只用純 JavaScript，不呼叫任何 Google 服務，方便在電腦上測試。
  * 所有日期都以「台灣時間 (UTC+8)」計算，不受伺服器時區影響。
  */
 
 var TZ_OFFSET_MS = 8 * 3600 * 1000; // 台灣沒有日光節約時間，固定 +8
-
 var WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六'];
+
+/** 現在時間。測試時會被替換成假的時間。 */
+function now_() { return new Date(); }
 
 /** 把 Date 轉成台灣當地的年月日時分。 */
 function wall_(date) {
@@ -23,22 +25,31 @@ function fromWall_(y, m, d, h, mi) {
 }
 
 function pad2_(n) { return (n < 10 ? '0' : '') + n; }
-
 function daysInMonth_(y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
+function formatTime_(h, mi) { return pad2_(h) + ':' + pad2_(mi); }
 
-/** 2026-12-18（四）08:00 這種顯示格式。 */
+/** 12/18（四）08:00 */
 function formatDateTime_(date, opt) {
   var w = wall_(date);
   var s = w.m + '/' + w.d + '（' + WEEKDAY_NAMES[w.dow] + '）';
-  if (!opt || !opt.dateOnly) s += ' ' + pad2_(w.h) + ':' + pad2_(w.mi);
+  if (!opt || !opt.dateOnly) s += ' ' + formatTime_(w.h, w.mi);
   return s;
 }
 
-function formatTime_(h, mi) { return pad2_(h) + ':' + pad2_(mi); }
-
-function todayKey_(date) {
+/** 2026-12-18 */
+function dateKey_(date) {
   var w = wall_(date);
   return w.y + '-' + pad2_(w.m) + '-' + pad2_(w.d);
+}
+
+/** 今天/明天/後天/日期 的口語說法 */
+function friendlyDay_(date, now) {
+  var a = wall_(date), b = wall_(now);
+  var diff = Math.round((Date.UTC(a.y, a.m - 1, a.d) - Date.UTC(b.y, b.m - 1, b.d)) / 86400000);
+  if (diff === 0) return '今天';
+  if (diff === 1) return '明天';
+  if (diff === 2) return '後天';
+  return a.m + '/' + a.d + '（' + WEEKDAY_NAMES[a.dow] + '）';
 }
 
 var CN_DIGITS = { '零': 0, '〇': 0, '一': 1, '二': 2, '兩': 2, '两': 2, '三': 3, '四': 4,
@@ -57,9 +68,9 @@ function cnNumber_(s) {
 
 /** 全形數字、符號轉半形，並整理空白。 */
 function normalizeText_(s) {
-  return String(s || '')
+  return String(s == null ? '' : s)
     .replace(/[０-９Ａ-Ｚａ-ｚ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
-    .replace(/：/g, ':').replace(/／/g, '/').replace(/＄/g, '$').replace(/．/g, '.')
+    .replace(/：/g, ':').replace(/／/g, '/').replace(/＄/g, '$').replace(/．/g, '.').replace(/＠/g, '@')
     .replace(/\u3000/g, ' ').replace(/[ \t]+/g, ' ')
     .trim();
 }
@@ -71,10 +82,10 @@ var NUM_ = '(\\d{1,2}|[零〇一二兩两三四五六七八九十]{1,3})';
  * 回傳 { h, mi, index, length } 或 null。
  */
 function findTime_(text) {
-  var period = '(凌晨|清晨|早上|上午|中午|下午|傍晚|晚上|半夜|今晚|早)?';
+  var period = '(凌晨|清晨|早上|上午|中午|下午|傍晚|晚上|半夜|今晚|早|晚)?';
   var re = new RegExp(period + '\\s*(?:' +
     '(\\d{1,2}):(\\d{2})' + '|' +
-    NUM_ + '\\s*[點点時](?:\\s*(半|' + NUM_ + '\\s*分?))?' + ')');
+    NUM_ + '\\s*[點点](?:\\s*(半|' + NUM_ + '\\s*分?))?' + ')');
   var m = re.exec(text);
   if (!m) {
     var noon = /中午/.exec(text);
@@ -89,20 +100,20 @@ function findTime_(text) {
     mi = m[5] === '半' ? 30 : (m[6] != null ? cnNumber_(m[6]) : 0);
   }
   if (isNaN(h) || isNaN(mi) || h > 24 || mi > 59) return null;
-  if (/下午|傍晚|晚上|今晚/.test(p) && h < 12) h += 12;
+  if (/下午|傍晚|晚上|今晚|^晚$/.test(p) && h < 12) h += 12;
   if (p === '中午' && h < 6) h += 12;            // 中午1點 → 13:00
   if (/半夜|凌晨/.test(p) && h === 12) h = 0;
   if (h === 24) h = 0;
   return { h: h, mi: mi, index: m.index, length: m[0].length };
 }
 
-/** 從文字中移除一段，並清掉多餘的空白與「的」「要」等連接字。 */
+/** 從文字中移除一段，並整理空白。 */
 function cut_(text, index, length) {
   return (text.slice(0, index) + ' ' + text.slice(index + length)).replace(/\s+/g, ' ').trim();
 }
 
-function cleanReminderText_(s) {
-  return s.replace(/^[\s,，、:的要記得]+/, '').replace(/[\s,，、]+$/, '').trim();
+function cleanTitle_(s) {
+  return s.replace(/^[\s,，、:;；的要記得在]+/, '').replace(/[\s,，、;；的]+$/, '').trim();
 }
 
 /** 「每週一三五」→ [1,3,5]；「每週日」→ [0] */
@@ -117,116 +128,147 @@ function parseWeekdays_(s) {
 }
 
 /**
- * 解析提醒指令（不含開頭的「提醒」二字）。
+ * 解析「什麼時候 + 做什麼」。
  * 支援：
  *   明天 8:00 帶便當 / 後天晚上7點 聚餐 / 12/25 18:30 交換禮物 / 2027/1/3 9點 看牙醫
- *   30分鐘後 關火 / 2小時後 收衣服 / 下午3點 接小孩（今天，已過則明天）
- *   每天 21:00 倒垃圾 / 平日 7:00 起床 / 週末 9點 運動
- *   每週一 19:00 資源回收 / 每週二四 8點 倒垃圾 / 每月5號 9:00 繳房租
- * 回傳 { ok:true, text, at:Date, repeat:'', h, mi } 或 { ok:false, error }
+ *   下週三 14:00 家長會 / 30分鐘後 關火 / 2小時後 收衣服 / 下午3點 接小孩
+ *   每天 21:00 / 平日 7:00 / 週末 9點 / 每週一三五 19:00 / 每月25號
+ * opts.multiTime：允許多個時間（吃藥：每天 8:00 20:00）
+ * opts.defaultTime：沒寫時間時的預設值 {h, mi}（繳費預設早上 9 點）
+ * opts.namedTimes：{ '早餐': '08:00', ... } 這種代稱
+ * 回傳 { ok, title, repeat, times:[{h,mi}], date:{y,m,d}|null, dateGiven, flexWeekday, relativeAt }
  */
-function parseReminder_(input, now) {
-  now = now || new Date();
-  var text = normalizeText_(input).replace(/^(我|大家|全家|一下)\s*/, '');
+function parseSchedule_(input, now, opts) {
+  opts = opts || {};
+  now = now || now_();
+  var text = normalizeText_(input).replace(/^(提醒)?(我|大家|全家|一下)\s*/, '');
   var nw = wall_(now);
-  var repeat = '';
-  var y = nw.y, mo = nw.m, d = nw.d;
-  var dateGiven = false;
-  var forcePm = false;      // 「今晚 8點」→ 20:00
-  var flexWeekday = false;  // 「週三 8點」今天就是週三但已過 → 下週三
+  var res = { ok: true, title: '', repeat: '', times: [], date: null, dateGiven: false,
+    flexWeekday: false, relativeAt: null };
+  var forcePm = false;
   var m;
 
-  // 相對時間：N分鐘後 / N小時後 / N個半小時後
-  m = new RegExp('(?:' + NUM_ + '\\s*(?:個)?\\s*(半)?|(半)\\s*(?:個)?)\\s*(分鐘|分|小時|鐘頭)後').exec(text);
+  // 相對時間：30分鐘後 / 2小時後 / 1個半小時後 / 半小時後
+  m = new RegExp('(?:' + NUM_ + '\\s*(?:個)?\\s*(半)?|(半)\\s*(?:個)?)\\s*(分鐘|分|小時|鐘頭)(?:之)?後').exec(text);
   if (m) {
     var n = m[3] ? 0 : cnNumber_(m[1]);
     if (isNaN(n)) return { ok: false, error: '看不懂時間「' + m[0] + '」' };
     var half = (m[2] || m[3]) ? 0.5 : 0;
     var ms = /分/.test(m[4]) ? n * 60000 : (n + half) * 3600000;
-    var rest = cleanReminderText_(cut_(text, m.index, m[0].length));
-    if (!rest) return { ok: false, error: '要提醒什麼呢？例如：提醒 30分鐘後 關火' };
-    var at = new Date(Math.ceil((now.getTime() + ms) / 60000) * 60000);
-    var aw = wall_(at);
-    return { ok: true, text: rest, at: at, repeat: '', h: aw.h, mi: aw.mi };
+    res.relativeAt = new Date(Math.ceil((now.getTime() + ms) / 60000) * 60000);
+    var rw = wall_(res.relativeAt);
+    res.times = [{ h: rw.h, mi: rw.mi }];
+    res.title = cleanTitle_(cut_(text, m.index, m[0].length));
+    if (!res.title) return { ok: false, error: '要提醒什麼呢？例如：提醒 30分鐘後 關火' };
+    return res;
   }
 
   // 重複規則
   if ((m = /每(?:天|日)|天天/.exec(text))) {
-    repeat = 'daily';
+    res.repeat = 'daily';
   } else if ((m = /(?:每個?)?(?:平日|工作日|上班日)/.exec(text))) {
-    repeat = 'weekly:1,2,3,4,5';
+    res.repeat = 'weekly:1,2,3,4,5';
   } else if ((m = /(?:每個?)?(?:週末|周末|假日)/.exec(text))) {
-    repeat = 'weekly:0,6';
+    res.repeat = 'weekly:0,6';
   } else if ((m = /每(?:個)?(?:週|周|星期|禮拜|礼拜)\s*([日天一二三四五六、,，]+)/.exec(text))) {
     var days = parseWeekdays_(m[1]);
     if (!days.length) return { ok: false, error: '看不懂星期幾' };
-    repeat = 'weekly:' + days.join(',');
+    res.repeat = 'weekly:' + days.join(',');
   } else if ((m = new RegExp('每(?:個)?月\\s*' + NUM_ + '\\s*[號号日]').exec(text))) {
     var md = cnNumber_(m[1]);
     if (isNaN(md) || md < 1 || md > 31) return { ok: false, error: '每月幾號要在 1～31 之間' };
-    repeat = 'monthly:' + md;
+    res.repeat = 'monthly:' + md;
   }
-  if (repeat) text = cut_(text, m.index, m[0].length);
+  if (res.repeat) text = cut_(text, m.index, m[0].length);
 
-  if (!repeat) {
-    // 日期
-    if ((m = /(大後天|後天|后天|明天|明日|今天|今日|今晚)/.exec(text))) {
-      var add = { '今天': 0, '今日': 0, '今晚': 0, '明天': 1, '明日': 1, '後天': 2, '后天': 2, '大後天': 3 }[m[1]];
-      var t = fromWall_(y, mo, d + add, 12, 0);
-      var tw = wall_(t); y = tw.y; mo = tw.m; d = tw.d;
-      dateGiven = true;
-      forcePm = m[1] === '今晚';
+  var y = nw.y, mo = nw.m, d = nw.d;
+  if (!res.repeat) {
+    if ((m = /(大後天|後天|后天|明天|明日|明早|明晚|今天|今日|今晚)/.exec(text))) {
+      var add = { '今天': 0, '今日': 0, '今晚': 0, '明天': 1, '明日': 1, '明早': 1, '明晚': 1,
+        '後天': 2, '后天': 2, '大後天': 3 }[m[1]];
+      var t = wall_(fromWall_(y, mo, d + add, 12, 0));
+      y = t.y; mo = t.m; d = t.d;
+      res.dateGiven = true;
+      forcePm = /晚/.test(m[1]);
       text = cut_(text, m.index, m[0].length);
-    } else if ((m = /(?:(\d{4})[\/\-.年])?(\d{1,2})[\/\-.月](\d{1,2})[日號号]?/.exec(text))) {
+    } else if ((m = /(?:(\d{4})[\/\-.年])?(\d{1,2})[\/\-月](\d{1,2})[日號号]?/.exec(text))) {
+      var yy = m[1] ? parseInt(m[1], 10) : y;
       mo = parseInt(m[2], 10); d = parseInt(m[3], 10);
-      if (mo < 1 || mo > 12 || d < 1 || d > daysInMonth_(m[1] ? parseInt(m[1], 10) : y, mo)) {
+      if (mo < 1 || mo > 12 || d < 1 || d > daysInMonth_(yy, mo)) {
         return { ok: false, error: '日期「' + m[0] + '」不存在' };
       }
-      if (m[1]) y = parseInt(m[1], 10);
-      else if (fromWall_(y, mo, d, 23, 59) < now) y += 1; // 今年已過 → 明年
-      dateGiven = true;
+      y = yy;
+      if (!m[1] && fromWall_(y, mo, d, 23, 59) < now) y += 1; // 今年已過 → 明年
+      res.dateGiven = true;
       text = cut_(text, m.index, m[0].length);
     } else if ((m = /(下|這|这|本)?(?:個)?(?:週|周|星期|禮拜)\s*([日天一二三四五六])/.exec(text))) {
       var target = (m[2] === '日' || m[2] === '天') ? 0 : CN_DIGITS[m[2]];
       var diff = (target - nw.dow + 7) % 7;
       if (m[1] === '下') diff = ((target === 0 ? 7 : target) - (nw.dow === 0 ? 7 : nw.dow)) + 7;
-      flexWeekday = !m[1] && diff === 0;
-      var t2 = fromWall_(y, mo, d + diff, 12, 0);
-      var t2w = wall_(t2); y = t2w.y; mo = t2w.m; d = t2w.d;
-      dateGiven = true;
+      res.flexWeekday = !m[1] && diff === 0;
+      var t2 = wall_(fromWall_(y, mo, d + diff, 12, 0));
+      y = t2.y; mo = t2.m; d = t2.d;
+      res.dateGiven = true;
       text = cut_(text, m.index, m[0].length);
     }
   }
+  if (res.dateGiven) res.date = { y: y, m: mo, d: d };
 
-  var time = findTime_(text);
-  if (!time) {
-    return { ok: false, error: '請告訴我幾點，例如：提醒 明天 8:00 帶便當' };
-  }
-  if (forcePm && time.h < 12) time.h += 12;
-  text = cleanReminderText_(cut_(text, time.index, time.length));
-  if (!text) return { ok: false, error: '要提醒什麼內容呢？例如：提醒 每天 21:00 倒垃圾' };
-
-  var result = { ok: true, text: text, repeat: repeat, h: time.h, mi: time.mi };
-  if (repeat) {
-    result.at = nextOccurrence_(repeat, time.h, time.mi, now);
-  } else {
-    var at2 = fromWall_(y, mo, d, time.h, time.mi);
-    if (at2 <= now && flexWeekday) at2 = fromWall_(y, mo, d + 7, time.h, time.mi);
-    if (at2 <= now) {
-      if (dateGiven) return { ok: false, error: formatDateTime_(at2) + ' 已經過了喔' };
-      at2 = fromWall_(y, mo, d + 1, time.h, time.mi); // 只講時間且已過 → 明天
+  // 時間
+  var named = opts.namedTimes || {};
+  Object.keys(named).forEach(function (k) {
+    var idx = text.indexOf(k);
+    if (idx >= 0) {
+      var hm = named[k].split(':');
+      res.times.push({ h: +hm[0], mi: +hm[1] });
+      text = cut_(text, idx, k.length).replace(/^[前後后]\s*|\s[前後后](?=\s|$)/, ' ').trim();
     }
-    result.at = at2;
+  });
+  var guard = 0;
+  while (guard++ < 8) {
+    if (res.times.length && !opts.multiTime) break;
+    var tm = findTime_(text);
+    if (!tm) break;
+    if (forcePm && tm.h < 12) tm.h += 12;
+    res.times.push({ h: tm.h, mi: tm.mi });
+    text = cut_(text, tm.index, tm.length).replace(/^[、,，和跟及與]\s*/, '');
   }
-  return result;
+  if (!res.times.length) {
+    if (opts.defaultTime) res.times.push({ h: opts.defaultTime.h, mi: opts.defaultTime.mi });
+    else return { ok: false, error: '請告訴我幾點，例如：明天 8:00 帶便當' };
+  }
+  res.times.sort(function (a, b) { return (a.h * 60 + a.mi) - (b.h * 60 + b.mi); });
+  res.title = cleanTitle_(text.replace(/\s[、,，和跟及與](?=\s|$)/g, ' '));
+  return res;
+}
+
+/**
+ * 依解析結果算出某個時段的第一次時間。
+ * 回傳 { ok:true, at:Date } 或 { ok:false, error }
+ */
+function firstOccurrence_(sched, time, now) {
+  now = now || now_();
+  if (sched.relativeAt) return { ok: true, at: sched.relativeAt };
+  if (sched.repeat) {
+    var n = nextOccurrence_(sched.repeat, time.h, time.mi, now);
+    return n ? { ok: true, at: n } : { ok: false, error: '找不到下一次的時間' };
+  }
+  var w = wall_(now);
+  var dt = sched.date || { y: w.y, m: w.m, d: w.d };
+  var at = fromWall_(dt.y, dt.m, dt.d, time.h, time.mi);
+  if (at <= now && sched.flexWeekday) at = fromWall_(dt.y, dt.m, dt.d + 7, time.h, time.mi);
+  if (at <= now) {
+    if (sched.dateGiven) return { ok: false, error: formatDateTime_(at) + ' 已經過了喔' };
+    at = fromWall_(dt.y, dt.m, dt.d + 1, time.h, time.mi); // 只講時間且已過 → 明天
+  }
+  return { ok: true, at: at };
 }
 
 /** 依重複規則，找出「晚於 after」的下一次時間。 */
 function nextOccurrence_(repeat, h, mi, after) {
   var w = wall_(after);
   for (var i = 0; i <= 400; i++) {
-    var c = fromWall_(w.y, w.m, w.d + i, 12, 0);
-    var cw = wall_(c);
+    var cw = wall_(fromWall_(w.y, w.m, w.d + i, 12, 0));
     var ok = false;
     if (repeat === 'daily') ok = true;
     else if (repeat.indexOf('weekly:') === 0) {
@@ -240,6 +282,12 @@ function nextOccurrence_(repeat, h, mi, after) {
     if (t > after) return t;
   }
   return null;
+}
+
+/** 檢查 AI 給的重複規則格式。 */
+function validRepeat_(r) {
+  return r === '' || r === 'daily' || /^weekly:[0-6](,[0-6])*$/.test(r) ||
+    /^monthly:([1-9]|[12]\d|3[01])$/.test(r);
 }
 
 /** 重複規則的中文說明。 */
@@ -256,30 +304,23 @@ function describeRepeat_(repeat) {
 }
 
 /**
- * 「牛奶、雞蛋 2盒 吐司」→ ['牛奶', '雞蛋 2盒', '吐司']
- * 用頓號、逗號、換行分隔；只有空白時也會分開，但「2盒」「一瓶」這種數量會黏回前一項。
+ * 從文字中抓金額：「電費 1,520元」「$820」「NT$1200」。
+ * 回傳 { amount, rest } ；沒有金額時 amount 為 0。
  */
-function splitItems_(s) {
-  var parts = normalizeText_(s).split(/[、,，;；\n]+/);
-  var out = [];
-  parts.forEach(function (p) {
-    p = p.trim();
-    if (!p) return;
-    var tokens = p.split(' ');
-    var cur = [];
-    tokens.forEach(function (tk) {
-      var isQty = /^(x|X|\*)?[\d零一二兩两三四五六七八九十半幾几]+(\.\d+)?\s*[^\s\d]{0,3}$/.test(tk) &&
-        !/^[一二三四五六七八九十]{2,}$/.test(tk) && cur.length > 0;
-      if (isQty) cur.push(tk);
-      else { if (cur.length) out.push(cur.join(' ')); cur = [tk]; }
-    });
-    if (cur.length) out.push(cur.join(' '));
-  });
-  return out;
+function extractAmount_(s) {
+  var re = /(?:NT\$?|nt\$?|\$)\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?|(\d{1,3}(?:,\d{3})+|\d{2,})(?:\.\d{1,2})?\s*(?:元|塊錢?|圓)?/;
+  var m = re.exec(s);
+  if (!m) return { amount: 0, rest: s };
+  var amount = parseFloat((m[1] || m[2]).replace(/,/g, ''));
+  return { amount: amount, rest: cleanTitle_(cut_(s, m.index, m[0].length)) };
+}
+
+function formatMoney_(n) {
+  return '$' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
 /**
- * 解析「1 3」「1,3」「2-4」「全部」或品名，回傳 { all, numbers[], names[] }。
+ * 解析「1 3」「1,3」「2-4」「全部」或名稱，回傳 { all, numbers[], names[] }。
  */
 function parseTargets_(s) {
   s = normalizeText_(s);
@@ -296,37 +337,8 @@ function parseTargets_(s) {
   return { all: false, numbers: numbers, names: names };
 }
 
-/**
- * 記帳：「午餐 120」「120 午餐」「全聯 $1,280」「加油 1500元」
- * 回傳 { ok, item, amount } 或 { ok:false, error }
- */
-function parseExpense_(s) {
-  s = normalizeText_(s);
-  var re = /(?:\$|NT\$?|nt\$?)?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\s*(?:元|塊錢?|圓)?/;
-  var m = re.exec(s);
-  if (!m) return { ok: false, error: '請寫金額，例如：記帳 午餐 120' };
-  var amount = parseFloat(m[1].replace(/,/g, '') + (m[2] ? '.' + m[2] : ''));
-  var item = cut_(s, m.index, m[0].length).replace(/^[\s:：]+|[\s:：]+$/g, '');
-  if (!item) item = '（未分類）';
-  if (!(amount > 0)) return { ok: false, error: '金額要大於 0' };
-  return { ok: true, item: item, amount: amount };
-}
-
-/** 「11月」「2026/11」「上個月」→ {y, m}；空字串 → 本月 */
-function parseMonth_(s, now) {
-  var w = wall_(now || new Date());
-  s = normalizeText_(s || '');
-  if (!s || /^(本月|這個?月|这个?月)$/.test(s)) return { y: w.y, m: w.m };
-  if (/^(上個?月|上个?月)$/.test(s)) return w.m === 1 ? { y: w.y - 1, m: 12 } : { y: w.y, m: w.m - 1 };
-  var m = /^(?:(\d{4})[\/\-.年])?(\d{1,2}|[一二三四五六七八九十]{1,3})月?$/.exec(s);
-  if (!m) return null;
-  var mo = cnNumber_(m[2]);
-  if (!(mo >= 1 && mo <= 12)) return null;
-  var y = m[1] ? +m[1] : (mo > w.m ? w.y - 1 : w.y);
-  return { y: y, m: mo };
-}
-
-function formatMoney_(n) {
-  var r = Math.round(n * 100) / 100;
-  return '$' + String(r).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/** 「21:00」「晚上9點」→ {h, mi}；看不懂回傳 null */
+function parseClock_(s) {
+  var t = findTime_(normalizeText_(s));
+  return t ? { h: t.h, mi: t.mi } : null;
 }

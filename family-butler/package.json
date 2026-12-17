@@ -1,0 +1,8 @@
+{
+  "name": "family-butler",
+  "private": true,
+  "description": "LINE 家庭管家（Google Apps Script）",
+  "scripts": {
+    "test": "node --test test/butler.test.js"
+  }
+}
