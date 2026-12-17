@@ -612,7 +612,7 @@
     if (kind === 'date') return XS.st({ noBorder: true, font: { sz: 10.5, color: { rgb: '4A5B70' } }, align: { horizontal: cls || 'left', wrapText: false } });
     if (kind === 'note') return XS.st({ noBorder: true, font: { sz: 10, color: { rgb: cls === 'pink' ? 'D6336C' : '34465D' } }, align: { horizontal: 'left', wrapText: false } });
     if (kind === 'head') return XS.st({ fill: '7895B0', font: { bold: true, color: { rgb: 'FFFFFF' } }, align: { horizontal: returns ? 'left' : 'center' } });
-    if (kind === 'sub') return XS.st({ fill: 'DCE7F1', font: { bold: true, color: { rgb: has('pass') ? '3F7A68' : '34465D' } }, align: { horizontal: 'center' } });
+    if (kind === 'sub') return XS.st({ fill: 'DCE7F1', font: { bold: true, color: { rgb: '34465D' } }, align: { horizontal: 'center' } });
     // 內容
     var o = { align: { horizontal: 'right' }, font: {} }, fill = null;
     if (returns) { o.align = { horizontal: 'left', vertical: 'center' }; if (has('no')) o.align.horizontal = 'center'; }
