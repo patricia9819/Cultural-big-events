@@ -4,17 +4,18 @@
  * 部署前請把下面三個 ID 換成你們的試算表 ID
  * （試算表網址 https://docs.google.com/spreadsheets/d/這一段/edit）
  *
- * 誰能用、能做什麼，全部寫在「廣告資料」試算表的「成員」分頁：
- *   每個人一列，執行「產生個人網址」後，每個人會拿到一條專屬網址。
- *   網頁用部署者（你）的身分讀寫試算表，所以同事不用登入、不用授權，
- *   三份試算表也不用共用給同事。
+ * 只有兩條網址（執行「顯示網址」就會在執行記錄裡看到）：
+ *   一般網址   → 看排程（沒有廣告欄位）、可以提案。傳給全部同事。
+ *   編輯者網址 → 排程、拖拉、看廣告金額、處理提案。只傳給 5 位編輯者。
+ * 網頁用部署者（你）的身分讀寫試算表，所以同事不用登入、不用授權，
+ * 三份試算表也不用共用給同事。第一次打開時網頁會問名字，用來記錄是誰提案、誰改的。
  *
  * 部署設定：執行身分「我」，誰可以存取「任何人」。
  */
 const SCHEDULE_SHEET_ID = '請貼上排程資料試算表的 ID';
 const ADS_SHEET_ID = '請貼上廣告資料試算表的 ID';
 const PROPOSAL_SHEET_ID = '請貼上提案試算表的 ID';
-// 網頁網址（部署作業裡複製的網址，結尾是 /exec）。用來產生每個人的個人網址。
+// 網頁網址（部署作業裡複製的網址，結尾是 /exec）。可以不填，「顯示網址」會自己找。
 const WEB_APP_URL = '請貼上網頁網址';
 
 const POST_SHEET = '貼文';
@@ -24,8 +25,6 @@ const SETTING_SHEET = '設定';
 const REVIEW_SHEET = '待確認';
 const AD_SHEET = '廣告';
 const PROPOSAL_SHEET = '提案';
-const MEMBER_SHEET = '成員';
-const MEMBER_FIELDS = ['姓名', '權限', '看廣告', '可提案', '啟用', '金鑰', '個人網址', '備註'];
 
 const POST_FIELDS = ['ID', '日期', '單位', '標題', '平台', '狀態', '系列', '備註', '負責人', '原字色', '來源',
   '建立者', '更新者', '更新時間', '版本', '排序'];
@@ -42,16 +41,6 @@ const HOLIDAY_SOURCE = '人事行政總處';
 
 function doGet(e) {
   const key = String((e && e.parameter && e.parameter.k) || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 64);
-  const access = getAccess_(key);
-  if (!access.canView) {
-    return HtmlService.createHtmlOutput(
-      '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-      '<div style="font-family:sans-serif;max-width:520px;margin:80px auto;padding:0 24px;line-height:1.7;color:#34465D">' +
-      '<h2>請使用你的個人網址</h2><p>' +
-      (key ? '這條網址已經失效或被停用。' : '這個網址沒有帶個人代碼。') +
-      '請向管理者索取你的個人網址（網址最後會有 <code>?k=</code> 加一串英數字）。</p></div>')
-      .setTitle('小尖兵貼文排程');
-  }
   const t = HtmlService.createTemplateFromFile('Index');
   t.accessKey = key;
   return t.evaluate()
@@ -66,79 +55,57 @@ function include(name) {
 // ------------------------------------------------------------------ 權限
 
 /**
- * 依個人網址的代碼查「成員」分頁，決定這個人能做什麼。
- * 沒帶代碼、但打開網頁的就是部署者本人時，給完整權限（方便你自己直接用部署網址）。
+ * auth = { k: 網址上的代碼, n: 使用者在網頁上填的名字 }
+ * 代碼等於編輯者代碼 → 編輯者；其他人 → 檢視者（可提案）。
+ * 部署者本人直接打開一般網址也是編輯者。
  */
-function getAccess_(key) {
-  const out = { email: '', canView: false, canEdit: false, canSeeAds: false, canPropose: false };
-  key = String(key || '');
-  if (key) {
-    const m = readMembers_().filter(function (r) { return r.key === key; })[0];
-    if (!m || !m.active) return out;
-    out.email = m.name;
-    out.canView = true;
-    out.canEdit = m.role === '編輯者';
-    out.canSeeAds = out.canEdit && m.ads;
-    out.canPropose = out.canEdit || m.propose;
-    return out;
-  }
+function getAccess_(auth) {
+  if (typeof auth === 'string') auth = { k: auth };
+  auth = auth || {};
+  const key = String(auth.k || '');
+  const name = String(auth.n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20);
+  const out = { email: name || '訪客', canView: true, canEdit: false, canSeeAds: false, canPropose: true };
   let me = '', owner = '';
   try { me = Session.getActiveUser().getEmail(); owner = Session.getEffectiveUser().getEmail(); } catch (e) { /* 匿名訪客 */ }
-  if (me && me === owner) {
-    out.email = me;
-    out.canView = out.canEdit = out.canSeeAds = out.canPropose = true;
+  const isOwner = !!me && me === owner;
+  if ((key && key === editorKey_()) || isOwner) {
+    out.canEdit = out.canSeeAds = true;
+    if (!name && isOwner) out.email = me;
   }
   return out;
 }
 
-let membersCache_ = null;
-function readMembers_() {
-  if (membersCache_) return membersCache_;
-  const sheet = SpreadsheetApp.openById(ADS_SHEET_ID).getSheetByName(MEMBER_SHEET);
-  if (!sheet) return (membersCache_ = []);
-  const yes = function (v) { return v === true || /^(是|v|V|✓|✔|y|Y|yes|TRUE|true)$/.test(String(v).trim()); };
-  membersCache_ = readTable_(sheet).rows.filter(function (r) { return String(r['姓名']).trim() && String(r['金鑰']).trim(); })
-    .map(function (r) {
-      return { name: String(r['姓名']).trim(), key: String(r['金鑰']).trim(), role: String(r['權限']).trim() === '編輯者' ? '編輯者' : '檢視者',
-        ads: yes(r['看廣告']), propose: yes(r['可提案']), active: String(r['啟用'] || '是').trim() !== '否' };
-    });
-  return membersCache_;
+/** 編輯者代碼存在指令碼屬性裡，第一次用到時自動產生。 */
+function editorKey_(renew) {
+  const props = PropertiesService.getScriptProperties();
+  let k = props.getProperty('EDITOR_KEY');
+  if (!k || renew) {
+    k = Utilities.getUuid().replace(/-/g, '');
+    props.setProperty('EDITOR_KEY', k);
+  }
+  return k;
 }
 
-/** 手動執行：建立「成員」分頁（如果還沒有），幫還沒有金鑰的人產生金鑰和個人網址。 */
-function 產生個人網址() {
-  const ss = SpreadsheetApp.openById(ADS_SHEET_ID);
-  let sheet = ss.getSheetByName(MEMBER_SHEET);
-  if (!sheet) {
-    sheet = ss.insertSheet(MEMBER_SHEET);
-    sheet.getRange(1, 1, 2, MEMBER_FIELDS.length).setValues([MEMBER_FIELDS,
-      ['（範例）王小明', '檢視者', '否', '是', '是', '', '', '權限填「編輯者」或「檢視者」；看廣告、可提案、啟用填「是」或「否」']]);
-    sheet.setFrozenRows(1);
-  }
-  ensureColumns_(sheet, MEMBER_FIELDS);
+function webAppUrl_() {
   let base = String(WEB_APP_URL || '').trim();
-  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(base)) {
-    const svc = ScriptApp.getService().getUrl() || '';
-    if (/\/exec$/.test(svc)) base = svc;
-    else throw new Error('請先在 Code.gs 最上面的 WEB_APP_URL 貼上網頁網址（部署作業裡複製的、結尾是 /exec 的網址）');
-  }
-  const table = readTable_(sheet);
-  const used = {};
-  table.rows.forEach(function (r) { if (r['金鑰']) used[String(r['金鑰'])] = 1; });
-  let made = 0;
-  table.rows.forEach(function (r, i) {
-    if (!String(r['姓名']).trim()) return;
-    let k = String(r['金鑰'] || '').trim();
-    if (!k) {
-      do { k = Utilities.getUuid().replace(/-/g, ''); } while (used[k]);
-      used[k] = 1;
-      r['金鑰'] = k;
-      made++;
-    }
-    r['個人網址'] = base + '?k=' + k;
-    writeRow_(sheet, i + 2, table.col, r);
-  });
-  return '產生 ' + made + ' 個新的個人網址，請到「成員」分頁複製給每個人';
+  if (/^https:\/\/script\.google\.com\/.+\/exec$/.test(base)) return base;
+  const svc = ScriptApp.getService().getUrl() || '';
+  if (/\/exec$/.test(svc)) return svc;
+  throw new Error('找不到網頁網址：請先部署，再把部署作業裡結尾是 /exec 的網址貼到 Code.gs 最上面的 WEB_APP_URL');
+}
+
+/** 手動執行：在執行記錄印出兩條網址。 */
+function 顯示網址() {
+  const base = webAppUrl_();
+  const msg = '一般網址（傳給全部同事）：\n' + base + '\n\n編輯者網址（只傳給 5 位編輯者）：\n' + base + '?k=' + editorKey_();
+  console.log(msg);
+  return msg;
+}
+
+/** 手動執行：編輯者網址外流時用。舊的編輯者網址立刻失效（變成一般網址的權限）。 */
+function 更換編輯者網址() {
+  editorKey_(true);
+  return 顯示網址();
 }
 
 // ------------------------------------------------------------------ 給網頁呼叫的函式：讀取

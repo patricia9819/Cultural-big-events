@@ -91,7 +91,7 @@
       var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) {
         reject(e && e.message ? e : new Error(String(e)));
       });
-      r[fn].apply(r, [window.ACCESS_KEY || ''].concat(args)); // 個人網址的代碼，伺服器用來確認身分
+      r[fn].apply(r, [{ k: window.ACCESS_KEY || '', n: S.me || '' }].concat(args)); // 網址代碼＋名字，伺服器用來決定權限
     });
   }
   /** 所有寫入依序送出，避免同一則貼文版本號打架。 */
@@ -1343,7 +1343,9 @@
     var role = u.canEdit ? '編輯者' + (u.canSeeAds ? '・可看廣告' : '') : '檢視者' + (u.canPropose ? '・可提案' : '');
     var who = $('who');
     who.textContent = '';
-    add(who, [h('span', null, u.email || ''), h('span', { class: 'role' }, role)]);
+    var me = h('span', { class: 'me', title: '點一下可以改名字' }, u.email || '');
+    me.onclick = function () { askName(true).then(function () { me.textContent = S.me; reloadYear(); }); };
+    add(who, [me, h('span', { class: 'role' }, role)]);
     $('newProposal').hidden = u.canEdit || !u.canPropose;
     fillSelect($('fUnit'), '單位', boot.units.map(function (x) { return x.code; }), boot.units.map(function (x) { return x.name; }));
 
@@ -1368,7 +1370,28 @@
     render();
   }
 
-  run('getBootstrap').then(init, function (e) {
+  /** 名字存在這台電腦的瀏覽器裡；存不了（公司電腦限制）就每次問。 */
+  function loadName() { try { return localStorage.getItem('xjb-name') || ''; } catch (e) { return S.memName || ''; } }
+  function askName(change) {
+    return new Promise(function (resolve) {
+      var d = $('nameDlg'), inp = $('nameInput');
+      inp.value = change ? (S.me || '') : '';
+      $('nameForm').onsubmit = function (ev) {
+        ev.preventDefault();
+        var v = inp.value.replace(/[<>]/g, '').trim().slice(0, 20);
+        if (!v) { inp.focus(); return; }
+        S.me = S.memName = v;
+        try { localStorage.setItem('xjb-name', v); } catch (e) { /* 存不了就算了 */ }
+        d.close();
+        resolve(v);
+      };
+      d.oncancel = function (ev) { if (!S.me) ev.preventDefault(); };
+      d.showModal();
+      inp.focus();
+    });
+  }
+  S.me = loadName();
+  (S.me ? Promise.resolve() : askName()).then(function () { return run('getBootstrap'); }).then(init, function (e) {
     var v = $('view');
     v.textContent = '';
     add(v, h('div', { class: 'card' }, h('h2', null, '載入失敗'), h('p', null, e.message)));

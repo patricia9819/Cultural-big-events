@@ -89,6 +89,15 @@
   </form>
 </dialog>
 
+<dialog id="nameDlg" class="name-dlg" aria-labelledby="nameTitle">
+  <form id="nameForm" method="dialog">
+    <h2 id="nameTitle">請輸入你的名字</h2>
+    <p>用來記錄誰提案、誰修改。只要填一次，這台電腦會記住。</p>
+    <input type="text" id="nameInput" maxlength="20" required placeholder="例如：王小明" autocomplete="name">
+    <div class="ed-foot"><span class="grow"></span><button type="submit" class="btn primary">開始使用</button></div>
+  </form>
+</dialog>
+
 <div id="toast" class="toast" role="status" hidden></div>
 <script>window.ACCESS_KEY = <?!= JSON.stringify(accessKey || '') ?>;</script>
 <?!= include('App'); ?>
