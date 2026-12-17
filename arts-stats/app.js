@@ -788,7 +788,8 @@
         name: String(r['活動名稱'] || '').trim(),
         desc: tidy(r['活動內容簡述']),
         reason: tidy(r['退回原因']),
-        rep: r['申報人員'] == null ? '' : String(r['申報人員'])
+        rep: r['申報人員'] == null ? '' : String(r['申報人員']),
+        locked: statusOf(r['資料狀態']) === 'locked'
       });
     });
     return { items: items, total: items.length, hasDate: hasDate };
@@ -801,12 +802,16 @@
   }
   /** 依目前的申報人員對照重新分類，分成要列出的與略過的 */
   function classifyReturns() {
-    var keep = [], skipped = {}, outside = 0, dup = 0, otherYear = 0, resolved = { pass: 0, pend: 0 };
+    var keep = [], skipped = {}, outside = 0, dup = 0, otherYear = 0, locked = 0, resolved = { pass: 0, pend: 0 };
+    // 退回(已鎖定) 一律不列：清單本身有「資料狀態」就看它，沒有就用活動代號對照今年原始資料
+    var rawLocked = {};
+    if (rawCurrent) rawCurrent.recs.forEach(function (r) { if (r.code && r.status === 'locked') rawLocked[r.code] = 1; });
     var P = periodRange(), Y = num(state.settings.year) + 1911;
     var fin = state.current && state.current.periodFinal && state.current.periodStamp === periodStamp() ? state.current.periodFinal : null;
     // 1. 只留本期內退回的；同一案件留最後一次
     var latest = {};
     state.returns.items.forEach(function (x) {
+      if (x.locked || (x.code && rawLocked[x.code])) { locked++; return; }
       if (x.year != null && x.year !== Y) { otherYear++; return; }
       if (state.returns.hasDate && P) {
         var t = x.declareMs == null ? null : effDate({ declare: new Date(x.declareMs) }, Y);
@@ -825,7 +830,24 @@
       else { var t = C.GROUPS[c.group].title; skipped[t] = (skipped[t] || 0) + 1; }
     });
     keep.sort(function (a, b) { return a.order - b.order; });
-    return { items: keep, skipped: skipped, outside: outside, dup: dup, otherYear: otherYear, resolved: resolved, usedFinal: !!fin };
+    // 3. 原始資料本期是退回、但清單裡沒有的案件（通常是清單較早匯出）
+    var missing = {};
+    if (rawCurrent && fin) {
+      var inList = {};
+      state.returns.items.forEach(function (x) { inList[caseKey(x)] = 1; });
+      var seen = {};
+      rawCurrent.recs.forEach(function (r) {
+        var k = caseKey(r);
+        if (r.status !== 'ret' || r.year !== Y || inList[k] || seen[k] || fin[k] !== 'ret') return;
+        var t = effDate(r, Y);
+        if (P && (!t || t < P.ps || t > P.pe)) return;
+        var c = C.classify(r.rep, state.mapping);
+        if (c.group !== 'culture' && c.group !== 'library') return;
+        seen[k] = 1;
+        missing[c.unit] = (missing[c.unit] || 0) + 1;
+      });
+    }
+    return { missing: missing, items: keep, skipped: skipped, outside: outside, dup: dup, otherYear: otherYear, locked: locked, resolved: resolved, usedFinal: !!fin };
   }
   function caseKey(x) { return x.code ? x.code : (x.name || '') + '|' + (x.rep || ''); }
   function periodRange() {
@@ -866,6 +888,7 @@
     var c = R.items.filter(function (x) { return x.group === 'culture'; }).length, l = R.items.length - c;
     var sk = Object.keys(R.skipped).map(function (k) { return k + ' ' + R.skipped[k]; });
     var notes = [];
+    if (R.locked) notes.push('退回(已鎖定) ' + R.locked);
     if (R.otherYear) notes.push('非 ' + state.settings.year + ' 年活動 ' + R.otherYear);
     if (R.outside) notes.push('不在本期 ' + R.outside);
     if (R.dup) notes.push('重複退回 ' + R.dup);
@@ -873,6 +896,9 @@
     if (R.resolved.pend) notes.push('之後待審核 ' + R.resolved.pend);
     if (sk.length) notes.push(sk.join('、'));
     var warn = !state.returns.hasDate ? note('warn', '清單沒有「申報日期」欄位，無法依本期篩選，全部列出。') : '';
+    var miss = Object.keys(R.missing).map(function (u) { return u + ' ' + R.missing[u] + ' 件'; });
+    if (miss.length) warn += note('warn', '活動原始資料裡本期還有退回案件不在這份清單：' + esc(miss.join('、')) +
+      '。表二-1、表二-2 的退回數有算到它們；若要清單一致，請重新從藝文網匯出退回清單（可能是清單較早匯出）。');
     setBox('statusReturns', fileRow('已載入：' + state.returns.fileName + '（共 ' + state.returns.total + ' 筆）',
         '挑出 文化局＋文資處＋市美館 ' + c + ' 筆、市立圖書館 ' + l + ' 筆' + (notes.length ? '<br>略過：' + esc(notes.join('、')) : '')) +
       tiles([['總筆數', state.returns.total, 'lav', 'i-layers'], ['文化局等', c, 'lav', 'i-building'], ['市立圖書館', l, 'lav', 'i-book']]) + warn);
@@ -977,7 +1003,10 @@
       recs.push({ key: caseKey(rec), rep: rec.rep, t: effDate(rec, Y), status: rec.status, src: 1, order: rec.order });
     });
     if (state.returns) {
+      var rawLocked = {};
+      raw.recs.forEach(function (r) { if (r.code && r.status === 'locked') rawLocked[r.code] = 1; });
       state.returns.items.forEach(function (x) {
+        if (x.locked || (x.code && rawLocked[x.code])) return; // 退回(已鎖定) 不計
         if (x.year != null && x.year !== Y) return;
         if (x.declareMs == null) return;
         recs.push({ key: caseKey(x), rep: x.rep, t: effDate({ declare: new Date(x.declareMs) }, Y), status: 'ret', src: 0, order: x.order });
