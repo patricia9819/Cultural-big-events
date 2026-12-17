@@ -595,7 +595,7 @@
       var mine = p['提案人'] === u.email;
       var pending = p['狀態'] === '待確認';
       if (ed) blank(1);
-      cells.push(h('div', { class: 'cell-col', style: { alignItems: 'flex-start' } }, h('div', null, list(p['單位']).map(unitChip))));
+      cells.push(h('div', { class: 'unit-cell' }, h('div', { class: 'unit-stack' }, list(p['單位']).map(unitChip))));
       var actions = h('div', { class: 'prop-actions' });
       if (ed && pending) {
         add(actions, [h('button', { class: 'btn sm primary', type: 'button', onclick: function () { openProposal(p); } }, '採用／調整'),
@@ -669,7 +669,7 @@
       }
       cells.push(h('div', null, ig));
     } else {
-      cells.push(h('div', { class: 'cell-col', style: { alignItems: 'flex-start' } }, h('div', null, list(post['單位']).map(unitChip))));
+      cells.push(h('div', { class: 'unit-cell' }, h('div', { class: 'unit-stack' }, list(post['單位']).map(unitChip))));
       cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'title-text', style: post['原字色'] ? { color: post['原字色'] } : null }, post['標題']), subEl));
       cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'note-text' }, post['備註'])));
       cells.push(h('div', { style: { justifyContent: 'center' } }, isPub(post) ? h('span', { class: 'pub-mark', 'aria-label': '已發佈' }, '✓') : ''));
