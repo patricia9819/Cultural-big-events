@@ -22,6 +22,7 @@
     '中山堂': ['#BDB3A5', '#ECE7E0', '#6B5F50', '#D9D0C4']
   };
   var INACTIVE = { '取消': 1, '延後': 1 };
+  var NOTE_LABEL = '活動簡介/備註';
   var WD = '日一二三四五六';
   var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -42,6 +43,7 @@
     revs: {},           // 年份 → 伺服器資料版本（即時同步用）
     flash: {},          // 剛被別人改過的貼文／提案 ID，畫面上閃一下
     draftUnits: {},     // 空白列先選好的單位（列的 key → 單位代碼）
+    draftVals: {},      // 空白列打到一半的標題、活動簡介/備註（列的 key → { title, note }）
     dlg: null           // { mode, post, proposal }
   };
 
@@ -281,16 +283,17 @@
     });
   }
 
-  function createFromRow(date, title, draftId, rowKey) {
+  function createFromRow(date, title, draftId, rowKey, note) {
     title = title.trim();
+    note = String(note || '').trim();
     var u = S.boot.user;
     var units = (S.draftUnits[rowKey] || []).join(',');
     removeDraft(date, draftId);
-    if (title) delete S.draftUnits[rowKey];
+    if (title) { delete S.draftUnits[rowKey]; delete S.draftVals[rowKey]; }
     if (!title) { renderKeepScroll(); return; }
     if (u.canEdit) {
       enqueue(function () {
-        return run('savePost', { 'ID': '', '日期': date, '標題': title, '單位': units, '平台': 'FB', '狀態': '企劃中' }).then(function (res) {
+        return run('savePost', { 'ID': '', '日期': date, '標題': title, '單位': units, '備註': note, '平台': 'FB', '狀態': '企劃中' }).then(function (res) {
           yearData(+date.slice(0, 4)).posts.push(res.post);
           renderKeepScroll();
           toast('已新增');
@@ -298,7 +301,7 @@
       });
     } else if (u.canPropose) {
       enqueue(function () {
-        return run('createProposal', { '希望日期': date, '標題': title, '單位': units, 'IG': '', '說明': '' }).then(function (res) {
+        return run('createProposal', { '希望日期': date, '標題': title, '單位': units, 'IG': '', '說明': note }).then(function (res) {
           yearData(+date.slice(0, 4)).proposals.push(res.proposal);
           renderKeepScroll();
           toast('已送出提案，等編輯者確認後才會正式排入');
@@ -306,6 +309,16 @@
       });
     }
     renderKeepScroll();
+  }
+  /** 提案人直接在清單上改自己提案的活動簡介/備註。 */
+  function patchProposal(r, changes) {
+    return enqueue(function () {
+      return run('updateProposal', Object.assign({ 'ID': r['ID'], '版本': r['版本'] }, changes)).then(function (res) {
+        if (res.conflict) { conflictReload(); return; }
+        Object.assign(r, res.proposal);
+        toast('已儲存');
+      });
+    });
   }
   function removeDraft(date, id) {
     if (!id || !S.drafts[date]) return;
@@ -407,7 +420,7 @@
 
   function headerRow() {
     var u = S.boot.user;
-    var labels = (u.canEdit ? [''] : []).concat(['單位', '標題', '備註', '已發佈']).concat(u.canEdit && u.canSeeAds ? ['廣告', '投放'] : []).concat(['IG貼文', '']);
+    var labels = (u.canEdit ? [''] : []).concat(['單位', '標題', '活動簡介/備註', '已發佈']).concat(u.canEdit && u.canSeeAds ? ['廣告', '投放'] : []).concat(['IG貼文', '']);
     return h('div', { class: 'row head', role: 'row' },
       h('div', { class: 'c', role: 'columnheader' }, '日期'),
       h('div', { class: 'c', role: 'columnheader' }, '星期'),
@@ -522,8 +535,9 @@
   }
 
   function titleInput(value, placeholder, onCommit, color, label) {
-    var t = h('textarea', { class: 'title-in' + (label === '備註' ? ' note-in' : ''), rows: '1', value: value, placeholder: placeholder,
-      'aria-label': label || '標題', title: label === '備註' ? 'Enter 儲存，Shift+Enter 換行' : null, style: color ? { color: color } : null });
+    var isNote = label === NOTE_LABEL;
+    var t = h('textarea', { class: 'title-in' + (isNote ? ' note-in' : ''), rows: '1', value: value, placeholder: placeholder,
+      'aria-label': label || '標題', title: isNote ? 'Enter 儲存，Shift+Enter 換行' : null, style: color ? { color: color } : null });
     var original = value;
     t.addEventListener('input', function () { grow(t); });
     t.addEventListener('keydown', function (e) {
@@ -555,28 +569,59 @@
         // 空白列也可以先選單位，輸入標題後一起存
         var eub = h('button', { class: 'unit-btn unit-empty', type: 'button', 'aria-label': r.date + ' 單位' });
         fillUnitBtn(eub, (S.draftUnits[r.key] || []).join(','));
+        eub.addEventListener('mousedown', function (e) { e.preventDefault(); }); // 不搶走標題欄的焦點
         eub.addEventListener('click', function () {
           openUnitPop(eub, S.draftUnits[r.key] || [], function (codes) {
             S.draftUnits[r.key] = codes;
             fillUnitBtn(eub, codes.join(','));
             var t = eub.closest('.row').querySelector('textarea');
-            if (t && codes.length && !t.value.trim()) setTimeout(function () { t.focus(); }, 0);
+            if (t && codes.length) setTimeout(function () { t.focus(); }, 0);
           });
         });
         cells.push(h('div', null, eub));
       } else blank(1);
+      var ta = null, nt = null;
       if (ed || u.canPropose) {
-        var commit = function (v) { createFromRow(r.date, v, r.draftId, r.key); };
-        // 用 + 多開的空白列，沒輸入就離開時自動收掉
-        if (r.kind === 'draft') commit.onSame = function () { removeDraft(r.date, r.draftId); renderKeepScroll(); };
-        var ta = titleInput('', ed ? '輸入標題新增貼文' : '輸入標題提出提案', commit);
+        // 空白列：標題、活動簡介/備註都可以先填，按 Enter 或離開這一列時才一起送出
+        var dv = S.draftVals[r.key] || { title: '', note: '' };
+        var keep = function () { if (dv.title || dv.note) S.draftVals[r.key] = dv; else delete S.draftVals[r.key]; };
+        ta = h('textarea', { class: 'title-in', rows: '1', value: dv.title, placeholder: ed ? '輸入標題新增貼文' : '輸入標題提出提案', 'aria-label': '標題' });
+        nt = h('textarea', { class: 'title-in note-in', rows: '1', value: dv.note, placeholder: ed ? '' : '活動簡介/備註（選填）',
+          'aria-label': NOTE_LABEL, title: 'Enter 送出，Shift+Enter 換行' });
+        var done = false;
+        var submit = function () {
+          if (done) return;
+          if (!dv.title.trim()) { if (dv.note.trim()) toast('請先輸入標題', true); return; }
+          done = true;
+          createFromRow(r.date, dv.title, r.draftId, r.key, dv.note);
+        };
+        [ta, nt].forEach(function (t) {
+          t.addEventListener('input', function () { grow(t); dv.title = ta.value; dv.note = nt.value; keep(); });
+          t.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
+            if (e.key === 'Escape') { ta.value = nt.value = dv.title = dv.note = ''; keep(); t.blur(); }
+          });
+        });
+        // 焦點離開這一列（不是跳到同一列的另一格或單位選單）時：有標題就送出；+ 多開的空白列什麼都沒填就收掉
+        mv.addEventListener('focusout', function () {
+          setTimeout(function () {
+            var a = document.activeElement;
+            if (done || !mv.isConnected || (a && (mv.contains(a) || $('unitPop').contains(a)))) return;
+            if (dv.title.trim()) submit();
+            else if (r.kind === 'draft' && !dv.note.trim() && !(S.draftUnits[r.key] || []).length) { removeDraft(r.date, r.draftId); renderKeepScroll(); }
+          }, 0);
+        });
         cells.push(h('div', null, ta));
-      } else blank(1);
-      blank(ads ? 5 : 3);
+        cells.push(h('div', null, nt));
+      } else blank(2);
+      blank(ads ? 4 : 2);
       if (r.kind === 'draft') {
         // 多開的空白列：按一下就移除（mousedown 先擋住，避免標題欄失焦時把打到一半的字存成貼文）
         var rm = moreBtn(function () {
-          if (ta) ta.value = ''; // 先清空，標題欄失焦時才不會存成貼文
+          if (ta) { ta.value = ''; nt.value = ''; } // 先清空，離開這一列時才不會存成貼文
+          delete S.draftVals[r.key];
+          delete S.draftUnits[r.key];
+          done = true;
           removeDraft(r.date, r.draftId);
           renderKeepScroll();
         });
@@ -608,7 +653,12 @@
         (p['狀態'] === '退回' ? '\n退回原因：' + (p['處理說明'] || '（沒有填寫）') : '');
       cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'title-text' }, p['標題']), h('div', { class: 'sub' }, subText),
         actions.childNodes.length ? actions : null));
-      cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'note-text' }, p['說明'])));
+      if (mine && pending && !ed) {
+        cells.push(h('div', { class: 'cell-col' }, titleInput(p['說明'], '活動簡介/備註（選填）', function (v, setOriginal) {
+          setOriginal(v.trim());
+          patchProposal(p, { '說明': v.trim() });
+        }, '', NOTE_LABEL)));
+      } else cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'note-text' }, p['說明'])));
       cells.push(h('div', { style: { justifyContent: 'center' } }, h('span', { class: 's prop' }, pending ? '提案' : '退回')));
       blank(ads ? 2 : 0);
       cells.push(h('div', { style: { justifyContent: 'center' } }, p['IG'] ? '✓' : ''));
@@ -646,7 +696,7 @@
       cells.push(h('div', { class: 'cell-col' }, titleInput(post['備註'], '', function (v, setOriginal) {
         setOriginal(v.trim());
         patchPost(post, { '備註': v.trim() });
-      }, '', '備註')));
+      }, '', NOTE_LABEL)));
       var ig = h('input', { type: 'checkbox', class: 'cb cb-ig', 'aria-label': 'IG 貼文', checked: hasIG(post) });
       ig.addEventListener('change', function () { patchPost(post, { '平台': withIG(post['平台'], ig.checked) }); });
       var pub = h('input', { type: 'checkbox', class: 'cb cb-pub', 'aria-label': '已發佈', checked: isPub(post) });
@@ -1220,7 +1270,7 @@
     drawUnitPicker(!editable);
     $('edIG').checked = isProp || mode === 'accept' ? !!p['IG'] : hasIG(p);
     $('edSeries').value = p['系列'] || '';
-    $('edNoteLabel').firstChild.textContent = isProp || mode === 'accept' ? '說明' : '備註';
+    $('edNoteLabel').firstChild.textContent = NOTE_LABEL;
     $('edNote').value = isProp || mode === 'accept' ? (p['說明'] || '') : (p['備註'] || '');
     var showAd = u.canSeeAds && u.canEdit && !isProp;
     $('edAdBox').hidden = !showAd;
