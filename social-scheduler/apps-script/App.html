@@ -38,6 +38,10 @@
     listEl: null,
     rowEls: {},
     queue: Promise.resolve(),
+    inflight: 0,        // 還在送出的寫入數，送完前不套用別人的更新
+    revs: {},           // 年份 → 伺服器資料版本（即時同步用）
+    flash: {},          // 剛被別人改過的貼文／提案 ID，畫面上閃一下
+    draftUnits: {},     // 空白列先選好的單位（列的 key → 單位代碼）
     dlg: null           // { mode, post, proposal }
   };
 
@@ -96,7 +100,9 @@
   }
   /** 所有寫入依序送出，避免同一則貼文版本號打架。 */
   function enqueue(task) {
-    S.queue = S.queue.then(task).catch(function (e) { toast('沒有存成功：' + e.message, true); reloadYear(); });
+    S.inflight++;
+    S.queue = S.queue.then(task).catch(function (e) { toast('沒有存成功：' + e.message, true); reloadYear(); })
+      .then(function () { S.inflight--; });
     return S.queue;
   }
   var toastTimer;
@@ -142,11 +148,70 @@
     if (S.loading[y]) return S.loading[y];
     S.loading[y] = run('getYear', y).then(function (data) {
       S.cache[y] = data;
+      S.revs[y] = data.rev;
+      mergeHolidays(y, data.holidays);
       delete S.loading[y];
       return data;
     }, function (e) { delete S.loading[y]; throw e; });
     return S.loading[y];
   }
+  /** 伺服器回傳某一年的國定假日（會自動去人事行政總處抓），換掉畫面上同一年的舊資料。 */
+  function mergeHolidays(y, hols) {
+    if (!Array.isArray(hols)) return;
+    var pre = String(y);
+    S.boot.events = S.boot.events.filter(function (e) { return !(e.type === '國定假日' && e.start.slice(0, 4) === pre); }).concat(hols);
+  }
+
+  // ---------------------------------------------------------------- 即時同步
+  // 每 4 秒問伺服器資料版本有沒有變，有變才重新抓這一年；每分鐘也會整個重抓一次（抓得到直接在試算表上改的內容）。
+  // 正在打字、選單位、拖拉、開著編輯視窗或還在儲存時先不更新，等手上的動作結束再套用。
+  var LIVE_MS = 4000, FULL_MS = 60000;
+  function busy() {
+    var a = document.activeElement;
+    if (S.drag || popState || S.inflight > 0 || $('editor').open || $('nameDlg').open) return true;
+    return !!(a && $('view').contains(a) && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || (a.tagName === 'INPUT' && /^(text|number|search|date)$/.test(a.type))));
+  }
+  function startLive() {
+    S.lastFull = Date.now();
+    setInterval(liveTick, LIVE_MS);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) liveTick(); });
+  }
+  function liveTick() {
+    if (S.deferred && !busy()) { var d = S.deferred; S.deferred = null; applyFresh(d.y, d.data); }
+    if (document.hidden || S.polling || !S.cache[S.y]) return;
+    var y = S.y, full = Date.now() - S.lastFull > FULL_MS;
+    S.polling = true;
+    (full ? Promise.resolve(null) : run('getRev')).then(function (rev) {
+      if (!full && rev === S.revs[y]) return;
+      return run('getYear', y).then(function (data) { S.lastFull = Date.now(); applyFresh(y, data); });
+    }).then(function () { setLive(true); }, function () { setLive(false); }).then(function () { S.polling = false; });
+  }
+  function applyFresh(y, data) {
+    if (busy()) { S.deferred = { y: y, data: data }; return; }
+    var old = S.cache[y];
+    S.revs[y] = data.rev;
+    var oldHol = JSON.stringify(S.boot.events);
+    mergeHolidays(y, data.holidays);
+    if (old && JSON.stringify([old.posts, old.proposals]) === JSON.stringify([data.posts, data.proposals]) &&
+      oldHol === JSON.stringify(S.boot.events)) return;
+    if (old) {
+      var ver = {};
+      old.posts.forEach(function (p) { ver['p' + p['ID']] = p['版本']; });
+      old.proposals.forEach(function (p) { ver['r' + p['ID']] = p['版本']; });
+      data.posts.forEach(function (p) { if (ver['p' + p['ID']] !== p['版本']) S.flash[p['ID']] = 1; });
+      data.proposals.forEach(function (p) { if (ver['r' + p['ID']] !== p['版本']) S.flash[p['ID']] = 1; });
+    }
+    S.cache[y] = data;
+    if (y === S.y && !S.search) renderKeepScroll();
+    setTimeout(function () { S.flash = {}; }, 100);
+  }
+  function setLive(ok) {
+    var el = $('live');
+    if (!el) return;
+    el.className = 'live' + (ok ? '' : ' off');
+    el.textContent = ok ? '即時同步' : '連線中斷，重新連線中';
+  }
+
   function reloadYear() {
     delete S.cache[S.y];
     render();
@@ -216,14 +281,16 @@
     });
   }
 
-  function createFromRow(date, title, draftId) {
+  function createFromRow(date, title, draftId, rowKey) {
     title = title.trim();
     var u = S.boot.user;
+    var units = (S.draftUnits[rowKey] || []).join(',');
     removeDraft(date, draftId);
+    if (title) delete S.draftUnits[rowKey];
     if (!title) { renderKeepScroll(); return; }
     if (u.canEdit) {
       enqueue(function () {
-        return run('savePost', { 'ID': '', '日期': date, '標題': title, '平台': 'FB', '狀態': '企劃中' }).then(function (res) {
+        return run('savePost', { 'ID': '', '日期': date, '標題': title, '單位': units, '平台': 'FB', '狀態': '企劃中' }).then(function (res) {
           yearData(+date.slice(0, 4)).posts.push(res.post);
           renderKeepScroll();
           toast('已新增');
@@ -231,7 +298,7 @@
       });
     } else if (u.canPropose) {
       enqueue(function () {
-        return run('createProposal', { '希望日期': date, '標題': title, '單位': '', 'IG': '', '說明': '' }).then(function (res) {
+        return run('createProposal', { '希望日期': date, '標題': title, '單位': units, 'IG': '', '說明': '' }).then(function (res) {
           yearData(+date.slice(0, 4)).proposals.push(res.proposal);
           renderKeepScroll();
           toast('已送出提案，等編輯者確認後才會正式排入');
@@ -340,7 +407,7 @@
 
   function headerRow() {
     var u = S.boot.user;
-    var labels = (u.canEdit ? [''] : []).concat(['單位', '標題', '備註', 'IG貼文', '已發佈']).concat(u.canEdit && u.canSeeAds ? ['廣告', '投放'] : []).concat(['']);
+    var labels = (u.canEdit ? [''] : []).concat(['單位', '標題', '備註', '已發佈']).concat(u.canEdit && u.canSeeAds ? ['廣告', '投放'] : []).concat(['IG貼文', '']);
     return h('div', { class: 'row head', role: 'row' },
       h('div', { class: 'c', role: 'columnheader' }, '日期'),
       h('div', { class: 'c', role: 'columnheader' }, '星期'),
@@ -369,7 +436,8 @@
     var we = d.getDay() === 0 || d.getDay() === 6;
     var isHol = eventsOn(r.date).some(function (e) { return e.type === '國定假日'; });
     el.className = 'row ' + r.kind + (r.date === TODAY ? ' now' : isHol ? ' hol-day' : we ? ' we' : '') + (r.last ? ' day-end' : '') +
-      (r.kind === 'prop' && r.prop['狀態'] === '退回' ? ' rejected' : '');
+      (r.kind === 'prop' && r.prop['狀態'] === '退回' ? ' rejected' : '') +
+      ((r.post && S.flash[r.post['ID']]) || (r.prop && S.flash[r.prop['ID']]) ? ' flash' : '');
     el.dataset.key = r.key;
     el.dataset.kind = r.kind;
     el.dataset.date = r.date;
@@ -429,9 +497,22 @@
 
     if (r.kind === 'empty' || r.kind === 'draft') {
       if (ed) blank(1);
-      blank(1);
       if (ed || u.canPropose) {
-        var commit = function (v) { createFromRow(r.date, v, r.draftId); };
+        // 空白列也可以先選單位，輸入標題後一起存
+        var eub = h('button', { class: 'unit-btn unit-empty', type: 'button', 'aria-label': r.date + ' 單位' });
+        fillUnitBtn(eub, (S.draftUnits[r.key] || []).join(','));
+        eub.addEventListener('click', function () {
+          openUnitPop(eub, S.draftUnits[r.key] || [], function (codes) {
+            S.draftUnits[r.key] = codes;
+            fillUnitBtn(eub, codes.join(','));
+            var t = eub.closest('.row').querySelector('textarea');
+            if (t && codes.length && !t.value.trim()) setTimeout(function () { t.focus(); }, 0);
+          });
+        });
+        cells.push(h('div', null, eub));
+      } else blank(1);
+      if (ed || u.canPropose) {
+        var commit = function (v) { createFromRow(r.date, v, r.draftId, r.key); };
         // 用 + 多開的空白列，沒輸入就離開時自動收掉
         if (r.kind === 'draft') commit.onSame = function () { removeDraft(r.date, r.draftId); renderKeepScroll(); };
         var ta = titleInput('', ed ? '輸入標題新增貼文' : '輸入標題提出提案', commit);
@@ -474,9 +555,9 @@
       cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'title-text' }, p['標題']), h('div', { class: 'sub' }, subText),
         actions.childNodes.length ? actions : null));
       cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'note-text' }, p['說明'])));
-      cells.push(h('div', { style: { justifyContent: 'center' } }, p['IG'] ? '✓' : ''));
       cells.push(h('div', { style: { justifyContent: 'center' } }, h('span', { class: 's prop' }, pending ? '提案' : '退回')));
       blank(ads ? 2 : 0);
+      cells.push(h('div', { style: { justifyContent: 'center' } }, p['IG'] ? '✓' : ''));
       cells.push(h('div', null, moreBtn(function () { openProposal(p); })));
       add(mv, cells);
       return mv;
@@ -514,7 +595,6 @@
       }, '', '備註')));
       var ig = h('input', { type: 'checkbox', class: 'cb cb-ig', 'aria-label': 'IG 貼文', checked: hasIG(post) });
       ig.addEventListener('change', function () { patchPost(post, { '平台': withIG(post['平台'], ig.checked) }); });
-      cells.push(h('div', null, ig));
       var pub = h('input', { type: 'checkbox', class: 'cb cb-pub', 'aria-label': '已發佈', checked: isPub(post) });
       pub.addEventListener('change', function () { patchPost(post, { '狀態': pub.checked ? PUB : '企劃中' }); });
       cells.push(h('div', null, pub));
@@ -533,12 +613,13 @@
         cells.push(h('div', null, sel));
         cells.push(h('div', null, paid));
       }
+      cells.push(h('div', null, ig));
     } else {
       cells.push(h('div', { class: 'cell-col', style: { alignItems: 'flex-start' } }, h('div', null, list(post['單位']).map(unitChip))));
       cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'title-text', style: post['原字色'] ? { color: post['原字色'] } : null }, post['標題']), subEl));
       cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'note-text' }, post['備註'])));
-      cells.push(h('div', { style: { justifyContent: 'center' } }, hasIG(post) ? '✓' : ''));
       cells.push(h('div', { style: { justifyContent: 'center' } }, isPub(post) ? h('span', { class: 'pub-mark', 'aria-label': '已發佈' }, '✓') : ''));
+      cells.push(h('div', { style: { justifyContent: 'center' } }, hasIG(post) ? '✓' : ''));
     }
     cells.push(h('div', null, ed ? deleteBtn('刪除「' + post['標題'] + '」', function () { deletePostInline(post); })
       : moreBtn(function () { openPost(post); })));
@@ -1345,7 +1426,7 @@
     who.textContent = '';
     var me = h('span', { class: 'me', title: '點一下可以改名字' }, u.email || '');
     me.onclick = function () { askName(true).then(function () { me.textContent = S.me; reloadYear(); }); };
-    add(who, [me, h('span', { class: 'role' }, role)]);
+    add(who, [me, h('span', { class: 'role' }, role), h('span', { class: 'live', id: 'live' }, '即時同步')]);
     $('newProposal').hidden = u.canEdit || !u.canPropose;
     fillSelect($('fUnit'), '單位', boot.units.map(function (x) { return x.code; }), boot.units.map(function (x) { return x.name; }));
 
@@ -1368,6 +1449,7 @@
     $('edDelete').onclick = deleteFromDialog;
     $('edReject').onclick = function () { rejectProp(S.dlg.data); };
     render();
+    startLive();
   }
 
   /** 名字存在這台電腦的瀏覽器裡；存不了（公司電腦限制）就每次問。 */

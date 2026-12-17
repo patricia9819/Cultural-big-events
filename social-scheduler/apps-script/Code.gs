@@ -77,11 +77,10 @@ function getAccess_(auth) {
 
 /** 編輯者代碼存在指令碼屬性裡，第一次用到時自動產生。 */
 function editorKey_(renew) {
-  const props = PropertiesService.getScriptProperties();
-  let k = props.getProperty('EDITOR_KEY');
+  let k = cachedProp_('EDITOR_KEY');
   if (!k || renew) {
     k = Utilities.getUuid().replace(/-/g, '');
-    props.setProperty('EDITOR_KEY', k);
+    setCachedProp_('EDITOR_KEY', k);
   }
   return k;
 }
@@ -148,8 +147,65 @@ function getYear(key, year) {
   const access = getAccess_(key);
   if (!access.canView) throw new Error('沒有權限');
   const prefix = String(year);
+  const rev = getRev_(); // 先記下版本，讀資料途中有人改的話，下一輪輪詢會再抓一次
+  const holidays = ensureHolidays_(Number(year));
   const posts = readPosts_().filter(function (p) { return p['日期'].slice(0, 4) === prefix; });
-  return { posts: attachAds_(posts, access), proposals: readProposals_(access, prefix) };
+  return { posts: attachAds_(posts, access), proposals: readProposals_(access, prefix), holidays: holidays, rev: rev };
+}
+
+/** 即時同步：網頁每幾秒問一次，版本變了才重新抓整年的資料。 */
+function getRev(key) {
+  getAccess_(key);
+  return getRev_();
+}
+
+function getRev_() {
+  return cachedProp_('REV') || '0';
+}
+
+/** 每次寫入後呼叫，讓其他人的網頁知道要更新。 */
+function bumpRev_() {
+  setCachedProp_('REV', String(Date.now()) + Math.floor(Math.random() * 1000));
+}
+
+/**
+ * 常被讀的設定（資料版本、編輯者代碼）先讀快取：
+ * 20 個人每幾秒問一次，直接讀指令碼屬性會超過 Google 每天的讀取上限。
+ */
+function cachedProp_(k) {
+  const cache = CacheService.getScriptCache();
+  let v = cache.get(k);
+  if (v === null) {
+    v = PropertiesService.getScriptProperties().getProperty(k) || '';
+    cache.put(k, v, 21600);
+  }
+  return v;
+}
+function setCachedProp_(k, v) {
+  PropertiesService.getScriptProperties().setProperty(k, v);
+  CacheService.getScriptCache().put(k, v, 21600);
+}
+
+/** 某一年的國定假日。分頁裡還沒有這一年的資料時，自動去人事行政總處抓（失敗的話 6 小時內不再重試）。 */
+function ensureHolidays_(year) {
+  const read = function () {
+    return readTable_(SpreadsheetApp.openById(SCHEDULE_SHEET_ID).getSheetByName(EVENT_SHEET)).rows
+      .filter(function (e) { return String(e['類型']) === '國定假日' && toDateStr_(e['開始']).slice(0, 4) === String(year); })
+      .map(function (e) { return { start: toDateStr_(e['開始']), end: toDateStr_(e['結束'] || e['開始']), name: String(e['名稱']), type: '國定假日' }; });
+  };
+  let list = read();
+  const now = new Date().getFullYear();
+  const props = PropertiesService.getScriptProperties();
+  // HOL_OK_年份：這一年已經用新版規則（排除補行上班）抓過，就不用再抓
+  if (year < 2017 || year > now + 1 || cachedProp_('HOL_OK_' + year)) return list;
+  const tried = Number(props.getProperty('HOL_TRY_' + year)) || 0;
+  if (Date.now() - tried < 6 * 3600 * 1000) return list;
+  props.setProperty('HOL_TRY_' + year, String(Date.now()));
+  try {
+    withLock_(function () { syncHolidays(year); });
+    list = read();
+  } catch (e) { /* 還沒公布或暫時抓不到，下次再試 */ }
+  return list;
 }
 
 /** 跨年度搜尋標題、備註、系列。最多回傳 300 則。 */
@@ -348,7 +404,8 @@ function syncHolidays(year) {
   year = Number(year) || new Date().getFullYear();
   const days = fetchOfficialCalendar_(year) || fetchMirrorCalendar_(year);
   if (!days) throw new Error(year + ' 年的辦公日曆表還沒有公布，或暫時抓不到');
-  const named = days.filter(function (d) { return d.name; });
+  // 只要「放假」的日子；「補行上班」這種有名稱但要上班的日子不算
+  const named = days.filter(function (d) { return d.name && d.off !== false; });
   const sheet = SpreadsheetApp.openById(SCHEDULE_SHEET_ID).getSheetByName(EVENT_SHEET);
   ensureColumns_(sheet, ['開始', '結束', '名稱', '類型', '來源']);
   const table = readTable_(sheet);
@@ -372,6 +429,7 @@ function syncHolidays(year) {
     sheet.getRange(start, col['開始'] + 1, rows.length, 2).setNumberFormat('@');
     sheet.getRange(start, 1, rows.length, width).setValues(rows);
   }
+  setCachedProp_('HOL_OK_' + year, '1');
   return year + ' 年：寫入 ' + rows.length + ' 筆國定假日';
 }
 
@@ -382,6 +440,7 @@ function 同步國定假日() {
   [y, y + 1].forEach(function (year) {
     try { out.push(syncHolidays(year)); } catch (e) { out.push(year + ' 年：' + e.message); }
   });
+  bumpRev_();
   Logger.log(out.join('\n'));
   return out.join('\n');
 }
@@ -413,10 +472,12 @@ function fetchOfficialCalendar_(year) {
     const head = rows.shift().map(function (h) { return String(h).trim(); });
     const iDate = head.findIndex(function (h) { return h.indexOf('日期') >= 0; });
     const iNote = head.findIndex(function (h) { return h.indexOf('備註') >= 0 || h.indexOf('說明') >= 0; });
+    const iOff = head.findIndex(function (h) { return h.indexOf('放假') >= 0; });
     if (iDate < 0) return null;
     const out = rows.map(function (r) {
       const s = String(r[iDate]).replace(/\D/g, '');
-      return { date: s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8), name: iNote >= 0 ? String(r[iNote]).trim() : '', source: '' };
+      return { date: s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8), name: iNote >= 0 ? String(r[iNote]).trim() : '',
+        off: iOff >= 0 ? String(r[iOff]).trim() === '2' : true, source: '' };
     }).filter(function (d) { return d.date.slice(0, 4) === String(year); });
     return out.length > 300 ? out : null;
   } catch (e) {
@@ -432,7 +493,8 @@ function fetchMirrorCalendar_(year) {
     const data = JSON.parse(res.getContentText());
     return data.map(function (d) {
       const s = String(d.date);
-      return { date: s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8), name: String(d.description || '').trim(), source: '備用來源' };
+      return { date: s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8), name: String(d.description || '').trim(),
+        off: d.isHoliday !== false, source: '備用來源' };
     });
   } catch (e) {
     return null;
@@ -445,7 +507,9 @@ function withLock_(fn) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    return fn();
+    const out = fn();
+    bumpRev_(); // 所有寫入都經過這裡，順便通知其他人的網頁更新
+    return out;
   } finally {
     lock.releaseLock();
   }
