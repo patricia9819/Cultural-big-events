@@ -15,15 +15,22 @@
   var INACTIVE = { '取消': 1, '延後': 1 };
   var TODO = { '企劃中': 1, '撰稿中': 1, '待審': 1 };
   var WD = '日一二三四五六';
+  var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var S = {
     boot: null,
     view: 'list',
-    y: 0, m: 0,            // m: 1–12
-    cache: {},             // 年份 → 貼文陣列
+    y: 0, m: 0,
+    cache: {},          // 年份 → { posts, proposals }
     loading: {},
-    search: null,          // { q, posts }
-    editing: null
+    search: null,       // { q, posts }
+    drafts: {},         // 日期 → [草稿 id]
+    draftSeq: 0,
+    drag: null,
+    listEl: null,
+    rowEls: {},
+    queue: Promise.resolve(),
+    dlg: null           // { mode, post, proposal }
   };
 
   // ---------------------------------------------------------------- 工具
@@ -36,7 +43,8 @@
       if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
       else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
       else if (k === 'class') el.className = v;
-      else if (k === 'text') el.textContent = v;
+      else if (k === 'value') el.value = v;
+      else if (k === 'checked') el.checked = !!v;
       else el.setAttribute(k, v === true ? '' : v);
     });
     for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
@@ -54,6 +62,20 @@
   var TODAY = ymd(new Date());
   function money(n) { return 'NT$' + Number(n || 0).toLocaleString('en-US'); }
   function list(s) { return String(s || '').split(',').map(function (x) { return x.trim(); }).filter(String); }
+  function shortName(email) { return String(email || '').split('@')[0]; }
+  function hasIG(p) { return list(p['平台']).indexOf('IG') >= 0; }
+  function withIG(platforms, on) {
+    var base = list(platforms).filter(function (x) { return x !== 'IG'; });
+    if (!base.length && !on) base = ['FB'];
+    if (on) base.push('IG');
+    return base.join(',');
+  }
+  function byOrder(a, b) {
+    if (a['日期'] !== b['日期']) return a['日期'] < b['日期'] ? -1 : 1;
+    var x = Number(a['排序']) || 9999, y = Number(b['排序']) || 9999;
+    if (x !== y) return x - y;
+    return a['ID'] < b['ID'] ? -1 : 1;
+  }
 
   function run(fn) {
     var args = Array.prototype.slice.call(arguments, 1);
@@ -63,6 +85,11 @@
       });
       r[fn].apply(r, args);
     });
+  }
+  /** 所有寫入依序送出，避免同一則貼文版本號打架。 */
+  function enqueue(task) {
+    S.queue = S.queue.then(task).catch(function (e) { toast('沒有存成功：' + e.message, true); reloadYear(); });
+    return S.queue;
   }
   var toastTimer;
   function toast(msg, isErr) {
@@ -86,50 +113,132 @@
     var c = STATUS_STYLE[st] || STATUS_STYLE['企劃中'];
     return h('span', { class: 's', style: { background: c[0], color: c[1] } }, st || '—');
   }
+  function eventsOn(day) {
+    return S.boot.events.filter(function (e) { return e.start <= day && day <= e.end; });
+  }
 
   // ---------------------------------------------------------------- 資料
   function loadYear(y) {
     if (S.cache[y]) return Promise.resolve(S.cache[y]);
     if (S.loading[y]) return S.loading[y];
-    S.loading[y] = run('getPosts', y).then(function (posts) {
-      S.cache[y] = posts;
+    S.loading[y] = run('getYear', y).then(function (data) {
+      S.cache[y] = data;
       delete S.loading[y];
-      return posts;
+      return data;
     }, function (e) { delete S.loading[y]; throw e; });
     return S.loading[y];
   }
+  function reloadYear() {
+    delete S.cache[S.y];
+    render();
+  }
+  function conflictReload() {
+    toast('有人剛改過資料，已重新載入最新內容，請再確認一次。', true);
+    reloadYear();
+  }
+  function yearData(y) { return S.cache[y] || { posts: [], proposals: [] }; }
+  function findPost(id) {
+    var y = +String(id).slice(1, 5);
+    return yearData(y).posts.filter(function (p) { return p['ID'] === id; })[0];
+  }
+  function monthPrefix() { return S.y + '-' + pad(S.m); }
   function monthPosts() {
-    var prefix = S.y + '-' + pad(S.m);
-    return (S.cache[S.y] || []).filter(function (p) { return p['日期'].slice(0, 7) === prefix; });
+    var pre = monthPrefix();
+    return yearData(S.y).posts.filter(function (p) { return p['日期'].slice(0, 7) === pre; });
+  }
+  function monthProposals() {
+    var pre = monthPrefix();
+    return yearData(S.y).proposals.filter(function (r) { return r['希望日期'].slice(0, 7) === pre; });
+  }
+  function filtersActive() {
+    return !!(S.search || $('q').value.trim() || $('fUnit').value || $('fPlatform').value || $('fStatus').value);
   }
   function applyFilters(posts) {
     var q = $('q').value.trim().toLowerCase();
-    var fu = $('fUnit').value, fp = $('fPlatform').value, fs = $('fStatus').value, fo = $('fOwner').value;
+    var fu = $('fUnit').value, fp = $('fPlatform').value, fs = $('fStatus').value;
     return posts.filter(function (p) {
       if (q && !S.search && (p['標題'] + ' ' + p['備註'] + ' ' + p['系列']).toLowerCase().indexOf(q) < 0) return false;
       if (fu && list(p['單位']).indexOf(fu) < 0) return false;
       if (fp && list(p['平台']).indexOf(fp) < 0) return false;
       if (fs && p['狀態'] !== fs) return false;
-      if (fo && p['負責人'] !== fo) return false;
       return true;
-    }).sort(function (a, b) { return a['日期'] < b['日期'] ? -1 : a['日期'] > b['日期'] ? 1 : (a['ID'] < b['ID'] ? -1 : 1); });
+    }).sort(byOrder);
   }
-  function upsertCache(post) {
-    Object.keys(S.cache).forEach(function (y) {
-      S.cache[y] = S.cache[y].filter(function (p) { return p['ID'] !== post['ID']; });
+  function visibleProposals() {
+    if (!$('fProposals').checked || S.search) return [];
+    var q = $('q').value.trim().toLowerCase(), fu = $('fUnit').value;
+    return monthProposals().filter(function (r) {
+      if (q && (r['標題'] + ' ' + r['說明']).toLowerCase().indexOf(q) < 0) return false;
+      if (fu && list(r['單位']).indexOf(fu) < 0) return false;
+      return true;
     });
-    var y = +post['日期'].slice(0, 4);
-    if (S.cache[y]) S.cache[y].push(post);
-    if (S.search) S.search.posts = S.search.posts.map(function (p) { return p['ID'] === post['ID'] ? post : p; });
   }
-  function removeCache(id) {
-    Object.keys(S.cache).forEach(function (y) {
-      S.cache[y] = S.cache[y].filter(function (p) { return p['ID'] !== id; });
+  function dayPosts(date, exclude) {
+    return monthPosts().filter(function (p) { return p['日期'] === date && p !== exclude; }).sort(byOrder);
+  }
+
+  // ---------------------------------------------------------------- 寫入
+  function patchPost(p, changes, adChanges) {
+    Object.assign(p, changes);
+    if (adChanges) {
+      p.ad = Object.assign({}, p.ad || {}, adChanges);
+      if (p.ad['金額'] === '' || p.ad['金額'] == null) p.ad = null;
+    }
+    return enqueue(function () {
+      var payload = Object.assign({ 'ID': p['ID'], '版本': p['版本'] }, changes);
+      if (adChanges) payload.ad = adChanges;
+      return run('savePost', payload).then(function (res) {
+        if (res.conflict) { conflictReload(); return; }
+        p['版本'] = res.post['版本'];
+        p['更新者'] = res.post['更新者'];
+        p['更新時間'] = res.post['更新時間'];
+      });
     });
-    if (S.search) S.search.posts = S.search.posts.filter(function (p) { return p['ID'] !== id; });
+  }
+
+  function createFromRow(date, title, draftId) {
+    title = title.trim();
+    var u = S.boot.user;
+    removeDraft(date, draftId);
+    if (!title) { renderKeepScroll(); return; }
+    if (u.canEdit) {
+      enqueue(function () {
+        return run('savePost', { 'ID': '', '日期': date, '標題': title, '平台': 'FB', '狀態': '企劃中' }).then(function (res) {
+          yearData(+date.slice(0, 4)).posts.push(res.post);
+          renderKeepScroll();
+          toast('已新增');
+        });
+      });
+    } else if (u.canPropose) {
+      enqueue(function () {
+        return run('createProposal', { '希望日期': date, '標題': title, '單位': '', 'IG': '', '說明': '' }).then(function (res) {
+          yearData(+date.slice(0, 4)).proposals.push(res.proposal);
+          renderKeepScroll();
+          toast('已送出提案，等編輯者確認後才會正式排入');
+        });
+      });
+    }
+    renderKeepScroll();
+  }
+  function removeDraft(date, id) {
+    if (!id || !S.drafts[date]) return;
+    S.drafts[date] = S.drafts[date].filter(function (x) { return x !== id; });
+  }
+  function addDraft(date) {
+    var id = 'n' + (++S.draftSeq);
+    (S.drafts[date] = S.drafts[date] || []).push(id);
+    renderKeepScroll();
+    var el = S.rowEls['d-' + id];
+    if (el) { var t = el.querySelector('textarea'); if (t) t.focus(); }
   }
 
   // ---------------------------------------------------------------- 畫面
+  function renderKeepScroll() {
+    var y = window.scrollY;
+    render();
+    window.scrollTo(0, y);
+  }
+
   function render() {
     $('monthLabel').textContent = S.y + ' 年 ' + S.m + ' 月';
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
@@ -147,99 +256,561 @@
     if (!S.search && !S.cache[S.y]) {
       view.textContent = '';
       add(view, h('p', { class: 'muted' }, '載入 ' + S.y + ' 年的資料…'));
-      loadYear(S.y).then(function () { refreshOwners(); render(); }, function (e) { toast(e.message, true); });
+      loadYear(S.y).then(function () { render(); }, function (e) { toast(e.message, true); });
       return;
     }
     view.textContent = '';
-    if (S.view === 'list' || S.search) add(view, renderList(applyFilters(S.search ? S.search.posts : monthPosts())));
+    if (S.view === 'list' || S.search) add(view, renderList());
     else if (S.view === 'calendar') add(view, renderCalendar());
     else add(view, renderDashboard());
   }
 
-  function renderList(posts) {
-    var ads = S.boot.user.canSeeAds;
-    if (!posts.length) return h('div', { class: 'card' }, h('p', { class: 'muted', style: { margin: 0 } }, '這個條件下沒有貼文。'));
-    var head = ['日期', '星期', '單位', '標題', '平台', '狀態'].concat(ads ? ['廣告'] : []).concat(['負責人']);
-    var widths = ads ? ['9%', '5%', '11%', '37%', '10%', '9%', '10%', '9%'] : ['9%', '5%', '12%', '44%', '10%', '10%', '10%'];
-    var tbody = h('tbody');
-    posts.forEach(function (p) {
-      var d = parse(p['日期']);
-      var cls = p['日期'] === TODAY ? 'now' : (d.getDay() === 0 || d.getDay() === 6) ? 'we' : null;
-      var sub = [p['系列'] ? '系列：' + p['系列'] : '', p['備註']].filter(String).join('\n');
-      var tr = h('tr', { onclick: function () { openEditor(p); } },
-        h('td', { class: cls }, S.search ? p['日期'] : p['日期'].slice(5).replace('-', '/')),
-        h('td', { class: cls }, WD[d.getDay()]),
-        h('td', { class: cls }, list(p['單位']).map(unitChip)),
-        h('td', { class: cls },
-          h('button', { class: 'title-btn', type: 'button', style: p['原字色'] ? { color: p['原字色'] } : null,
-            onclick: function (e) { e.stopPropagation(); openEditor(p); } }, p['標題']),
-          sub ? h('div', { class: 'sub' }, sub.length > 140 ? sub.slice(0, 140) + '…' : sub) : null),
-        h('td', { class: cls }, list(p['平台']).map(function (x) { return h('span', { class: 'p' }, x); })),
-        h('td', { class: cls }, statusChip(p['狀態'])),
-        ads ? h('td', { class: (cls ? cls + ' ' : '') + 'num' }, p.ad && p.ad['金額'] !== '' ? [money(p.ad['金額']),
-          h('div', { class: 'sub' }, [p.ad['投放狀態'], p.ad['投放天數'] ? p.ad['投放天數'] + ' 天' : ''].filter(String).join(' · '))] : '—') : null,
-        h('td', { class: cls }, p['負責人'] || '—'));
-      tbody.appendChild(tr);
+  // ---------------------------------------------------------------- 清單（試算表式）
+  function colsClass() {
+    var u = S.boot.user;
+    return u.canEdit ? (u.canSeeAds ? 'cols-ed-ad' : 'cols-ed') : 'cols-view';
+  }
+
+  function rowsModel() {
+    if (S.search) {
+      return S.search.posts.slice().sort(byOrder).reverse().map(function (p) {
+        return { key: 'p-' + p['ID'], kind: 'post', date: p['日期'], post: p, first: true, last: true, fullDate: true };
+      });
+    }
+    var posts = applyFilters(monthPosts());
+    var props = visibleProposals();
+    var drag = S.drag;
+    var rows = [];
+    var last = new Date(S.y, S.m, 0).getDate();
+    for (var d = 1; d <= last; d++) {
+      var date = monthPrefix() + '-' + pad(d);
+      var dayList = posts.filter(function (p) { return p['日期'] === date && (!drag || p !== drag.post); });
+      var items = dayList.map(function (p, i) { return { key: 'p-' + p['ID'], kind: 'post', date: date, post: p, idx: i }; });
+      if (drag && drag.target.date === date) items.splice(drag.target.index, 0, { key: 'ph', kind: 'ph', date: date });
+      (S.drafts[date] || []).forEach(function (id) { items.push({ key: 'd-' + id, kind: 'draft', date: date, draftId: id }); });
+      if (!items.length) items.push({ key: 'e-' + date, kind: 'empty', date: date });
+      props.filter(function (r) { return r['希望日期'] === date; }).forEach(function (r) {
+        items.push({ key: 'r-' + r['ID'], kind: 'prop', date: date, prop: r });
+      });
+      items.forEach(function (it, i) {
+        it.first = i === 0;
+        it.last = i === items.length - 1;
+        it.count = dayList.length;
+      });
+      rows = rows.concat(items);
+    }
+    return rows;
+  }
+
+  function renderList() {
+    S.rowEls = {};
+    var sheet = h('div', { class: 'sheet', role: 'table', 'aria-label': '貼文清單' });
+    S.listEl = sheet;
+    sheet.appendChild(headerRow());
+    rowsModel().forEach(function (r) { sheet.appendChild(rowEl(r)); });
+    requestAnimationFrame(function () {
+      Array.prototype.forEach.call(sheet.querySelectorAll('textarea.title-in'), grow);
     });
-    return [
-      h('div', { class: 'table-wrap' }, h('table', { class: 't' },
-        h('thead', null, h('tr', null, head.map(function (t, i) {
-          return h('th', { scope: 'col', style: { width: widths[i], textAlign: t === '廣告' ? 'right' : null } }, t);
-        }))), tbody)),
-      h('p', { class: 'muted', style: { margin: '4px 0 0' } }, '共 ' + posts.length + ' 則。點一則可以' + (S.boot.user.canEdit ? '編輯' : '看詳細內容') + '。')
-    ];
+    var out = [h('div', { class: 'sheet-wrap' }, sheet)];
+    if (filtersActive() && !S.search) out.push(h('p', { class: 'note-filter' }, '篩選中：只顯示符合條件的貼文，拖拉排序暫停使用。'));
+    else if (S.boot.user.canEdit) out.push(h('p', { class: 'note-filter' }, '拖拉左邊的 ⋮⋮ 可以調整順序或換日期；標題、單位、IG、狀態、廣告都可以直接改，改完會自動儲存。'));
+    else if (S.boot.user.canPropose) out.push(h('p', { class: 'note-filter' }, '在空白的標題欄直接輸入，或按日期旁的 ＋，就可以提出提案。虛線框的是提案，編輯者確認後才會正式排入。'));
+    return out;
   }
 
-  function eventsOn(day) {
-    return S.boot.events.filter(function (e) { return e.start <= day && day <= e.end; });
+  function headerRow() {
+    var u = S.boot.user;
+    var labels = (u.canEdit ? [''] : []).concat(['單位', '標題', 'IG貼文', '狀態']).concat(u.canEdit && u.canSeeAds ? ['廣告', '投放'] : []).concat(['']);
+    return h('div', { class: 'row head', role: 'row' },
+      h('div', { class: 'c', role: 'columnheader' }, '日期'),
+      h('div', { class: 'c', role: 'columnheader' }, '星期'),
+      h('div', { class: 'c', role: 'columnheader' }, '節慶／台中重大活動'),
+      h('div', { class: 'mv ' + colsClass() }, labels.map(function (l) {
+        return h('div', { role: 'columnheader', style: l === 'IG貼文' || l === '投放' ? { justifyContent: 'center' } : null }, l);
+      })));
   }
 
+  function rowEl(r) {
+    var el = S.rowEls[r.key];
+    if (!el) {
+      el = h('div', { role: 'row' });
+      el.appendChild(h('div', { class: 'c c-date', role: 'cell' }));
+      el.appendChild(h('div', { class: 'c c-wd', role: 'cell' }));
+      el.appendChild(h('div', { class: 'c c-hol', role: 'cell' }));
+      el.appendChild(moveCells(r));
+      S.rowEls[r.key] = el;
+    }
+    fillFixed(el, r);
+    return el;
+  }
+
+  function fillFixed(el, r) {
+    var d = parse(r.date);
+    var we = d.getDay() === 0 || d.getDay() === 6;
+    el.className = 'row ' + r.kind + (r.date === TODAY ? ' now' : we ? ' we' : '') + (r.last ? ' day-end' : '') +
+      (r.kind === 'prop' && r.prop['狀態'] === '退回' ? ' rejected' : '');
+    el.dataset.key = r.key;
+    el.dataset.kind = r.kind;
+    el.dataset.date = r.date;
+    el.dataset.idx = r.idx == null ? '' : r.idx;
+    el.dataset.count = r.count == null ? 0 : r.count;
+    var cDate = el.children[0], cWd = el.children[1], cHol = el.children[2];
+    cDate.textContent = ''; cWd.textContent = ''; cHol.textContent = '';
+    if (!r.first) return;
+    var u = S.boot.user;
+    add(cDate, h('span', null, r.fullDate ? r.date.replace(/-/g, '/') : r.date.slice(5).replace('-', '/')));
+    if (!S.search && (u.canEdit || u.canPropose)) {
+      add(cDate, h('button', { class: 'add-day', type: 'button', 'aria-label': r.date + (u.canEdit ? ' 新增貼文' : ' 新增提案'),
+        title: u.canEdit ? '在這天新增一則貼文' : '在這天提出提案', onclick: function () { addDraft(r.date); } }, '+'));
+    }
+    add(cWd, WD[d.getDay()]);
+    var evs = eventsOn(r.date);
+    var nat = evs.filter(function (e) { return e.type === '國定假日'; }).map(function (e) { return e.name; });
+    var fest = evs.filter(function (e) { return e.type === '節慶'; }).map(function (e) { return e.name.replace(/\n/g, '、'); });
+    var spans = evs.filter(function (e) { return e.type !== '國定假日' && e.type !== '節慶'; });
+    if (nat.length) add(cHol, h('span', { class: 'hol-n' }, nat.join('、')));
+    if (fest.length) add(cHol, h('span', { class: 'hol-f' }, fest.join('、')));
+    spans.forEach(function (e) { add(cHol, h('span', { class: 'evt', title: e.name }, e.name)); });
+  }
+
+  function grow(t) {
+    t.style.height = 'auto';
+    t.style.height = Math.max(32, t.scrollHeight + 2) + 'px';
+  }
+
+  function titleInput(value, placeholder, onCommit, color) {
+    var t = h('textarea', { class: 'title-in', rows: '1', value: value, placeholder: placeholder, 'aria-label': '標題',
+      style: color ? { color: color } : null });
+    var original = value;
+    t.addEventListener('input', function () { grow(t); });
+    t.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); t.blur(); }
+      if (e.key === 'Escape') { t.value = original; t.blur(); }
+    });
+    t.addEventListener('blur', function () {
+      if (t.value.trim() === original.trim()) { t.value = original; grow(t); return; }
+      onCommit(t.value, function (v) { original = v; });
+    });
+    return t;
+  }
+
+  function moveCells(r) {
+    var u = S.boot.user;
+    var mv = h('div', { class: 'mv ' + colsClass() });
+    var cells = [];
+    var ed = u.canEdit, ads = u.canEdit && u.canSeeAds;
+    function blank(n) { for (var i = 0; i < n; i++) cells.push(h('div')); }
+
+    if (r.kind === 'ph') {
+      mv.style.minHeight = (S.drag ? S.drag.height - 8 : 40) + 'px';
+      return mv;
+    }
+
+    if (r.kind === 'empty' || r.kind === 'draft') {
+      if (ed) blank(1);
+      blank(1);
+      if (ed || u.canPropose) {
+        cells.push(h('div', null, titleInput('', ed ? '輸入標題新增貼文' : '輸入標題提出提案', function (v) {
+          createFromRow(r.date, v, r.draftId);
+        })));
+      } else blank(1);
+      blank(ads ? 5 : 3);
+      add(mv, cells);
+      return mv;
+    }
+
+    if (r.kind === 'prop') {
+      var p = r.prop;
+      var mine = p['提案人'] === u.email;
+      var pending = p['狀態'] === '待確認';
+      if (ed) blank(1);
+      cells.push(h('div', { class: 'cell-col', style: { alignItems: 'flex-start' } }, h('div', null, list(p['單位']).map(unitChip))));
+      var actions = h('div', { class: 'prop-actions' });
+      if (ed && pending) {
+        add(actions, [h('button', { class: 'btn sm primary', type: 'button', onclick: function () { openProposal(p); } }, '採用／調整'),
+          h('button', { class: 'btn sm danger', type: 'button', onclick: function () { rejectProp(p); } }, '退回')]);
+      } else if (mine && pending) {
+        add(actions, [h('button', { class: 'btn sm', type: 'button', onclick: function () { openProposal(p); } }, '修改'),
+          h('button', { class: 'btn sm danger', type: 'button', onclick: function () { withdrawProp(p); } }, '撤回')]);
+      }
+      var subText = '提案：' + shortName(p['提案人']) + (p['說明'] ? '・' + p['說明'] : '') +
+        (p['狀態'] === '退回' ? '\n退回原因：' + (p['處理說明'] || '（沒有填寫）') : '');
+      cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'title-text' }, p['標題']), h('div', { class: 'sub' }, subText),
+        actions.childNodes.length ? actions : null));
+      cells.push(h('div', { style: { justifyContent: 'center' } }, p['IG'] ? '✓' : ''));
+      cells.push(h('div', null, h('span', { class: 's prop' }, pending ? '提案' : '退回')));
+      blank(ads ? 2 : 0);
+      cells.push(h('div', null, moreBtn(function () { openProposal(p); })));
+      add(mv, cells);
+      return mv;
+    }
+
+    // 貼文
+    var post = r.post;
+    var sub = [post['系列'] ? '系列：' + post['系列'] : '', post['備註']].filter(String).join('\n');
+    var subEl = sub ? h('div', { class: 'sub' }, sub.length > 120 ? sub.slice(0, 120) + '…' : sub) : null;
+    if (ed) {
+      var handle = h('button', { class: 'handle', type: 'button', 'aria-label': '拖拉調整「' + post['標題'] + '」的順序，或用上下鍵移動',
+        title: '拖拉調整順序' });
+      handle.innerHTML = '<svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.5"/><circle cx="9" cy="3" r="1.5"/><circle cx="3" cy="8" r="1.5"/><circle cx="9" cy="8" r="1.5"/><circle cx="3" cy="13" r="1.5"/><circle cx="9" cy="13" r="1.5"/></g></svg>';
+      handle.addEventListener('pointerdown', function (e) { startDrag(e, post); });
+      handle.addEventListener('keydown', function (e) { keyMove(e, post); });
+      cells.push(h('div', null, handle));
+      var ub = h('button', { class: 'unit-btn', type: 'button', 'aria-label': '單位：' + (list(post['單位']).map(function (c) { return unitInfo(c).name; }).join('、') || '未選') });
+      fillUnitBtn(ub, post['單位']);
+      ub.addEventListener('click', function () {
+        openUnitPop(ub, list(post['單位']), function (codes) {
+          var v = codes.join(',');
+          if (v === post['單位']) return;
+          patchPost(post, { '單位': v });
+          fillUnitBtn(ub, v);
+        });
+      });
+      cells.push(h('div', null, ub));
+      cells.push(h('div', { class: 'cell-col' }, titleInput(post['標題'], '', function (v, setOriginal) {
+        if (!v.trim()) { toast('標題不能空白；要刪除請按右邊的 ⋯', true); return; }
+        setOriginal(v.trim());
+        patchPost(post, { '標題': v.trim() });
+      }, post['原字色']), subEl));
+      var ig = h('input', { type: 'checkbox', class: 'cb', 'aria-label': 'IG 貼文', checked: hasIG(post) });
+      ig.addEventListener('change', function () { patchPost(post, { '平台': withIG(post['平台'], ig.checked) }); });
+      cells.push(h('div', null, ig));
+      var st = h('select', { class: 'st-sel', 'aria-label': '狀態' });
+      var sts = S.boot.statuses.slice();
+      if (post['狀態'] && sts.indexOf(post['狀態']) < 0) sts.push(post['狀態']);
+      sts.forEach(function (s) { add(st, h('option', null, s)); });
+      st.value = post['狀態'] || '企劃中';
+      paintStatus(st);
+      st.addEventListener('change', function () { paintStatus(st); patchPost(post, { '狀態': st.value }); });
+      cells.push(h('div', null, st));
+      if (ads) {
+        var ad = post.ad || {};
+        var sel = adSelect(ad['金額']);
+        sel.setAttribute('aria-label', '廣告金額');
+        var paid = h('input', { type: 'checkbox', class: 'cb', 'aria-label': '已投放', checked: ad['投放狀態'] === '已投放', disabled: ad['金額'] === '' || ad['金額'] == null });
+        sel.addEventListener('change', function () {
+          var amt = sel.value === '' ? '' : Number(sel.value);
+          paid.disabled = amt === '';
+          if (amt === '') paid.checked = false;
+          patchPost(post, {}, amt === '' ? { '金額': '' } : { '金額': amt, '投放狀態': paid.checked ? '已投放' : '預計' });
+        });
+        paid.addEventListener('change', function () { patchPost(post, {}, { '投放狀態': paid.checked ? '已投放' : '預計' }); });
+        cells.push(h('div', null, sel));
+        cells.push(h('div', null, paid));
+      }
+    } else {
+      cells.push(h('div', { class: 'cell-col', style: { alignItems: 'flex-start' } }, h('div', null, list(post['單位']).map(unitChip))));
+      cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'title-text', style: post['原字色'] ? { color: post['原字色'] } : null }, post['標題']), subEl));
+      cells.push(h('div', { style: { justifyContent: 'center' } }, hasIG(post) ? '✓' : ''));
+      cells.push(h('div', null, statusChip(post['狀態'])));
+    }
+    cells.push(h('div', null, moreBtn(function () { openPost(post); })));
+    add(mv, cells);
+    return mv;
+  }
+
+  function moreBtn(fn) {
+    var b = h('button', { class: 'more', type: 'button', 'aria-label': '更多：備註、系列、刪除', title: '更多' });
+    b.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></g></svg>';
+    b.addEventListener('click', fn);
+    return b;
+  }
+  function paintStatus(sel) {
+    var c = STATUS_STYLE[sel.value] || STATUS_STYLE['企劃中'];
+    sel.style.backgroundColor = c[0];
+    sel.style.color = c[1];
+  }
+  function adSelect(current) {
+    var opts = [''].concat(S.boot.adOptions);
+    if (current !== '' && current != null && opts.indexOf(Number(current)) < 0) opts.push(Number(current));
+    var sel = h('select', { class: 'ad-sel' });
+    opts.forEach(function (v) { add(sel, h('option', { value: String(v) }, v === '' ? '—' : String(v))); });
+    sel.value = current === '' || current == null ? '' : String(Number(current));
+    return sel;
+  }
+  function fillUnitBtn(btn, codes) {
+    btn.textContent = '';
+    var cs = list(codes);
+    if (cs.length) add(btn, cs.map(unitChip));
+    else add(btn, h('span', { class: 'ph' }, '選擇單位 ▾'));
+  }
+
+  // ---------------------------------------------------------------- 單位下拉
+  var popState = null;
+  function openUnitPop(anchor, codes, onDone) {
+    closeUnitPop(false);
+    var pop = $('unitPop');
+    pop.textContent = '';
+    var chosen = codes.slice();
+    var units = S.boot.units.filter(function (u) { return u.active || chosen.indexOf(u.code) >= 0; });
+    units.forEach(function (u) {
+      var cb = h('input', { type: 'checkbox', checked: chosen.indexOf(u.code) >= 0 });
+      cb.addEventListener('change', function () {
+        var i = chosen.indexOf(u.code);
+        if (cb.checked && i < 0) chosen.push(u.code);
+        if (!cb.checked && i >= 0) chosen.splice(i, 1);
+      });
+      add(pop, h('label', { style: { color: u.color } }, cb, u.name));
+    });
+    add(pop, h('div', { class: 'pop-foot' },
+      h('button', { class: 'btn sm', type: 'button', onclick: function () {
+        chosen.length = 0;
+        Array.prototype.forEach.call(pop.querySelectorAll('input'), function (c) { c.checked = false; });
+      } }, '清除'),
+      h('button', { class: 'btn sm primary', type: 'button', onclick: function () { closeUnitPop(true); } }, '完成')));
+    var r = anchor.getBoundingClientRect();
+    pop.hidden = false;
+    var top = r.bottom + window.scrollY + 4;
+    if (r.bottom + 350 > window.innerHeight) top = Math.max(window.scrollY + 8, r.top + window.scrollY - pop.offsetHeight - 4);
+    pop.style.top = top + 'px';
+    pop.style.left = Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - 250) + 'px';
+    popState = { anchor: anchor, chosen: chosen, onDone: onDone };
+    var first = pop.querySelector('input');
+    if (first) first.focus();
+  }
+  function closeUnitPop(apply) {
+    if (!popState) return;
+    var st = popState;
+    popState = null;
+    $('unitPop').hidden = true;
+    if (apply !== false) st.onDone(st.chosen.slice());
+    st.anchor.focus();
+  }
+  document.addEventListener('pointerdown', function (e) {
+    if (popState && !$('unitPop').contains(e.target) && !popState.anchor.contains(e.target)) closeUnitPop(true);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && popState) { e.preventDefault(); closeUnitPop(true); }
+  });
+
+  // ---------------------------------------------------------------- 拖拉排序
+  function startDrag(e, post) {
+    if (e.button != null && e.button !== 0) return;
+    if (filtersActive()) { toast('篩選或搜尋時不能拖拉，請先清除篩選條件', true); return; }
+    e.preventDefault();
+    var rowElm = S.rowEls['p-' + post['ID']];
+    var mv = rowElm.querySelector('.mv');
+    var rect = mv.getBoundingClientRect();
+    var ghost = mv.cloneNode(true);
+    var srcAreas = mv.querySelectorAll('textarea, select, input');
+    Array.prototype.forEach.call(ghost.querySelectorAll('textarea, select, input'), function (el, i) {
+      if (el.type === 'checkbox') el.checked = srcAreas[i].checked; else el.value = srcAreas[i].value;
+      el.tabIndex = -1;
+    });
+    ghost.classList.add('ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    Object.assign(ghost.style, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' });
+    document.body.appendChild(ghost);
+    var list0 = dayPosts(post['日期'], post);
+    var idx = dayPosts(post['日期']).indexOf(post);
+    S.drag = { post: post, height: rowElm.offsetHeight, offY: e.clientY - rect.top, y: e.clientY, ghost: ghost,
+      target: { date: post['日期'], index: Math.min(idx, list0.length) } };
+    document.body.classList.add('dragging');
+    relayout();
+    window.addEventListener('pointermove', onDragMove);
+    window.addEventListener('pointerup', onDragEnd);
+    window.addEventListener('pointercancel', onDragEnd);
+    requestAnimationFrame(autoScroll);
+  }
+
+  function onDragMove(e) {
+    if (!S.drag) return;
+    S.drag.y = e.clientY;
+    S.drag.ghost.style.top = (e.clientY - S.drag.offY) + 'px';
+    retarget();
+  }
+
+  function retarget() {
+    var t = targetAt(S.drag.y);
+    if (t && (t.date !== S.drag.target.date || t.index !== S.drag.target.index)) {
+      S.drag.target = t;
+      relayout();
+    }
+  }
+
+  function targetAt(y) {
+    var rows = Array.prototype.filter.call(S.listEl.children, function (el) { return el.dataset && el.dataset.key; });
+    if (!rows.length) return null;
+    for (var i = 0; i < rows.length; i++) {
+      var el = rows[i], r = el.getBoundingClientRect();
+      if (y >= r.top && y < r.bottom) {
+        var kind = el.dataset.kind, date = el.dataset.date;
+        if (kind === 'ph') return null;
+        if (kind === 'post') {
+          var idx = Number(el.dataset.idx);
+          return { date: date, index: y < r.top + r.height / 2 ? idx : idx + 1 };
+        }
+        return { date: date, index: Number(el.dataset.count) || 0 };
+      }
+    }
+    var firstR = rows[0].getBoundingClientRect();
+    if (y < firstR.top) return { date: rows[0].dataset.date, index: 0 };
+    var lastEl = rows[rows.length - 1];
+    return { date: lastEl.dataset.date, index: Number(lastEl.dataset.count) || 0 };
+  }
+
+  function relayout() {
+    var before = {};
+    Object.keys(S.rowEls).forEach(function (k) {
+      var el = S.rowEls[k];
+      if (el.isConnected) before[k] = el.querySelector('.mv').getBoundingClientRect().top;
+    });
+    var model = rowsModel();
+    var els = model.map(rowEl);
+    var head = S.listEl.firstChild;
+    S.listEl.textContent = '';
+    S.listEl.appendChild(head);
+    els.forEach(function (el) { S.listEl.appendChild(el); });
+    if (REDUCED) return;
+    model.forEach(function (r) {
+      var el = S.rowEls[r.key];
+      if (!el || before[r.key] == null) return;
+      var mv = el.querySelector('.mv');
+      var delta = before[r.key] - mv.getBoundingClientRect().top;
+      if (!delta) return;
+      mv.style.transition = 'none';
+      mv.style.transform = 'translateY(' + delta + 'px)';
+      mv.getBoundingClientRect();
+      mv.style.transition = 'transform 180ms cubic-bezier(.2,.7,.3,1)';
+      mv.style.transform = '';
+    });
+  }
+
+  function autoScroll() {
+    if (!S.drag) return;
+    var y = S.drag.y, edge = 80, speed = 0;
+    if (y < edge) speed = -Math.ceil((edge - y) / 5);
+    else if (y > window.innerHeight - edge) speed = Math.ceil((y - (window.innerHeight - edge)) / 5);
+    if (speed) { window.scrollBy(0, speed); retarget(); }
+    requestAnimationFrame(autoScroll);
+  }
+
+  function onDragEnd() {
+    window.removeEventListener('pointermove', onDragMove);
+    window.removeEventListener('pointerup', onDragEnd);
+    window.removeEventListener('pointercancel', onDragEnd);
+    if (!S.drag) return;
+    var d = S.drag;
+    d.ghost.remove();
+    document.body.classList.remove('dragging');
+    S.drag = null;
+    commitMove(d.post, d.target);
+    renderKeepScroll();
+  }
+
+  function commitMove(post, target) {
+    var src = post['日期'];
+    var tgt = dayPosts(target.date, post);
+    tgt.splice(Math.min(target.index, tgt.length), 0, post);
+    var changed = [];
+    function renumber(items, date) {
+      items.forEach(function (p, i) {
+        if (p['日期'] !== date || Number(p['排序']) !== i + 1) {
+          p['日期'] = date;
+          p['排序'] = i + 1;
+          if (changed.indexOf(p) < 0) changed.push(p);
+        }
+      });
+    }
+    renumber(tgt, target.date);
+    if (src !== target.date) renumber(dayPosts(src, post), src);
+    if (!changed.length) return;
+    enqueue(function () {
+      return run('reorderPosts', changed.map(function (p) {
+        return { 'ID': p['ID'], '版本': p['版本'], '日期': p['日期'], '排序': p['排序'] };
+      })).then(function (res) {
+        if (res.conflict) { conflictReload(); return; }
+        res.posts.forEach(function (n) {
+          var p = findPost(n['ID']);
+          if (p) { p['版本'] = n['版本']; p['更新者'] = n['更新者']; p['更新時間'] = n['更新時間']; }
+        });
+      });
+    });
+  }
+
+  /** 鍵盤：在 ⋮⋮ 上按上下鍵移動一格（可以跨日期）。 */
+  function keyMove(e, post) {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    if (filtersActive()) { toast('篩選或搜尋時不能調整順序', true); return; }
+    var date = post['日期'];
+    var i = dayPosts(date).indexOf(post);
+    var target;
+    if (e.key === 'ArrowUp') {
+      if (i > 0) target = { date: date, index: i - 1 };
+      else {
+        var prev = addDays(parse(date), -1);
+        if (prev.getMonth() !== S.m - 1) return;
+        target = { date: ymd(prev), index: dayPosts(ymd(prev)).length };
+      }
+    } else {
+      var n = dayPosts(date).length;
+      if (i < n - 1) target = { date: date, index: i + 1 };
+      else {
+        var next = addDays(parse(date), 1);
+        if (next.getMonth() !== S.m - 1) return;
+        target = { date: ymd(next), index: 0 };
+      }
+    }
+    commitMove(post, target);
+    renderKeepScroll();
+    var el = S.rowEls['p-' + post['ID']];
+    if (el) el.querySelector('.handle').focus();
+  }
+
+  // ---------------------------------------------------------------- 月曆
   function renderCalendar() {
     var first = new Date(S.y, S.m - 1, 1);
     var start = addDays(first, -((first.getDay() + 6) % 7));
     var last = new Date(S.y, S.m, 0);
     var posts = applyFilters(monthPosts());
+    var props = visibleProposals();
     var byDay = {};
     posts.forEach(function (p) { (byDay[p['日期']] = byDay[p['日期']] || []).push(p); });
+    var propDay = {};
+    props.forEach(function (r) { (propDay[r['希望日期']] = propDay[r['希望日期']] || []).push(r); });
     var rows = [h('div', { class: 'cal-row cal-head' }, '一二三四五六日'.split('').map(function (c) { return h('div', null, c); }))];
     for (var d = new Date(start); d <= last || d.getDay() !== 1; d = addDays(d, 1)) {
       if (d.getDay() === 1) rows.push(h('div', { class: 'cal-row' }));
       var key = ymd(d);
       var inMonth = d.getMonth() === S.m - 1;
       var evs = inMonth ? eventsOn(key) : [];
-      var hols = evs.filter(function (e) { return e.type === '節慶'; });
-      var spans = evs.filter(function (e) { return e.type !== '節慶'; });
+      var nat = evs.filter(function (e) { return e.type === '國定假日'; });
+      var fest = evs.filter(function (e) { return e.type === '節慶'; });
+      var spans = evs.filter(function (e) { return e.type !== '節慶' && e.type !== '國定假日'; });
+      var holText = nat.length ? nat[0].name : fest.length ? fest[0].name.split('\n')[0] : '';
       var cls = 'day' + (key === TODAY ? ' now' : !inMonth ? ' out' : (d.getDay() % 6 === 0 ? ' we' : ''));
-      var dayKey = key;
       var cell = h('div', { class: cls },
         h('div', { class: 'day-top' },
           h('span', { class: 'day-n' }, inMonth ? d.getDate() : (d.getMonth() + 1) + '/' + d.getDate()),
-          hols.length ? h('span', { class: 'hol', title: hols.map(function (e) { return e.name; }).join('、') },
-            hols[0].name.length > 6 ? hols[0].name.slice(0, 6) + '…' : hols[0].name) : null,
-          S.boot.user.canEdit && inMonth ? h('button', { class: 'day-add', type: 'button', 'aria-label': '在 ' + key + ' 新增貼文',
-            onclick: (function (k) { return function () { openEditor(null, k); }; })(dayKey) },
-            h('span', { 'aria-hidden': 'true' }, '+')) : null),
+          holText ? h('span', { class: 'hol' + (nat.length ? '' : ' f'), title: nat.concat(fest).map(function (e) { return e.name; }).join('、') },
+            holText.length > 7 ? holText.slice(0, 7) + '…' : holText) : null),
         spans.map(function (e) { return h('div', { class: 'evt', title: e.name }, e.name); }),
-        (byDay[key] || []).map(function (p) {
-          var u = list(p['單位']);
-          var color = u.length ? unitInfo(u[0]).color : '#64748B';
-          var st = STATUS_STYLE[p['狀態']] || STATUS_STYLE['企劃中'];
-          return h('button', { class: 'chip', type: 'button', title: p['狀態'] + '：' + p['標題'],
-            style: { background: color + '14', borderColor: color + '33' }, onclick: function () { openEditor(p); } },
-            h('i', { class: 'dot', style: { background: st[1] }, 'aria-hidden': 'true' }),
-            h('b', { style: { color: color } }, u.map(function (c) { return unitInfo(c).name; }).join('、') || '—'),
-            h('span', { style: p['原字色'] ? { color: p['原字色'] } : null }, p['標題'] + (list(p['平台']).indexOf('IG') >= 0 ? '・IG' : '')));
-        }));
+        (byDay[key] || []).map(function (p) { return calChip(p, false); }),
+        (propDay[key] || []).map(function (r) { return calChip(r, true); }));
       rows[rows.length - 1].appendChild(cell);
     }
     return [
       h('div', { class: 'legend' }, Object.keys(STATUS_STYLE).map(function (k) {
         return h('span', null, h('i', { class: 'dot', style: { background: STATUS_STYLE[k][1] } }), k);
-      }), h('span', null, h('i', { class: 'evt', style: { width: '28px', height: '12px', padding: 0 } }), '重點檔期')),
+      }), h('span', null, h('i', { class: 'evt', style: { width: '28px', height: '12px', padding: 0 } }), '重點檔期'),
+        h('span', null, h('i', { style: { display: 'inline-block', width: '28px', height: '14px', border: '1.5px dashed #A8A39A', borderRadius: '4px' } }), '提案（還沒正式排入）')),
       h('div', { class: 'table-wrap' }, h('div', { class: 'cal' }, rows))
     ];
   }
+  function calChip(p, isProp) {
+    var u = list(p['單位']);
+    var color = u.length ? unitInfo(u[0]).color : '#64748B';
+    var st = isProp ? ['', '#8A857B'] : (STATUS_STYLE[p['狀態']] || STATUS_STYLE['企劃中']);
+    var ig = isProp ? !!p['IG'] : hasIG(p);
+    return h('button', { class: 'chip' + (isProp ? ' prop' : ''), type: 'button', title: (isProp ? '提案' : p['狀態']) + '：' + p['標題'],
+      style: { background: color + '14', borderColor: color + '33' }, onclick: function () { if (isProp) openProposal(p); else openPost(p); } },
+      h('i', { class: 'dot', style: { background: st[1] }, 'aria-hidden': 'true' }),
+      h('b', { style: { color: color } }, (isProp ? '提案・' : '') + (u.map(function (c) { return unitInfo(c).name; }).join('、') || '—')),
+      h('span', { style: !isProp && p['原字色'] ? { color: p['原字色'] } : null }, p['標題'] + (ig ? '・IG' : '')));
+  }
 
+  // ---------------------------------------------------------------- 儀表板
   function renderDashboard() {
     var all = monthPosts();
     var active = all.filter(function (p) { return !INACTIVE[p['狀態']]; });
@@ -257,24 +828,24 @@
         target ? h('div', { class: 'bar' }, h('i', { style: { width: pct + '%' } })) : null,
         h('div', { class: 'k' }, '本月排定 ' + planned + ' 則' + (target ? (planned >= target ? '，排完可以達標' : '，還差 ' + (target - planned) + ' 則') : '')));
     }
-    var cards = [kpi('FB 貼文', count('FB', true), count('FB'), T.FB), kpi('IG 貼文', count('IG', true), count('IG'), T.IG),
-      kpi('Reels', count('Reels', true), count('Reels'), 0)];
+    var cards = [kpi('FB 貼文', count('FB', true), count('FB'), T.FB), kpi('IG 貼文', count('IG', true), count('IG'), T.IG)];
     if (S.boot.user.canSeeAds) {
       var total = 0, paid = 0, n = 0;
       all.forEach(function (p) {
-        if (p.ad && p.ad['金額'] !== '') { total += +p.ad['金額']; n++; if (p.ad['投放狀態'] === '已投放') paid += +p.ad['金額']; }
+        if (p.ad && p.ad['金額'] !== '' && p.ad['金額'] != null) { total += +p.ad['金額']; n++; if (p.ad['投放狀態'] === '已投放') paid += +p.ad['金額']; }
       });
       cards.push(h('div', { class: 'card' }, h('div', { class: 'k' }, '廣告預算'), h('div', { class: 'big' }, money(total)),
         h('div', { class: 'bar' }, h('i', { style: { width: (total ? Math.round(paid / total * 100) : 0) + '%' } })),
         h('div', { class: 'k' }, '已投放 ' + money(paid) + '，共 ' + n + ' 則下廣告')));
     }
+    var pendingProps = monthProposals().filter(function (r) { return r['狀態'] === '待確認'; });
+    cards.push(h('div', { class: 'card' }, h('div', { class: 'k' }, '待確認提案'), h('div', { class: 'big' }, pendingProps.length, h('small', null, ' 件')),
+      h('div', { class: 'k' }, S.boot.user.canEdit ? '到貼文清單或月曆裡的虛線框處理' : '編輯者確認後才會正式排入')));
     if (S.boot.user.canEdit && S.boot.reviewCount) {
       cards.push(h('div', { class: 'card' }, h('div', { class: 'k' }, '舊資料待確認'), h('div', { class: 'big' }, S.boot.reviewCount, h('small', null, ' 筆')),
-        h('div', { class: 'k' }, '搬資料時判斷不出來的項目'),
         h('a', { href: S.boot.sheetUrl, target: '_blank', rel: 'noopener' }, '到試算表的「待確認」分頁處理')));
     }
 
-    // 每週
     var first = new Date(S.y, S.m - 1, 1), last = new Date(S.y, S.m, 0);
     var weeks = [];
     for (var d = new Date(first); d <= last; d = addDays(d, 1)) {
@@ -294,7 +865,7 @@
         h('div', { class: 'target', style: { bottom: Math.round(perWeek / max * H) + 'px' }, 'aria-hidden': 'true' }),
         weeks.map(function (w) {
           return h('div', { class: 'col', 'aria-hidden': 'true' }, h('b', { style: { fontSize: '13px' } }, w.done + w.plan),
-            h('i', { style: { height: Math.round(w.plan / max * H) + 'px', background: '#9DBDE4', borderRadius: w.done ? '4px 4px 0 0' : null } }),
+            h('i', { style: { height: Math.round(w.plan / max * H) + 'px', background: '#9DBDE4' } }),
             h('i', { style: { height: Math.round(w.done / max * H) + 'px', background: '#1F5FAD', borderRadius: w.plan ? '0' : null } }));
         })),
       h('div', { class: 'wk-x' }, weeks.map(function (w) {
@@ -303,7 +874,6 @@
       h('div', { class: 'legend' }, h('span', null, h('i', { class: 'dot', style: { background: '#1F5FAD' } }), '已發布'),
         h('span', null, h('i', { class: 'dot', style: { background: '#9DBDE4' } }), '排定中')));
 
-    // 各單位
     var byUnit = {};
     active.forEach(function (p) { list(p['單位']).forEach(function (u) { byUnit[u] = (byUnit[u] || 0) + 1; }); });
     var unitRows = Object.keys(byUnit).sort(function (a, b) { return byUnit[b] - byUnit[a]; });
@@ -316,39 +886,25 @@
           h('span', null, byUnit[code]));
       }) : h('p', { class: 'muted' }, '這個月還沒有貼文。'));
 
-    // 需要處理
-    var soon = ymd(addDays(new Date(), 7));
+    var soon = ymd(addDays(new Date(), 7)), recent = ymd(addDays(new Date(), -7));
     var todo = all.filter(function (p) {
-      return p['狀態'] === '延後' || (TODO[p['狀態']] && p['日期'] <= soon && p['日期'] >= ymd(addDays(new Date(), -7)));
-    }).sort(function (a, b) { return a['日期'] < b['日期'] ? -1 : 1; });
+      return p['狀態'] === '延後' || (TODO[p['狀態']] && p['日期'] <= soon && p['日期'] >= recent);
+    }).sort(byOrder);
     var todoCard = h('div', { class: 'card' }, h('h2', null, '需要處理'),
-      h('div', { class: 'k' }, '一週內要發、還沒排程的貼文，以及延後的貼文'),
-      todo.length ? h('div', null, todo.map(function (p) {
-        return h('div', { class: 'li' }, h('span', { class: 'd' }, p['日期'].slice(5).replace('-', '/')),
-          h('button', { class: 'title-btn x', type: 'button', onclick: function () { openEditor(p); } },
-            list(p['單位']).map(unitChip), p['標題']),
-          statusChip(p['狀態']));
-      })) : h('p', { class: 'muted', style: { margin: 0 } }, '目前沒有需要處理的貼文。'));
+      h('div', { class: 'k' }, '待確認的提案、一週內要發但還沒排程的貼文、延後的貼文'),
+      (pendingProps.length || todo.length) ? h('div', null,
+        pendingProps.map(function (r) {
+          return h('div', { class: 'li' }, h('span', { class: 'd' }, r['希望日期'].slice(5).replace('-', '/')),
+            h('button', { class: 'link-btn x', type: 'button', onclick: function () { openProposal(r); } }, list(r['單位']).map(unitChip), r['標題']),
+            h('span', { class: 's prop' }, '提案'));
+        }),
+        todo.map(function (p) {
+          return h('div', { class: 'li' }, h('span', { class: 'd' }, p['日期'].slice(5).replace('-', '/')),
+            h('button', { class: 'link-btn x', type: 'button', onclick: function () { openPost(p); } }, list(p['單位']).map(unitChip), p['標題']),
+            statusChip(p['狀態']));
+        })) : h('p', { class: 'muted', style: { margin: 0 } }, '目前沒有需要處理的項目。'));
 
     return [h('div', { class: 'cards' }, cards), h('div', { class: 'grid3' }, chart, units, todoCard)];
-  }
-
-  // ---------------------------------------------------------------- 篩選選單
-  function fillSelect(sel, label, values, names) {
-    var keep = sel.value;
-    sel.textContent = '';
-    add(sel, h('option', { value: '' }, label + '：全部'));
-    values.forEach(function (v, i) { add(sel, h('option', { value: v }, names ? names[i] : v)); });
-    sel.value = values.indexOf(keep) >= 0 ? keep : '';
-  }
-  function refreshOwners() {
-    var owners = {};
-    Object.keys(S.cache).forEach(function (y) { S.cache[y].forEach(function (p) { if (p['負責人']) owners[p['負責人']] = 1; }); });
-    var names = Object.keys(owners).sort();
-    fillSelect($('fOwner'), '負責人', names);
-    var dl = $('ownerList');
-    dl.textContent = '';
-    names.forEach(function (n) { add(dl, h('option', { value: n })); });
   }
 
   // ---------------------------------------------------------------- 編輯視窗
@@ -370,109 +926,236 @@
     });
   }
 
-  function openEditor(post, date) {
-    var canEdit = S.boot.user.canEdit, ads = S.boot.user.canSeeAds;
-    var p = post || { 'ID': '', '版本': 0, '日期': date || (S.y + '-' + pad(S.m) + '-' + (TODAY.slice(0, 7) === S.y + '-' + pad(S.m) ? TODAY.slice(8) : '01')),
-      '單位': '', '標題': '', '平台': 'FB', '狀態': '企劃中', '系列': '', '備註': '', '負責人': '', ad: null };
-    S.editing = p;
-    $('edTitle').textContent = !p['ID'] ? '新增貼文' : canEdit ? '編輯貼文' : '貼文內容';
+  /** mode：post（貼文）、new-post、new-prop、prop-edit、prop-view、accept */
+  function openDialog(mode, data) {
+    var u = S.boot.user;
+    var isProp = mode === 'new-prop' || mode === 'prop-edit' || mode === 'prop-view';
+    var editable = mode === 'new-post' || mode === 'new-prop' || mode === 'prop-edit' || mode === 'accept' || (mode === 'post' && u.canEdit);
+    S.dlg = { mode: mode, data: data };
+    var form = $('edForm');
+    form.className = isProp ? 'proposal' : '';
+    $('edTitle').textContent = {
+      'post': u.canEdit ? '編輯貼文' : '貼文內容', 'new-post': '新增貼文', 'new-prop': '新增提案', 'prop-edit': '修改提案',
+      'prop-view': '提案內容', 'accept': '採用提案（可以先調整內容）'
+    }[mode];
     $('edMsg').hidden = true;
-    $('edDate').value = p['日期'];
+    var p = data;
+    var date = mode === 'accept' || isProp ? p['希望日期'] : p['日期'];
+    $('edDate').value = date;
     var stSel = $('edStatus');
     stSel.textContent = '';
     var sts = S.boot.statuses.slice();
-    if (p['狀態'] && sts.indexOf(p['狀態']) < 0) sts.push(p['狀態']);
+    if (p['狀態'] && sts.indexOf(p['狀態']) < 0 && !isProp && mode !== 'accept') sts.push(p['狀態']);
     sts.forEach(function (s) { add(stSel, h('option', null, s)); });
-    stSel.value = p['狀態'] || '企劃中';
-    $('edText').value = p['標題'];
+    stSel.value = mode === 'accept' ? '企劃中' : (p['狀態'] || '企劃中');
+    $('edText').value = p['標題'] || '';
     $('edText').style.color = p['原字色'] || '';
     edUnits = list(p['單位']);
-    drawUnitPicker(!canEdit);
-    var plats = list(p['平台']);
-    Array.prototype.forEach.call(document.querySelectorAll('input[name=plat]'), function (c) { c.checked = plats.indexOf(c.value) >= 0; });
-    $('edOwner').value = p['負責人'];
-    $('edSeries').value = p['系列'];
-    $('edNote').value = p['備註'];
-    $('edAdBox').hidden = !ads;
-    if (ads) {
+    drawUnitPicker(!editable);
+    $('edIG').checked = isProp || mode === 'accept' ? !!p['IG'] : hasIG(p);
+    $('edSeries').value = p['系列'] || '';
+    $('edNoteLabel').firstChild.textContent = isProp || mode === 'accept' ? '說明' : '備註';
+    $('edNote').value = isProp || mode === 'accept' ? (p['說明'] || '') : (p['備註'] || '');
+    var showAd = u.canSeeAds && u.canEdit && !isProp;
+    $('edAdBox').hidden = !showAd;
+    if (showAd) {
       var ad = p.ad || {};
-      $('edAdAmount').value = ad['金額'] == null ? '' : ad['金額'];
+      var amt = $('edAdAmount');
+      amt.textContent = '';
+      var opts = [''].concat(S.boot.adOptions);
+      if (ad['金額'] !== '' && ad['金額'] != null && opts.indexOf(Number(ad['金額'])) < 0) opts.push(Number(ad['金額']));
+      opts.forEach(function (v) { add(amt, h('option', { value: String(v) }, v === '' ? '—' : String(v))); });
+      amt.value = ad['金額'] === '' || ad['金額'] == null ? '' : String(Number(ad['金額']));
+      $('edAdPaid').checked = ad['投放狀態'] === '已投放';
       $('edAdDays').value = ad['投放天數'] == null ? '' : ad['投放天數'];
-      $('edAdState').value = ad['投放狀態'] || '';
       $('edAdNote').value = ad['廣告備註'] || '';
     }
     var meta = [];
-    if (p['建立者']) meta.push('建立：' + p['建立者']);
-    if (p['更新者']) meta.push('最後修改：' + p['更新者'] + ' ' + p['更新時間']);
-    if (p['來源'] && p['來源'] !== '網頁新增') meta.push('舊表位置：' + p['來源']);
+    if (isProp || mode === 'accept') {
+      meta.push('提案人：' + p['提案人'] + '（' + p['提案時間'] + '）');
+      if (p['狀態'] === '退回') meta.push('退回原因：' + (p['處理說明'] || '（沒有填寫）'));
+    } else {
+      if (p['建立者']) meta.push('建立：' + p['建立者']);
+      if (p['更新者']) meta.push('最後修改：' + p['更新者'] + ' ' + p['更新時間']);
+      if (p['來源'] && p['來源'] !== '網頁新增') meta.push('舊表位置：' + p['來源']);
+    }
     $('edMeta').textContent = meta.join(' · ');
-    var form = $('edForm');
-    Array.prototype.forEach.call(form.querySelectorAll('input, select, textarea'), function (el) { el.disabled = !canEdit; });
-    $('edSave').hidden = !canEdit;
-    $('edDelete').hidden = !canEdit || !p['ID'];
-    $('edCancel').textContent = canEdit ? '取消' : '關閉';
+    Array.prototype.forEach.call(form.querySelectorAll('input, select, textarea'), function (el) { el.disabled = !editable; });
+    $('edSave').hidden = !editable;
+    $('edSave').textContent = mode === 'accept' ? '採用並排入' : mode === 'new-prop' ? '送出提案' : '儲存';
+    $('edDelete').hidden = !((mode === 'post' && u.canEdit) || mode === 'prop-edit');
+    $('edDelete').textContent = mode === 'prop-edit' ? '撤回提案' : '刪除';
+    $('edReject').hidden = mode !== 'accept';
+    $('edCancel').textContent = editable ? '取消' : '關閉';
     $('editor').showModal();
-    if (canEdit) $('edText').focus();
+    if (editable) $('edText').focus();
   }
 
-  function collect() {
-    var p = S.editing;
+  function openPost(p) { openDialog('post', p); }
+  function openNewPost(date) {
+    openDialog('new-post', { '日期': date || defaultDate(), '標題': '', '單位': '', '平台': 'FB', '狀態': '企劃中' });
+  }
+  function openNewProposal(date) {
+    openDialog('new-prop', { '希望日期': date || defaultDate(), '標題': '', '單位': '', 'IG': '', '說明': '' });
+  }
+  function openProposal(r) {
+    var u = S.boot.user;
+    if (u.canEdit && r['狀態'] === '待確認') openDialog('accept', r);
+    else if (r['提案人'] === u.email && r['狀態'] === '待確認') openDialog('prop-edit', r);
+    else openDialog('prop-view', r);
+  }
+  function defaultDate() {
+    return TODAY.slice(0, 7) === monthPrefix() ? TODAY : monthPrefix() + '-01';
+  }
+
+  function collectPost(base) {
     var out = {
-      'ID': p['ID'], '版本': p['版本'], '日期': $('edDate').value, '單位': edUnits.join(','), '標題': $('edText').value.trim(),
-      '平台': Array.prototype.filter.call(document.querySelectorAll('input[name=plat]'), function (c) { return c.checked; })
-        .map(function (c) { return c.value; }).join(','),
-      '狀態': $('edStatus').value, '系列': $('edSeries').value.trim(), '備註': $('edNote').value.trim(), '負責人': $('edOwner').value.trim()
+      '日期': $('edDate').value, '單位': edUnits.join(','), '標題': $('edText').value.trim(),
+      '平台': withIG(base['平台'] || 'FB', $('edIG').checked), '狀態': $('edStatus').value,
+      '系列': $('edSeries').value.trim(), '備註': $('edNote').value.trim()
     };
-    if (S.boot.user.canSeeAds) {
-      out.ad = { '金額': $('edAdAmount').value, '投放天數': $('edAdDays').value, '投放狀態': $('edAdState').value, '廣告備註': $('edAdNote').value.trim() };
+    if (S.boot.user.canSeeAds && S.boot.user.canEdit) {
+      var amt = $('edAdAmount').value;
+      out.ad = { '金額': amt === '' ? '' : Number(amt), '投放狀態': amt === '' ? '' : ($('edAdPaid').checked ? '已投放' : '預計'),
+        '投放天數': $('edAdDays').value === '' ? '' : Number($('edAdDays').value), '廣告備註': $('edAdNote').value.trim() };
     }
     return out;
   }
-
-  function showConflict(cur) {
-    $('editor').close();
-    openEditor(cur);
-    var m = $('edMsg');
-    m.textContent = '這則剛被 ' + (cur['更新者'] || '其他人') + ' 在 ' + (cur['更新時間'] || '剛剛') + ' 修改過，已換成最新內容。請確認後再存一次。';
-    m.hidden = false;
-    upsertCache(cur);
-    render();
+  function collectProposal() {
+    return { '希望日期': $('edDate').value, '單位': edUnits.join(','), '標題': $('edText').value.trim(),
+      'IG': $('edIG').checked ? '是' : '', '說明': $('edNote').value.trim() };
   }
 
-  function save(e) {
+  function submitDialog(e) {
     e.preventDefault();
-    var data = collect();
-    if (!data['標題']) { toast('請填標題', true); return; }
-    if (!data['日期']) { toast('請選日期', true); return; }
+    var dlg = S.dlg;
+    if (!$('edText').value.trim()) { toast('請填標題', true); return; }
+    if (!$('edDate').value) { toast('請選日期', true); return; }
     var btn = $('edSave');
+    var label = btn.textContent;
     btn.disabled = true;
-    btn.textContent = '儲存中…';
-    var y = +data['日期'].slice(0, 4);
-    loadYear(y).catch(function () {}).then(function () { return run('savePost', data); }).then(function (res) {
-      if (res.conflict) { showConflict(res.current); return; }
-      upsertCache(res.post);
-      $('editor').close();
-      refreshOwners();
-      render();
-      toast('已儲存');
-    }, function (err) { toast('沒有存成功：' + err.message, true); })
-      .then(function () { btn.disabled = false; btn.textContent = '儲存'; });
+    btn.textContent = '處理中…';
+    var y = +$('edDate').value.slice(0, 4);
+    var task;
+    if (dlg.mode === 'post' || dlg.mode === 'new-post') {
+      var p = dlg.data;
+      var payload = collectPost(p);
+      payload['ID'] = p['ID'] || '';
+      payload['版本'] = p['版本'] || 0;
+      if (p['ID'] && payload['日期'] !== p['日期']) payload['排序'] = 0;
+      task = function () {
+        return run('savePost', payload).then(function (res) {
+          if (res.conflict) { $('editor').close(); conflictReload(); return; }
+          var obj = p['ID'] ? Object.assign(p, res.post) : res.post;
+          return loadYear(y).then(function () {
+            // 日期可能改到別的年份：先從所有年份拿掉，再放進新日期那一年
+            Object.keys(S.cache).forEach(function (yy) {
+              S.cache[yy].posts = S.cache[yy].posts.filter(function (x) { return x['ID'] !== obj['ID']; });
+            });
+            yearData(y).posts.push(obj);
+            $('editor').close();
+            renderKeepScroll();
+            toast('已儲存');
+          });
+        });
+      };
+    } else if (dlg.mode === 'new-prop') {
+      task = function () {
+        return run('createProposal', collectProposal()).then(function (res) {
+          return loadYear(y).then(function () {
+            yearData(y).proposals.push(res.proposal);
+            $('editor').close();
+            renderKeepScroll();
+            toast('已送出提案，等編輯者確認後才會正式排入');
+          });
+        });
+      };
+    } else if (dlg.mode === 'prop-edit') {
+      var r = dlg.data;
+      task = function () {
+        return run('updateProposal', Object.assign({ 'ID': r['ID'], '版本': r['版本'] }, collectProposal())).then(function (res) {
+          if (res.conflict) { $('editor').close(); conflictReload(); return; }
+          Object.assign(r, res.proposal);
+          $('editor').close();
+          renderKeepScroll();
+          toast('提案已更新');
+        });
+      };
+    } else if (dlg.mode === 'accept') {
+      var pr = dlg.data;
+      var post = collectPost({ '平台': 'FB' });
+      task = function () {
+        return run('acceptProposal', pr['ID'], pr['版本'], post).then(function (res) {
+          if (res.conflict) { $('editor').close(); conflictReload(); return; }
+          return loadYear(y).then(function () {
+            yearData(y).posts.push(res.post);
+            Object.keys(S.cache).forEach(function (yy) {
+              S.cache[yy].proposals = S.cache[yy].proposals.filter(function (x) { return x['ID'] !== pr['ID']; });
+            });
+            $('editor').close();
+            renderKeepScroll();
+            toast('已採用，正式排入 ' + res.post['日期']);
+          });
+        });
+      };
+    }
+    enqueue(task).then(function () { btn.disabled = false; btn.textContent = label; });
   }
 
-  function del() {
-    var p = S.editing;
-    if (!p || !p['ID']) return;
+  function deleteFromDialog() {
+    var dlg = S.dlg;
+    if (dlg.mode === 'prop-edit') { $('editor').close(); withdrawProp(dlg.data); return; }
+    var p = dlg.data;
     if (!window.confirm('確定要刪除「' + p['標題'] + '」嗎？刪除後無法復原。')) return;
-    run('deletePost', p['ID'], p['版本']).then(function (res) {
-      if (res.conflict) { showConflict(res.current); return; }
-      removeCache(p['ID']);
-      $('editor').close();
-      render();
-      toast('已刪除');
-    }, function (err) { toast('沒有刪除成功：' + err.message, true); });
+    enqueue(function () {
+      return run('deletePost', p['ID'], p['版本']).then(function (res) {
+        if (res.conflict) { $('editor').close(); conflictReload(); return; }
+        Object.keys(S.cache).forEach(function (yy) {
+          S.cache[yy].posts = S.cache[yy].posts.filter(function (x) { return x['ID'] !== p['ID']; });
+        });
+        if (S.search) S.search.posts = S.search.posts.filter(function (x) { return x['ID'] !== p['ID']; });
+        $('editor').close();
+        renderKeepScroll();
+        toast('已刪除');
+      });
+    });
   }
 
-  // ---------------------------------------------------------------- 搜尋
+  function rejectProp(r) {
+    var reason = window.prompt('退回「' + r['標題'] + '」的原因（提案人會看到）：', '');
+    if (reason === null) return;
+    enqueue(function () {
+      return run('rejectProposal', r['ID'], r['版本'], reason).then(function (res) {
+        if (res.conflict) { conflictReload(); return; }
+        Object.assign(r, res.proposal);
+        if ($('editor').open) $('editor').close();
+        renderKeepScroll();
+        toast('已退回');
+      });
+    });
+  }
+
+  function withdrawProp(r) {
+    if (!window.confirm('確定要撤回提案「' + r['標題'] + '」嗎？')) return;
+    enqueue(function () {
+      return run('withdrawProposal', r['ID']).then(function () {
+        Object.keys(S.cache).forEach(function (yy) {
+          S.cache[yy].proposals = S.cache[yy].proposals.filter(function (x) { return x['ID'] !== r['ID']; });
+        });
+        renderKeepScroll();
+        toast('已撤回');
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- 搜尋、篩選選單
+  function fillSelect(sel, label, values, names) {
+    var keep = sel.value;
+    sel.textContent = '';
+    add(sel, h('option', { value: '' }, label + '：全部'));
+    values.forEach(function (v, i) { add(sel, h('option', { value: v }, names ? names[i] : v)); });
+    sel.value = values.indexOf(keep) >= 0 ? keep : '';
+  }
   var searchTimer;
   function onSearch() {
     clearTimeout(searchTimer);
@@ -502,6 +1185,7 @@
     S.y = d.getFullYear();
     S.m = d.getMonth() + 1;
     S.search = null;
+    S.drafts = {};
     render();
   }
 
@@ -511,14 +1195,14 @@
     S.y = now.getFullYear();
     S.m = now.getMonth() + 1;
     var u = boot.user;
-    var role = u.canEdit ? (u.canSeeAds ? '編輯者・可看廣告' : '編輯者') : (u.canSeeAds ? '檢視者・可看廣告' : '檢視者');
+    var role = u.canEdit ? '編輯者' + (u.canSeeAds ? '・可看廣告' : '') : '檢視者' + (u.canPropose ? '・可提案' : '');
     var who = $('who');
     who.textContent = '';
     add(who, [h('span', null, u.email || ''), h('span', { class: 'role' }, role)]);
     $('newPost').hidden = !u.canEdit;
+    $('newProposal').hidden = u.canEdit || !u.canPropose;
     fillSelect($('fUnit'), '單位', boot.units.map(function (x) { return x.code; }), boot.units.map(function (x) { return x.name; }));
     fillSelect($('fStatus'), '狀態', boot.statuses);
-    fillSelect($('fOwner'), '負責人', []);
 
     $('prevMonth').onclick = function () { goMonth(-1); };
     $('nextMonth').onclick = function () { goMonth(1); };
@@ -528,12 +1212,14 @@
     });
     $('q').addEventListener('input', onSearch);
     $('qAll').addEventListener('change', onSearch);
-    ['fUnit', 'fPlatform', 'fStatus', 'fOwner'].forEach(function (id) { $(id).addEventListener('change', render); });
-    $('newPost').onclick = function () { openEditor(null); };
-    $('edForm').addEventListener('submit', save);
+    ['fUnit', 'fPlatform', 'fStatus', 'fProposals'].forEach(function (id) { $(id).addEventListener('change', render); });
+    $('newPost').onclick = function () { openNewPost(); };
+    $('newProposal').onclick = function () { openNewProposal(); };
+    $('edForm').addEventListener('submit', submitDialog);
     $('edCancel').onclick = function () { $('editor').close(); };
     $('edClose').onclick = function () { $('editor').close(); };
-    $('edDelete').onclick = del;
+    $('edDelete').onclick = deleteFromDialog;
+    $('edReject').onclick = function () { rejectProp(S.dlg.data); };
     render();
   }
 

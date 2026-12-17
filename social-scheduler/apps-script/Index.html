@@ -36,12 +36,15 @@
     </label>
     <label class="check"><input type="checkbox" id="qAll"> 搜尋所有年份</label>
     <select id="fUnit" aria-label="單位"></select>
-    <select id="fPlatform" aria-label="平台">
-      <option value="">平台：全部</option><option>FB</option><option>IG</option><option>Reels</option>
+    <select id="fPlatform" aria-label="IG 貼文">
+      <option value="">IG：全部</option><option value="IG">只看 IG 貼文</option>
     </select>
     <select id="fStatus" aria-label="狀態"></select>
-    <select id="fOwner" aria-label="負責人"></select>
+    <label class="check"><input type="checkbox" id="fProposals" checked> 顯示提案</label>
     <span class="grow"></span>
+    <button class="btn" id="newProposal" hidden>
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>新增提案
+    </button>
     <button class="btn primary" id="newPost" hidden>
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>新增貼文
     </button>
@@ -50,6 +53,8 @@
   <div id="banner" class="banner" hidden></div>
   <main id="view" aria-live="polite"><p class="muted">載入中…</p></main>
 </div>
+
+<div id="unitPop" class="pop" hidden role="dialog" aria-label="選擇單位"></div>
 
 <dialog id="editor" aria-labelledby="edTitle">
   <form id="edForm" method="dialog">
@@ -60,26 +65,18 @@
     <div id="edMsg" class="ed-msg" hidden></div>
     <div class="ed-grid">
       <label>日期<input type="date" id="edDate" required></label>
-      <label>狀態<select id="edStatus"></select></label>
+      <label class="post-only">狀態<select id="edStatus"></select></label>
       <label class="full">標題<textarea id="edText" rows="2" required></textarea></label>
       <fieldset class="full"><legend>單位（可以多選）</legend><div id="edUnits" class="unit-picker"></div></fieldset>
-      <fieldset><legend>平台</legend>
-        <div class="plats">
-          <label class="check"><input type="checkbox" value="FB" name="plat"> FB</label>
-          <label class="check"><input type="checkbox" value="IG" name="plat"> IG</label>
-          <label class="check"><input type="checkbox" value="Reels" name="plat"> Reels</label>
-        </div>
-      </fieldset>
-      <label>負責人<input type="text" id="edOwner" list="ownerList"></label>
-      <datalist id="ownerList"></datalist>
-      <label class="full">系列<input type="text" id="edSeries" placeholder="例如：藝文沙龍、州式會社"></label>
-      <label class="full">備註<textarea id="edNote" rows="3"></textarea></label>
-      <fieldset class="full ad-box" id="edAdBox" hidden>
+      <label class="check full"><input type="checkbox" id="edIG"> IG 貼文</label>
+      <label class="full post-only">系列<input type="text" id="edSeries" placeholder="例如：藝文沙龍、州式會社"></label>
+      <label class="full" id="edNoteLabel">備註<textarea id="edNote" rows="3"></textarea></label>
+      <fieldset class="full ad-box post-only" id="edAdBox" hidden>
         <legend>廣告（只有可以看廣告的人看得到）</legend>
         <div class="ad-grid">
-          <label>金額（元）<input type="number" id="edAdAmount" min="0" step="50"></label>
+          <label>金額<select id="edAdAmount"></select></label>
+          <label class="check"><input type="checkbox" id="edAdPaid"> 已投放</label>
           <label>投放天數<input type="number" id="edAdDays" min="0" step="1"></label>
-          <label>投放狀態<select id="edAdState"><option value="">—</option><option>預計</option><option>已投放</option></select></label>
           <label class="full">廣告備註<input type="text" id="edAdNote"></label>
         </div>
       </fieldset>
@@ -87,6 +84,7 @@
     <p class="ed-meta" id="edMeta"></p>
     <div class="ed-foot">
       <button type="button" class="btn danger" id="edDelete" hidden>刪除</button>
+      <button type="button" class="btn danger" id="edReject" hidden>退回提案</button>
       <span class="grow"></span>
       <button type="button" class="btn" id="edCancel">取消</button>
       <button type="submit" class="btn primary" id="edSave">儲存</button>

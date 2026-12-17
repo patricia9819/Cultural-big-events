@@ -443,13 +443,17 @@ def main(src, outdir):
     os.makedirs(outdir, exist_ok=True)
 
     post_cols = ['ID', '日期', '單位', '標題', '平台', '狀態', '系列', '備註', '負責人', '原字色', '來源',
-                 '建立者', '更新者', '更新時間', '版本']
+                 '建立者', '更新者', '更新時間', '版本', '排序']
+    order = Counter()
     for p in conv.posts:
         p['版本'] = 1
+        order[p['日期']] += 1
+        p['排序'] = order[p['日期']]
     unit_rows = [dict(代碼=c, 名稱=n, 顏色=col, 啟用='是', 別名='、'.join(a)) for c, n, col, a in UNITS]
     settings = [dict(項目='FB每月目標', 值=20), dict(項目='IG每月目標', 值=4),
                 dict(項目='廣告試算表ID', 值='（部署時填入廣告資料試算表的 ID）'),
-                dict(項目='狀態選項', 值='、'.join(STATUSES))]
+                dict(項目='狀態選項', 值='、'.join(STATUSES)),
+                dict(項目='廣告金額選項', 值='250、500、800、1000')]
     write_book(os.path.join(outdir, '排程資料.xlsx'), [
         ('貼文', post_cols, conv.posts),
         ('單位', ['代碼', '名稱', '顏色', '啟用', '別名'], unit_rows),
