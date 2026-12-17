@@ -320,7 +320,7 @@
 
   function headerRow() {
     var u = S.boot.user;
-    var labels = (u.canEdit ? [''] : []).concat(['單位', '標題', 'IG貼文', '狀態']).concat(u.canEdit && u.canSeeAds ? ['廣告', '投放'] : []).concat(['']);
+    var labels = (u.canEdit ? [''] : []).concat(['單位', '標題', '備註', 'IG貼文', '狀態']).concat(u.canEdit && u.canSeeAds ? ['廣告', '投放'] : []).concat(['']);
     return h('div', { class: 'row head', role: 'row' },
       h('div', { class: 'c', role: 'columnheader' }, '日期'),
       h('div', { class: 'c', role: 'columnheader' }, '星期'),
@@ -378,9 +378,9 @@
     t.style.height = Math.max(32, t.scrollHeight + 2) + 'px';
   }
 
-  function titleInput(value, placeholder, onCommit, color) {
-    var t = h('textarea', { class: 'title-in', rows: '1', value: value, placeholder: placeholder, 'aria-label': '標題',
-      style: color ? { color: color } : null });
+  function titleInput(value, placeholder, onCommit, color, label) {
+    var t = h('textarea', { class: 'title-in' + (label === '備註' ? ' note-in' : ''), rows: '1', value: value, placeholder: placeholder,
+      'aria-label': label || '標題', title: label === '備註' ? 'Enter 儲存，Shift+Enter 換行' : null, style: color ? { color: color } : null });
     var original = value;
     t.addEventListener('input', function () { grow(t); });
     t.addEventListener('keydown', function (e) {
@@ -388,7 +388,7 @@
       if (e.key === 'Escape') { t.value = original; t.blur(); }
     });
     t.addEventListener('blur', function () {
-      if (t.value.trim() === original.trim()) { t.value = original; grow(t); return; }
+      if (t.value.trim() === original.trim()) { t.value = original; grow(t); if (onCommit.onSame) onCommit.onSame(); return; }
       onCommit(t.value, function (v) { original = v; });
     });
     return t;
@@ -410,11 +410,26 @@
       if (ed) blank(1);
       blank(1);
       if (ed || u.canPropose) {
-        cells.push(h('div', null, titleInput('', ed ? '輸入標題新增貼文' : '輸入標題提出提案', function (v) {
-          createFromRow(r.date, v, r.draftId);
-        })));
+        var commit = function (v) { createFromRow(r.date, v, r.draftId); };
+        // 用 + 多開的空白列，沒輸入就離開時自動收掉
+        if (r.kind === 'draft') commit.onSame = function () { removeDraft(r.date, r.draftId); renderKeepScroll(); };
+        var ta = titleInput('', ed ? '輸入標題新增貼文' : '輸入標題提出提案', commit);
+        cells.push(h('div', null, ta));
       } else blank(1);
       blank(ads ? 5 : 3);
+      if (r.kind === 'draft') {
+        // 多開的空白列：按一下就移除（mousedown 先擋住，避免標題欄失焦時把打到一半的字存成貼文）
+        var rm = moreBtn(function () {
+          if (ta) ta.value = ''; // 先清空，標題欄失焦時才不會存成貼文
+          removeDraft(r.date, r.draftId);
+          renderKeepScroll();
+        });
+        rm.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>';
+        rm.setAttribute('aria-label', '移除這一列');
+        rm.title = '移除這一列';
+        rm.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        cells.push(h('div', null, rm));
+      } else blank(1);
       add(mv, cells);
       return mv;
     }
@@ -433,10 +448,11 @@
         add(actions, [h('button', { class: 'btn sm', type: 'button', onclick: function () { openProposal(p); } }, '修改'),
           h('button', { class: 'btn sm danger', type: 'button', onclick: function () { withdrawProp(p); } }, '撤回')]);
       }
-      var subText = '提案：' + shortName(p['提案人']) + (p['說明'] ? '・' + p['說明'] : '') +
+      var subText = '提案：' + shortName(p['提案人']) +
         (p['狀態'] === '退回' ? '\n退回原因：' + (p['處理說明'] || '（沒有填寫）') : '');
       cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'title-text' }, p['標題']), h('div', { class: 'sub' }, subText),
         actions.childNodes.length ? actions : null));
+      cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'note-text' }, p['說明'])));
       cells.push(h('div', { style: { justifyContent: 'center' } }, p['IG'] ? '✓' : ''));
       cells.push(h('div', null, h('span', { class: 's prop' }, pending ? '提案' : '退回')));
       blank(ads ? 2 : 0);
@@ -447,8 +463,7 @@
 
     // 貼文
     var post = r.post;
-    var sub = [post['系列'] ? '系列：' + post['系列'] : '', post['備註']].filter(String).join('\n');
-    var subEl = sub ? h('div', { class: 'sub' }, sub.length > 120 ? sub.slice(0, 120) + '…' : sub) : null;
+    var subEl = post['系列'] ? h('div', { class: 'sub' }, '系列：' + post['系列']) : null;
     if (ed) {
       var handle = h('button', { class: 'handle', type: 'button', 'aria-label': '拖拉調整「' + post['標題'] + '」的順序，或用上下鍵移動',
         title: '拖拉調整順序' });
@@ -472,6 +487,10 @@
         setOriginal(v.trim());
         patchPost(post, { '標題': v.trim() });
       }, post['原字色']), subEl));
+      cells.push(h('div', { class: 'cell-col' }, titleInput(post['備註'], '', function (v, setOriginal) {
+        setOriginal(v.trim());
+        patchPost(post, { '備註': v.trim() });
+      }, '', '備註')));
       var ig = h('input', { type: 'checkbox', class: 'cb', 'aria-label': 'IG 貼文', checked: hasIG(post) });
       ig.addEventListener('change', function () { patchPost(post, { '平台': withIG(post['平台'], ig.checked) }); });
       cells.push(h('div', null, ig));
@@ -501,18 +520,62 @@
     } else {
       cells.push(h('div', { class: 'cell-col', style: { alignItems: 'flex-start' } }, h('div', null, list(post['單位']).map(unitChip))));
       cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'title-text', style: post['原字色'] ? { color: post['原字色'] } : null }, post['標題']), subEl));
+      cells.push(h('div', { class: 'cell-col' }, h('div', { class: 'note-text' }, post['備註'])));
       cells.push(h('div', { style: { justifyContent: 'center' } }, hasIG(post) ? '✓' : ''));
       cells.push(h('div', null, statusChip(post['狀態'])));
     }
-    cells.push(h('div', null, moreBtn(function () { openPost(post); })));
+    cells.push(h('div', null, ed ? deleteBtn('刪除「' + post['標題'] + '」', function () { deletePostInline(post); })
+      : moreBtn(function () { openPost(post); })));
     add(mv, cells);
     return mv;
   }
 
+  // ⋯ 按一下變成「刪除」，再按一次才真的刪除；點別的地方或按 Esc 就恢復
+  function deleteBtn(label, onDelete) {
+    var b = moreBtn(null);
+    b.setAttribute('aria-label', label + '（按兩次）');
+    b.title = '刪除';
+    var dots = b.innerHTML;
+    var armed = false;
+    function disarm() { armed = false; b.classList.remove('armed'); b.innerHTML = dots; b.setAttribute('aria-label', label + '（按兩次）'); }
+    b.addEventListener('click', function () {
+      if (!armed) {
+        armed = true;
+        b.classList.add('armed');
+        b.textContent = '刪除';
+        b.setAttribute('aria-label', '再按一次確定' + label);
+        b.focus();
+        return;
+      }
+      disarm();
+      onDelete();
+    });
+    b.addEventListener('blur', function () { if (armed) disarm(); });
+    b.addEventListener('keydown', function (e) { if (e.key === 'Escape' && armed) disarm(); });
+    return b;
+  }
+
+  function deletePostInline(p) {
+    enqueue(function () {
+      return run('deletePost', p['ID'], p['版本']).then(function (res) {
+        if (res.conflict) { conflictReload(); return; }
+        dropPost(p['ID']);
+        renderKeepScroll();
+        toast('已刪除「' + p['標題'] + '」');
+      });
+    });
+  }
+  function dropPost(id) {
+    Object.keys(S.cache).forEach(function (yy) {
+      S.cache[yy].posts = S.cache[yy].posts.filter(function (x) { return x['ID'] !== id; });
+    });
+    if (S.search) S.search.posts = S.search.posts.filter(function (x) { return x['ID'] !== id; });
+  }
+
   function moreBtn(fn) {
-    var b = h('button', { class: 'more', type: 'button', 'aria-label': '更多：備註、系列、刪除', title: '更多' });
+    var b = h('button', { class: 'more', type: 'button', 'aria-label': '更多', title: '更多' });
     b.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></g></svg>';
-    b.addEventListener('click', fn);
+    if (fn) b.addEventListener('click', fn);
     return b;
   }
   function paintStatus(sel) {
@@ -1110,10 +1173,7 @@
     enqueue(function () {
       return run('deletePost', p['ID'], p['版本']).then(function (res) {
         if (res.conflict) { $('editor').close(); conflictReload(); return; }
-        Object.keys(S.cache).forEach(function (yy) {
-          S.cache[yy].posts = S.cache[yy].posts.filter(function (x) { return x['ID'] !== p['ID']; });
-        });
-        if (S.search) S.search.posts = S.search.posts.filter(function (x) { return x['ID'] !== p['ID']; });
+        dropPost(p['ID']);
         $('editor').close();
         renderKeepScroll();
         toast('已刪除');

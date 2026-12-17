@@ -173,7 +173,8 @@ class Converter:
             items.append(dict(start=idx, end=idx, line=line, tags=tags, notes=[],
                               color=colors[idx] if idx < len(colors) else ''))
 
-        # 沒有單位的標題行，下面接單位行：只接一行就合併成同一則，接很多行就當系列名
+        # 沒有單位的標題行，下面接單位行（例如「聖誕活動大合輯」下面列好幾個單位的活動）：
+        # 合併成同一則，單位取所有子行的單位，子行內容放進備註
         merged = []
         i = 0
         while i < len(items):
@@ -185,24 +186,15 @@ class Converter:
                 while j < len(items) and self.units_of(items[j]['tags'])[0]:
                     children.append(items[j])
                     j += 1
-                if len(children) == 1:
-                    ch = children[0]
-                    it['tags'] = ch['tags']
-                    it['notes'] = [ch['line']] + ch['notes']
-                    it['end'] = ch['end']
-                    if CHECK_RE.search(ch['line']):
+                if children:
+                    it['tags'] = [t for ch in children for t in ch['tags']]
+                    it['notes'] = [n for ch in children for n in [ch['line']] + ch['notes']]
+                    it['end'] = children[-1]['end']
+                    if len(children) >= 2:
+                        self.stats['合輯貼文'] += 1
+                    if not CHECK_RE.search(it['line']) and all(CHECK_RE.search(ch['line']) for ch in children):
                         it['line'] += ' ✅'
                     merged.append(it)
-                    i = j
-                    continue
-                if len(children) >= 2:
-                    series = CHECK_RE.sub('', it['line']).strip(' －-')
-                    done = bool(CHECK_RE.search(it['line']))
-                    for ch in children:
-                        ch['series'] = series
-                        if done and not CHECK_RE.search(ch['line']):
-                            ch['line'] += ' ✅'
-                    merged.extend(children)
                     i = j
                     continue
             merged.append(it)
