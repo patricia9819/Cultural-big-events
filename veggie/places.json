@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17T00:37:14+00:00",
+ "updated": "2026-12-17T06:38:49+00:00",
  "demo": false,
  "errors": [],
  "places": [
@@ -16,7 +16,7 @@
     "大阪素食"
    ],
    "category": "複合大樓",
-   "details_at": 1797467832
+   "details_at": 1797489523
   },
   {
    "id": "6924387106382718213",
@@ -500,7 +500,7 @@
     "photos/6917686928113093777-1.jpg",
     "photos/6917686928113093777-2.jpg"
    ],
-   "details_at": 1796882209
+   "details_at": 1797489523
   },
   {
    "id": "6917818201184490521",
@@ -1261,9 +1261,9 @@
    "note": "全素可去五辛",
    "address": "日本〒150-0041 Tokyo, Shibuya, Jinnan, 1 Chome−22−7 岩本ビル 3F",
    "lat": 35.661125,
-   "lng": 139.701048,
+   "lng": 139.70101309999998,
    "fid": "0x60188ca8749c6ad5:0x81f4524b4461190c",
-   "gmaps": "https://www.google.com/maps/search/Milan%20Nataraj/@35.661125,139.701048,18z",
+   "gmaps": "https://www.google.com/maps/search/Milan%20Nataraj/@35.661125,139.70101309999998,18z",
    "lists": [
     "東京素食"
    ],
@@ -1369,7 +1369,7 @@
     "photos/6917686132830286641-1.jpg",
     "photos/6917686132830286641-2.jpg"
    ],
-   "details_at": 1796882209
+   "details_at": 1797489523
   },
   {
    "id": "6924438558395220165",
@@ -3216,7 +3216,7 @@
     "photos/6917686126457446445-1.jpg",
     "photos/6917686126457446445-2.jpg"
    ],
-   "details_at": 1796882209
+   "details_at": 1797489523
   },
   {
    "id": "6917686244532252149",
@@ -4233,7 +4233,7 @@
    ],
    "website": "https://kobe-shashinkan.jp/cenotaph/chuou/chuou19.html",
    "category": "文化地標",
-   "details_at": 1797467832
+   "details_at": 1797489523
   },
   {
    "id": "6924440485097646101",
