@@ -2,11 +2,11 @@
 
 幫藝文網通訊員找出**文化部藝文網上還沒登錄**、**在臺中市舉辦**、**民間單位主辦**的藝文活動。
 
-網址：`https://<帳號>.github.io/Cultural-big-events/arts-taichung/`（需先在 repo 的 Settings → Pages 開啟 GitHub Pages）
+查詢網頁放在 Claude（只有登入擁有者的 Claude 帳號才看得到，不放在 GitHub）。這個 repo 只放抓資料與判斷規則的程式，**不放活動清單、網頁或任何提報資料**。
 
 ## 怎麼運作
 
-1. **抓活動**（`scripts/sync_taichung_arts.py`，GitHub Actions 每天早上自動跑）
+1. **抓活動**（`scripts/sync_taichung_arts.py`，Claude 雲端排程每天早上自動跑）
    - Accupass 活動通：用「台中 展覽」「台中 音樂會」等關鍵字搜尋
    - iNDIEVOX：所有節目，只留在臺中演出的
    - `arts-taichung/urls.txt`：你手動加入的活動網址（畫廊、書店、劇團官網等）
@@ -22,16 +22,10 @@
 
 - Excel 只在瀏覽器裡讀取，**不會上傳、也不會放進這個 repo**；只保留活動名稱、地點、起迄日期。
 - 載入新的報表會跟舊的合併；換電腦或換瀏覽器要重新載入（或用「備份／還原」）。
-- 每日的 `list.md`、`list.csv` 和 Issue 通知讀不到瀏覽器裡的資料，**不會排除已提報的活動**，請以網頁為準。
 
-## 每天給你的清單
+## 每天更新
 
-GitHub Actions 每天臺灣時間早上 6:17 自動抓一次，然後：
-
-- **`arts-taichung/list.md`**：藝文網還沒有的活動清單（符合＋待確認、還沒結束），最近 7 天新發現的標 🆕。在 GitHub 上點開就是表格。
-- **`arts-taichung/list.csv`**：同一份清單，Excel 可直接開。
-- **Issue 通知**：當天有新發現的活動，會自動開一則 Issue「🎭 臺中藝文活動新發現」，GitHub 會寄信或推播給你（看你的 GitHub 通知設定）。看完直接關閉即可；不想收通知，刪掉 workflow 裡「有新發現就開 Issue 通知」那一段。
-- 想馬上抓一次：GitHub → Actions →「更新臺中民間藝文活動」→ Run workflow。
+Claude 的排程每天臺灣時間早上自動執行：先從 Claude 網頁取回上一次的 `events.json`，執行 `scripts/sync_taichung_arts.py`，再把新的 `events.json` 更新到 Claude 網頁。產生的 `events.json`、`list.md`、`list.csv` 不會提交到這個 repo（見 `arts-taichung/.gitignore`）。
 
 ## 頁面功能
 
@@ -40,7 +34,7 @@ GitHub Actions 每天臺灣時間早上 6:17 自動抓一次，然後：
 - 手動新增 Facebook 上看到的活動
 - 貼上藝文網後台匯出的活動名稱，補強比對（開放資料只有近期與未來的活動）
 - 匯出 CSV（Excel 可直接開）
-- 處理紀錄存在瀏覽器，可下載備份帶到別台電腦
+- 處理紀錄存在瀏覽器，可下載備份帶到別台電腦（Claude 網頁會先問你要不要存檔）
 
 ## 調整
 
