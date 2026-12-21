@@ -209,13 +209,13 @@ def classify(ev: dict) -> dict:
     elif not category:
         checks.append(f"看得出是{act_type[3:]}，但看不出主題是否屬於藝文類別")
 
-    # 長期或常設活動（例如常態課程、常設展、長期刊登的廣告）
+    # 長期活動（例如常態課程、長期刊登的廣告）。準則明文「常設展不收錄」只在「四、線上藝文活動收錄範疇（二）線上展覽」
     if ev.get("start") and ev.get("end"):
         try:
             from datetime import date
             span = (date.fromisoformat(ev["end"][:10]) - date.fromisoformat(ev["start"][:10])).days
             if span > 120:
-                checks.append(f"活動期間長達 {span} 天：確認是不是常設展、常態課程或長期廣告（常設展不收錄）")
+                checks.append(f"活動期間長達 {span} 天：確認是不是常態課程或長期廣告；若是線上展覽，準則規定要有展出檔期，常設展不收錄")
         except ValueError:
             pass
 
