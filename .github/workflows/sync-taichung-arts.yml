@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - arts-taichung/urls.txt
+      - arts-taichung/reported.json
       - scripts/sync_taichung_arts.py
       - scripts/taichung_rules.py
 
