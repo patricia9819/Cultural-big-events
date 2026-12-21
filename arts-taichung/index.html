@@ -156,6 +156,9 @@ let manual = load(LS.manual, []);    // 手動新增
 let extra = load(LS.extra, []);      // 補充比對清單（名稱）
 let DATA = { events: [] };
 let statusSel = new Set(['符合', '待確認']);
+let onlyNew = false;
+const NEW_SINCE = new Date(Date.now() - 6 * 864e5 + 8 * 36e5).toISOString().slice(0, 10);
+const isNew = e => (e.first_seen || '') >= NEW_SINCE;
 const STATUSES = ['符合', '待確認', '不收錄', '已在藝文網'];
 
 // 與 scripts/taichung_rules.py 的 title_key 相同
@@ -203,6 +206,7 @@ function filtered() {
     if (mine === 'todo') { if (mk) return false; }
     else if (mine && mk !== mine) return false;
     if (!(statusSel.has(st) || (mine && mine !== 'todo'))) return false;
+    if (onlyNew && !isNew(e)) return false;
     if (from && (e.end || e.start || '9999') < from) return false;
     if (to && (e.start || '0000') > to) return false;
     if (cat && (e.category || '（未分類）') !== cat) return false;
@@ -221,8 +225,10 @@ function renderChips() {
   const c = {};
   evs.forEach(e => { const s = effStatus(e); c[s] = (c[s] || 0) + 1; });
   $('statusChips').innerHTML = STATUSES.map(s =>
-    `<span class="chip ${statusSel.has(s) ? 'on' : ''}" data-s="${s}">${s}<span class="n">${c[s] || 0}</span></span>`).join('');
-  document.querySelectorAll('#statusChips .chip').forEach(el => el.onclick = () => {
+    `<span class="chip ${statusSel.has(s) ? 'on' : ''}" data-s="${s}">${s}<span class="n">${c[s] || 0}</span></span>`).join('')
+    + `<span class="chip ${onlyNew ? 'on' : ''}" id="newChip" style="margin-left:12px">🆕 最近 7 天新發現<span class="n">${evs.filter(e => isNew(e) && ['符合', '待確認'].includes(effStatus(e))).length}</span></span>`;
+  $('newChip').onclick = () => { onlyNew = !onlyNew; render(); };
+  document.querySelectorAll('#statusChips .chip[data-s]').forEach(el => el.onclick = () => {
     const s = el.dataset.s; statusSel.has(s) ? statusSel.delete(s) : statusSel.add(s); render();
   });
 }
@@ -246,6 +252,7 @@ function render() {
         ${e.price ? `<span>🎫 ${esc(e.price)}</span>` : ''}
       </div>
       <div class="tags">
+        ${isNew(e) ? '<span class="tag mine">🆕 新發現</span>' : ''}
         <span class="tag st-${st}">${st}</span>
         ${mk.state ? `<span class="tag mine">我：${esc(mk.state)}</span>` : ''}
         ${e.type ? `<span class="tag">${esc(e.type)}</span>` : ''}

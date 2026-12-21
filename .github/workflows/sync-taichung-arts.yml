@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  issues: write   # 有新發現的活動時開一則 Issue 通知（GitHub 會寄信／推播給你）
 
 concurrency:
   group: sync-taichung-arts
@@ -28,6 +29,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: 抓活動、套用收錄準則、比對藝文網
+        env:
+          NEW_LIST_FILE: ${{ runner.temp }}/new.md
         run: python scripts/sync_taichung_arts.py
       - name: 有變動才提交
         run: |
@@ -38,3 +41,14 @@ jobs:
           git commit -m "更新臺中藝文活動 $(date -u +%Y-%m-%dT%H:%MZ)"
           for i in 1 2 3; do git pull --rebase -q origin "$GITHUB_REF_NAME" && git push && exit 0; sleep 5; done
           exit 1
+      - name: 有新發現就開 Issue 通知
+        if: github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f="$RUNNER_TEMP/new.md"
+          if [ ! -s "$f" ]; then echo "今天沒有新發現"; exit 0; fi
+          n=$(grep -c '^| 🆕' "$f" || true)
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "🎭 臺中藝文活動新發現 $(TZ=Asia/Taipei date +%Y-%m-%d)（${n} 筆）" \
+            --body-file "$f"
