@@ -209,15 +209,7 @@ def classify(ev: dict) -> dict:
     elif not category:
         checks.append(f"看得出是{act_type[3:]}，但看不出主題是否屬於藝文類別")
 
-    # 長期活動（例如常態課程、長期刊登的廣告）。展覽只要有明確的開始與結束日期，就算「有特定的展出檔期時間」，不另外提醒
-    if ev.get("start") and ev.get("end") and not (act_type or "").startswith("A0"):
-        try:
-            from datetime import date
-            span = (date.fromisoformat(ev["end"][:10]) - date.fromisoformat(ev["start"][:10])).days
-            if span > 120:
-                checks.append(f"活動期間長達 {span} 天：確認是不是常態課程或長期廣告")
-        except ValueError:
-            pass
+    # 活動只要有明確的開始與結束日期（展期／檔期），就不因期間長短另外提醒
 
     # 書展展期
     if re.search(r"書展", title) and ev.get("start") and ev.get("end"):
