@@ -35,7 +35,6 @@ OUT_DIR = ROOT / "arts-taichung"
 EVENTS_FILE = OUT_DIR / "events.json"
 MOC_FILE = OUT_DIR / "moc_taichung.json"
 URLS_FILE = OUT_DIR / "urls.txt"
-REPORTED_FILE = OUT_DIR / "reported.json"  # 藝文網後台匯出的已提報活動（scripts/import_reported.py 產生）
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36"
 TZ = timezone(timedelta(hours=8))
@@ -323,10 +322,6 @@ def overlap(a1, a2, b1, b2) -> bool:
     return (a1 <= (b2 or b1)) and (b1 <= (a2 or a1))
 
 
-def is_same(m: dict | None) -> bool:
-    return bool(m and m.get("level") == "same")
-
-
 def match_moc(ev: dict, moc: dict, keys: list) -> dict | None:
     k = title_key(ev.get("title", ""))
     if len(k) < 4:
@@ -372,7 +367,7 @@ def write_lists(events: list[dict], updated: str):
     new_since = (TODAY - timedelta(days=6)).isoformat()
     todo = [e for e in events
             if e["status"] in ("符合", "待確認")
-            and not is_same(e.get("moc")) and not is_same(e.get("reported"))
+            and not (e.get("moc") and e["moc"]["level"] == "same")
             and (e.get("end") or e.get("start") or "9999") >= TODAY.isoformat()]
     todo.sort(key=lambda e: (e["status"] != "符合", e.get("start") or "9999"))
 
@@ -385,8 +380,6 @@ def write_lists(events: list[dict], updated: str):
             note = "；".join(e.get("reasons") or [])
             if e.get("moc"):
                 note = f"藝文網可能已有「{e['moc']['title']}」；" + note
-            if e.get("reported"):
-                note = f"已提報清單中可能有「{e['reported']['title']}」；" + note
             lines.append("| {} | {} | {} | [{}]({}) | {} | {} | {} | {} |".format(
                 "🆕" if (e.get("first_seen") or "") >= new_since else "", e["status"], date_s,
                 md_cell(e.get("title")), e.get("url", ""), md_cell(e.get("venue") or e.get("address")),
@@ -408,12 +401,12 @@ def write_lists(events: list[dict], updated: str):
     with LIST_CSV.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
         w.writerow(["新發現", "判斷", "活動名稱", "開始日期", "結束日期", "場地", "地址", "主辦單位", "費用", "票價",
-                    "活動型態", "活動類別", "來源", "網址", "判斷理由", "藝文網相似活動", "已提報相似活動"])
+                    "活動型態", "活動類別", "來源", "網址", "判斷理由", "藝文網相似活動"])
         for e in todo:
             w.writerow(["🆕" if (e.get("first_seen") or "") >= new_since else "", e["status"], e.get("title"), e.get("start"),
                         e.get("end"), e.get("venue"), e.get("address"), e.get("organizer"), e.get("fee"), e.get("price"),
                         e.get("type"), e.get("category"), e.get("source"), e.get("url"), "；".join(e.get("reasons") or []),
-                        (e.get("moc") or {}).get("title", ""), (e.get("reported") or {}).get("title", "")])
+                        (e.get("moc") or {}).get("title", "")])
 
     import os
     nf = os.environ.get("NEW_LIST_FILE")
@@ -454,9 +447,6 @@ def main():
     for e in fresh:
         merged[e["id"]] = e
     keys = [(uid, title_key(m["title"]), m) for uid, m in moc.items()]
-    reported = json.loads(REPORTED_FILE.read_text("utf-8")) if REPORTED_FILE.exists() else {"events": []}
-    rep_map = {str(i): m for i, m in enumerate(reported["events"])}
-    rep_keys = [(i, title_key(m["title"]), m) for i, m in rep_map.items()]
 
     events = []
     for e in merged.values():
@@ -465,20 +455,16 @@ def main():
         e.setdefault("first_seen", TODAY.isoformat())
         e.update(classify(e))
         e["moc"] = match_moc(e, moc, keys)
-        e["reported"] = match_moc(e, rep_map, rep_keys)
         events.append(e)
     events.sort(key=lambda e: (e.get("start") or "9999", e.get("title", "")))
 
     counts = {}
     for e in events:
-        s = ("已提報過" if is_same(e.get("reported")) else
-             "已在藝文網" if is_same(e.get("moc")) else e["status"])
+        s = "已在藝文網" if (e["moc"] and e["moc"]["level"] == "same") else e["status"]
         counts[s] = counts.get(s, 0) + 1
     out = {
         "updated": datetime.now(TZ).strftime("%Y-%m-%d %H:%M"),
         "moc_count": len(moc),
-        "reported_count": len(reported["events"]),
-        "reported_range": reported.get("range", []),
         "counts": counts,
         "errors": errors,
         "events": events,
