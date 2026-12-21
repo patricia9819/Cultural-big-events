@@ -35,7 +35,7 @@
   .ev.s-符合 { border-left-color:var(--ok); }
   .ev.s-待確認 { border-left-color:#e0a800; }
   .ev.s-不收錄 { border-left-color:var(--no); opacity:.85; }
-  .ev.s-已在藝文網 { border-left-color:#94a3b8; opacity:.75; }
+  .ev.s-已在藝文網, .ev.s-已提報過 { border-left-color:#94a3b8; opacity:.75; }
   .ev.done { opacity:.55; }
   .ev h3 { margin:0 0 4px; font-size:16px; }
   .ev h3 a { color:var(--ink); text-decoration:none; }
@@ -46,7 +46,7 @@
   .tag.st-符合 { background:var(--okbg); color:var(--ok); font-weight:600; }
   .tag.st-待確認 { background:var(--chkbg); color:var(--chk); font-weight:600; }
   .tag.st-不收錄 { background:var(--nobg); color:var(--no); font-weight:600; }
-  .tag.st-已在藝文網 { background:var(--dupbg); color:var(--dup); font-weight:600; }
+  .tag.st-已在藝文網, .tag.st-已提報過 { background:var(--dupbg); color:var(--dup); font-weight:600; }
   .tag.mine { background:#e0e7ff; color:#3730a3; font-weight:600; }
   ul.reasons { margin:6px 0 0; padding-left:20px; font-size:13px; color:#475569; }
   .moc { margin-top:6px; font-size:13px; background:var(--dupbg); padding:6px 8px; border-radius:6px; color:#334155; }
@@ -214,7 +214,7 @@ let statusSel = new Set(['符合', '待確認']);
 let onlyNew = false;
 const NEW_SINCE = new Date(Date.now() - 6 * 864e5 + 8 * 36e5).toISOString().slice(0, 10);
 const isNew = e => (e.first_seen || '') >= NEW_SINCE;
-const STATUSES = ['符合', '待確認', '不收錄', '已在藝文網'];
+const STATUSES = ['符合', '待確認', '不收錄', '已在藝文網', '已提報過'];
 
 // 與 scripts/taichung_rules.py 的 title_key 相同
 function titleKey(t) {
@@ -235,6 +235,7 @@ function extraMatch(title) {
 }
 
 function effStatus(e) {
+  if (e.reported && e.reported.level === 'same') return '已提報過';
   if (e.moc && e.moc.level === 'same') return '已在藝文網';
   if (extraMatch(e.title)) return '已在藝文網';
   return e.status;
@@ -305,6 +306,7 @@ function render() {
     const ex = extraMatch(e.title);
     const moc = e.moc ? `<div class="moc">${e.moc.level === 'same' ? '藝文網已有' : '藝文網可能已有'}相似活動：「${esc(e.moc.title)}」${e.moc.start ? '（' + esc(e.moc.start) + (e.moc.venue ? '，' + esc(e.moc.venue) : '') + '）' : ''}</div>`
       : ex ? `<div class="moc">補充比對清單中有：「${esc(ex)}」</div>` : '';
+    const rep = e.reported ? `<div class="moc">${e.reported.level === 'same' ? '已提報清單中有' : '已提報清單中可能有'}：「${esc(e.reported.title)}」（${esc(e.reported.start || '')}${e.reported.venue ? '，' + esc(e.reported.venue) : ''}）</div>` : '';
     return `<div class="ev s-${st} ${mk.state ? 'done' : ''}">
       <h3><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.title || e.url)}</a></h3>
       <div class="meta">
@@ -326,7 +328,7 @@ function render() {
       </div>
       ${e.reasons && e.reasons.length ? `<ul class="reasons">${e.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
       ${e.note ? `<div class="hint" style="margin-top:4px">ℹ️ ${esc(e.note)}</div>` : ''}
-      ${moc}
+      ${moc}${rep}
       <div class="actions" data-id="${esc(e.id)}">
         <button data-a="已登錄">✅ 已登錄藝文網</button>
         <button data-a="不收錄">🚫 不收錄</button>
@@ -468,7 +470,8 @@ $('restore').onchange = async ev => {
 rebuildExtra(); markPreset();
 fetch('events.json?v=' + Date.now()).then(r => r.json()).then(d => {
   DATA = d;
-  $('updated').textContent = `資料更新：${d.updated}　·　比對藝文網臺中活動 ${d.moc_count} 筆`;
+  $('updated').textContent = `資料更新：${d.updated}　·　比對藝文網臺中活動 ${d.moc_count} 筆`
+    + (d.reported_count ? `　·　已提報清單 ${d.reported_count} 筆` : '');
   if (d.errors && d.errors.length)
     $('errors').innerHTML = `<div class="warn">上次更新時有 ${d.errors.length} 個來源讀取失敗：<br>${d.errors.slice(0, 5).map(esc).join('<br>')}</div>`;
   fillSelects(); render();
