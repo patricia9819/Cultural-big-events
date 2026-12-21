@@ -330,6 +330,8 @@ def match_moc(ev: dict, moc: dict, keys: list) -> dict | None:
     for uid, mk, m in keys:
         if not mk:
             continue
+        if not overlap(ev.get("start"), ev.get("end"), m.get("start"), m.get("end")):
+            continue
         if mk == k:
             score = 1.0
         elif (len(k) >= 6 and k in mk) or (len(mk) >= 6 and mk in k):
@@ -338,13 +340,12 @@ def match_moc(ev: dict, moc: dict, keys: list) -> dict | None:
             score = SequenceMatcher(None, k, mk).ratio()
         if score < 0.6:
             continue
-        if not overlap(ev.get("start"), ev.get("end"), m.get("start"), m.get("end")):
-            continue
         if not best or score > best["score"]:
             best = {"uid": uid, "title": m["title"], "start": m.get("start"), "venue": m.get("venue"), "score": round(score, 2)}
     if not best:
         return None
-    best["level"] = "same" if best["score"] >= 0.85 else "maybe"
+    same_day = best["start"] and best["start"] == ev.get("start")
+    best["level"] = "same" if best["score"] >= 0.85 or (same_day and best["score"] >= 0.75) else "maybe"
     return best if best["score"] >= 0.7 else None
 
 
@@ -429,7 +430,7 @@ def main():
     OUT_DIR.mkdir(exist_ok=True)
 
     old = json.loads(EVENTS_FILE.read_text("utf-8")) if EVENTS_FILE.exists() else {"events": []}
-    known = {e["id"]: {k: v for k, v in e.items() if k not in ("status", "reasons", "type", "category", "fee", "age", "moc")}
+    known = {e["id"]: {k: v for k, v in e.items() if k not in ("status", "reasons", "type", "category", "fee", "age", "moc", "reported")}
              for e in old.get("events", [])}
 
     moc = sync_moc(args.offline)
