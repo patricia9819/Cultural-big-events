@@ -290,10 +290,33 @@ legend{font-size:13px;color:var(--muted);padding:0 4px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:10px 16px;border-radius:10px;background:var(--ink);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:70}
 .toast.err{background:var(--hol)}
 @media (prefers-reduced-motion: reduce){.ghost{transform:none}.row.flash>.mv,.live::before{animation:none}}
+/* 平板（iPad 直放、橫放）：清單和月曆縮成螢幕寬，左右不會滑動 */
+html,body{overflow-x:clip;overscroll-behavior-x:none}
+@media (max-width:1180px){
+  .page{padding:0 12px 48px}
+  .sticky-top{margin:0 -12px;padding-left:12px;padding-right:12px}
+  .sheet,.cal{min-width:0}
+  .row{grid-template-columns:58px 36px 112px minmax(0,1fr)}
+  .row>.c{padding:8px 5px}
+  .mv>div{padding:6px 4px}
+  .cols-ed-ad{grid-template-columns:24px 92px minmax(0,1fr) minmax(0,1.2fr) 46px 78px 40px 46px 34px}
+  .cols-ed{grid-template-columns:24px 92px minmax(0,1fr) minmax(0,1.2fr) 46px 46px 34px}
+  .cols-view{grid-template-columns:92px minmax(0,1fr) minmax(0,1.2fr) 46px 46px 34px}
+  .mv select{min-width:0;max-width:100%}
+  .cal-row{gap:5px}
+  .day{padding:6px;min-height:100px}
+}
 @media (max-width:1100px){
   .top{grid-template-columns:1fr auto}
   .month-nav{grid-column:1/-1;grid-row:2}
   .mo[data-d="4"],.mo[data-d="5"]{display:none}
+}
+/* 手機：清單太窄放不下，表格在框內左右捲動，頁面本身不動 */
+@media (max-width:700px){
+  .sheet-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .sheet{min-width:720px}
+  .row.head{position:static}
+  .cal{min-width:620px}
 }
 @media (max-width:640px){
   .mo[data-d="3"]{display:none}
