@@ -348,6 +348,80 @@ def match_moc(ev: dict, moc: dict, keys: list) -> dict | None:
     return best if best["score"] >= 0.7 else None
 
 
+# ── 待登錄清單 ────────────────────────────────────────────
+LIST_MD = OUT_DIR / "list.md"
+LIST_CSV = OUT_DIR / "list.csv"
+PAGE_URL = "https://patricia9819.github.io/Cultural-big-events/arts-taichung/"
+
+
+def md_cell(v) -> str:
+    return str(v or "").replace("|", "／").replace("\n", " ").strip()
+
+
+def write_lists(events: list[dict], updated: str):
+    """輸出還沒在藝文網上的活動清單（符合＋待確認、還沒結束），新發現的標 🆕。
+
+    有設定環境變數 NEW_LIST_FILE 時，另外把「今天新發現」的清單寫到那個檔案（給 GitHub Issue 通知用）。
+    """
+    new_since = (TODAY - timedelta(days=6)).isoformat()
+    todo = [e for e in events
+            if e["status"] in ("符合", "待確認")
+            and not (e.get("moc") and e["moc"]["level"] == "same")
+            and (e.get("end") or e.get("start") or "9999") >= TODAY.isoformat()]
+    todo.sort(key=lambda e: (e["status"] != "符合", e.get("start") or "9999"))
+
+    def table(rows):
+        lines = ["| | 判斷 | 日期 | 活動名稱 | 場地 | 主辦單位 | 類別 | 備註 |", "|---|---|---|---|---|---|---|---|"]
+        for e in rows:
+            date_s = e.get("start") or "未註明"
+            if e.get("end") and e["end"] != e.get("start"):
+                date_s += f"～{e['end'][5:]}"
+            note = "；".join(e.get("reasons") or [])
+            if e.get("moc"):
+                note = f"藝文網可能已有「{e['moc']['title']}」；" + note
+            lines.append("| {} | {} | {} | [{}]({}) | {} | {} | {} | {} |".format(
+                "🆕" if (e.get("first_seen") or "") >= new_since else "", e["status"], date_s,
+                md_cell(e.get("title")), e.get("url", ""), md_cell(e.get("venue") or e.get("address")),
+                md_cell(e.get("organizer")), md_cell(e.get("category") or e.get("type")), md_cell(note)[:200]))
+        return "\n".join(lines)
+
+    n_ok = sum(e["status"] == "符合" for e in todo)
+    n_new = sum((e.get("first_seen") or "") >= new_since for e in todo)
+    md = [
+        "# 臺中民間藝文活動：藝文網還沒有的活動清單", "",
+        f"更新時間：{updated}　·　共 {len(todo)} 筆（符合 {n_ok}、待確認 {len(todo) - n_ok}），其中 🆕 最近 7 天新發現 {n_new} 筆", "",
+        f"可篩選、標記處理狀態的版本：{PAGE_URL}", "",
+        "「符合」是沒發現問題；「待確認」的理由寫在備註欄。關鍵字判斷有誤差，申報前請點進活動頁確認。", "",
+        table(todo) if todo else "目前沒有。", "",
+    ]
+    LIST_MD.write_text("\n".join(md), "utf-8")
+
+    import csv
+    with LIST_CSV.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["新發現", "判斷", "活動名稱", "開始日期", "結束日期", "場地", "地址", "主辦單位", "費用", "票價",
+                    "活動型態", "活動類別", "來源", "網址", "判斷理由", "藝文網相似活動"])
+        for e in todo:
+            w.writerow(["🆕" if (e.get("first_seen") or "") >= new_since else "", e["status"], e.get("title"), e.get("start"),
+                        e.get("end"), e.get("venue"), e.get("address"), e.get("organizer"), e.get("fee"), e.get("price"),
+                        e.get("type"), e.get("category"), e.get("source"), e.get("url"), "；".join(e.get("reasons") or []),
+                        (e.get("moc") or {}).get("title", "")])
+
+    import os
+    nf = os.environ.get("NEW_LIST_FILE")
+    if nf:
+        today_new = [e for e in todo if e.get("first_seen") == TODAY.isoformat()]
+        body = ""
+        if today_new:
+            body = "\n".join([
+                f"今天新發現 {len(today_new)} 筆藝文網還沒有的臺中民間藝文活動。", "",
+                table(today_new[:80]), "" if len(today_new) <= 80 else f"（還有 {len(today_new) - 80} 筆，請看完整清單）",
+                f"完整清單：[list.md](https://github.com/patricia9819/Cultural-big-events/blob/main/arts-taichung/list.md)　·　查詢頁面：{PAGE_URL}", "",
+                "（這則是自動通知，看完可以直接關閉。）",
+            ])
+        Path(nf).write_text(body, "utf-8")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--offline", action="store_true")
@@ -395,6 +469,7 @@ def main():
         "events": events,
     }
     EVENTS_FILE.write_text(json.dumps(out, ensure_ascii=False, indent=1), "utf-8")
+    write_lists(events, out["updated"])
     log(f"完成：{len(events)} 筆，{counts}")
     for er in errors:
         log("  ⚠", er)
