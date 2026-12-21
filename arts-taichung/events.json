@@ -1,10 +1,16 @@
 {
- "updated": "2026-12-21 13:09",
+ "updated": "2026-12-21 13:20",
  "moc_count": 99,
+ "reported_count": 6573,
+ "reported_range": [
+  "2026-01-01",
+  "2027-05-09"
+ ],
  "counts": {
-  "待確認": 25,
-  "不收錄": 58,
-  "符合": 17
+  "待確認": 22,
+  "不收錄": 57,
+  "已提報過": 12,
+  "符合": 9
  },
  "errors": [],
  "events": [
@@ -33,7 +39,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2409260832153071888140",
@@ -60,7 +67,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2502150936471010605971",
@@ -85,7 +93,8 @@
    "category": "C0 文化資產",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2504221041568353384170",
@@ -112,7 +121,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2506101613042065719966",
@@ -141,7 +151,8 @@
    "category": "I8 綜合",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2607030815111254849274",
@@ -166,7 +177,8 @@
    "category": "B3 舞蹈",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2601070315157973300060",
@@ -189,7 +201,15 @@
    "category": "A3 視覺藝術",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": {
+    "uid": "1030",
+    "title": "蔣勳《祇樹給孤獨園》展覽",
+    "start": "2026-02-17",
+    "venue": "西區（臺中市） 時善慧館(博館二街115號)",
+    "score": 1.0,
+    "level": "same"
+   }
   },
   {
    "id": "accupass:2603170433086467172760",
@@ -213,7 +233,15 @@
    "category": "A3 視覺藝術",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": {
+    "uid": "1633",
+    "title": "藝文展覽-究竟以為 PRIMA FACIE ——",
+    "start": "2026-03-25",
+    "venue": "民營司改會台中辦公室",
+    "score": 0.82,
+    "level": "same"
+   }
   },
   {
    "id": "accupass:2606010258494461358320",
@@ -240,7 +268,8 @@
    "category": "",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2603041226531551263052",
@@ -264,7 +293,8 @@
    "category": "B0 古典與傳統音樂",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2608110127311958872517",
@@ -290,7 +320,8 @@
    "category": "A3 視覺藝術",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2609080459162061920768",
@@ -317,7 +348,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2610210417348290396560",
@@ -342,7 +374,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611100533071329588336",
@@ -369,7 +402,8 @@
    "category": "I8 綜合",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611271542231051971138",
@@ -394,7 +428,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611301221321814492103",
@@ -419,7 +454,8 @@
    "category": "C0 文化資產",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611240848124742496770",
@@ -442,7 +478,8 @@
    "category": "B0 古典與傳統音樂",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612020821463117008430",
@@ -471,7 +508,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611040137361956374157",
@@ -495,7 +533,8 @@
    "category": "A4 工藝",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611020231321405395690",
@@ -521,7 +560,8 @@
    "category": "B2 戲劇",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611300543405931824310",
@@ -546,7 +586,8 @@
    "category": "",
    "fee": "免費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2610280426042194869290",
@@ -572,7 +613,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611030737208667567900",
@@ -595,7 +637,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611230826551353146221",
@@ -619,7 +662,8 @@
    "category": "A3 視覺藝術",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612021451058973230360",
@@ -643,7 +687,8 @@
    "category": "C0 文化資產",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612010834572061005396",
@@ -664,7 +709,8 @@
    "category": "A3 視覺藝術",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612070358164633779500",
@@ -688,7 +734,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612030317307451800870",
@@ -711,7 +758,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2610201024076870541280",
@@ -735,7 +783,15 @@
    "category": "A3 視覺藝術",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": {
+    "uid": "6512",
+    "title": "怪可愛 漫遊中",
+    "start": "2026-12-24",
+    "venue": "臺中國際會展中心",
+    "score": 0.9,
+    "level": "same"
+   }
   },
   {
    "id": "indievox:26_iv0429100",
@@ -758,7 +814,15 @@
    "category": "B1 流行音樂",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": {
+    "uid": "6511",
+    "title": "Legacy Presents【往事微風】王中平＆江念庭《中意一曲，念念不忘》",
+    "start": "2026-12-24",
+    "venue": "Legacy Taichung 音樂展演空間",
+    "score": 1.0,
+    "level": "same"
+   }
   },
   {
    "id": "indievox:26_iv043029a",
@@ -781,7 +845,15 @@
    "category": "B1 流行音樂",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": {
+    "uid": "6510",
+    "title": "Legacy Presents【往事微風】",
+    "start": "2026-12-24",
+    "venue": "Legacy Taichung 音樂展演空間",
+    "score": 0.9,
+    "level": "same"
+   }
   },
   {
    "id": "accupass:2612081446532050527446",
@@ -802,7 +874,8 @@
    "category": "B2 戲劇",
    "fee": "免費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611061553441268414825",
@@ -824,7 +897,8 @@
    "category": "D1 圖書與語文",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611061847353175404570",
@@ -850,7 +924,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "indievox:26_iv042954d",
@@ -873,7 +948,15 @@
    "category": "B1 流行音樂",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": {
+    "uid": "6521",
+    "title": "《漂亮，祝你美好。》_YoungLee Tour 2026_台中場",
+    "start": "2026-12-26",
+    "venue": "Legacy Taichung 音樂展演空間",
+    "score": 1.0,
+    "level": "same"
+   }
   },
   {
    "id": "accupass:2611141209381561066755",
@@ -899,7 +982,8 @@
    "category": "",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2610230743062960525460",
@@ -923,7 +1007,8 @@
    "category": "B0 古典與傳統音樂",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612091242505033017520",
@@ -950,7 +1035,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2607090828571014410632",
@@ -975,7 +1061,8 @@
    "category": "A3 視覺藝術",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611260729262091435961",
@@ -999,7 +1086,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2607110729402806882710",
@@ -1025,7 +1113,8 @@
    "category": "A3 視覺藝術",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2608270612581129539129",
@@ -1047,7 +1136,15 @@
    "category": "B0 古典與傳統音樂",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": {
+    "uid": "6538",
+    "title": "大樹下木笛樂團《來自天空的禮物》木笛音樂會",
+    "start": "2026-12-27",
+    "venue": "臺中市中山堂",
+    "score": 0.9,
+    "level": "same"
+   }
   },
   {
    "id": "accupass:2611271111231782728529",
@@ -1074,7 +1171,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "indievox:26_iv04229e6",
@@ -1097,7 +1195,15 @@
    "category": "B1 流行音樂",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": {
+    "uid": "6537",
+    "title": "回聲樂團 Echo of Your Soul 靈魂的回聲 台中歲末場",
+    "start": "2026-12-27",
+    "venue": "Legacy Taichung 音樂展演空間",
+    "score": 1.0,
+    "level": "same"
+   }
   },
   {
    "id": "accupass:2611230850495458376390",
@@ -1119,7 +1225,15 @@
    "category": "D1 圖書與語文",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": {
+    "uid": "6536",
+    "title": "台中三井店｜維京姐姐說故事《叩叩叩 ! 誰要來吃粥 ? (12月)",
+    "start": "2026-12-27",
+    "venue": "梧棲區（臺中市） 誠品生活台中三井店(臺灣大道十段 168 號) - 2F 兒童館",
+    "score": 0.85,
+    "level": "same"
+   }
   },
   {
    "id": "accupass:2611200647331073052263",
@@ -1143,7 +1257,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611171450481556433763",
@@ -1169,7 +1284,8 @@
    "category": "",
    "fee": "免費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611260706451027924361",
@@ -1193,7 +1309,8 @@
    "category": "A3 視覺藝術",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611120209011222657150",
@@ -1220,7 +1337,8 @@
    "category": "I8 綜合",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612140643428731552260",
@@ -1245,7 +1363,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611190758471396743100",
@@ -1271,7 +1390,8 @@
    "category": "I8 綜合",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612021225252128830942",
@@ -1294,7 +1414,8 @@
    "category": "B0 古典與傳統音樂",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612040932556017668740",
@@ -1318,7 +1439,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2607160917061966785202",
@@ -1343,7 +1465,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2403260957153624484100",
@@ -1369,7 +1492,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2405051629101005684450",
@@ -1395,7 +1519,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611190753021172379006",
@@ -1420,7 +1545,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612171024148827733750",
@@ -1445,7 +1571,8 @@
    "category": "C0 文化資產",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2607091131541792545865",
@@ -1471,7 +1598,8 @@
    "category": "I8 綜合",
    "fee": "未註明",
    "age": "18歲以上",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2607101244312083426505",
@@ -1495,7 +1623,8 @@
    "category": "A3 視覺藝術",
    "fee": "免費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "indievox:27_iv04297db",
@@ -1518,7 +1647,15 @@
    "category": "B1 流行音樂",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": {
+    "uid": "6569",
+    "title": "魚條《變形》——台中場",
+    "start": "2027-01-10",
+    "venue": "Legacy Taichung 音樂展演空間",
+    "score": 1.0,
+    "level": "same"
+   }
   },
   {
    "id": "accupass:2612080937591310046990",
@@ -1543,7 +1680,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612091423127436608730",
@@ -1565,7 +1703,8 @@
    "category": "B0 古典與傳統音樂",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "indievox:27_iv04317bf",
@@ -1588,7 +1727,8 @@
    "category": "B1 流行音樂",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612191255419404075390",
@@ -1613,7 +1753,8 @@
    "category": "",
    "fee": "免費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2609220341191218322735",
@@ -1638,7 +1779,8 @@
    "category": "I8 綜合",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611020258047477145390",
@@ -1662,7 +1804,8 @@
    "category": "D1 圖書與語文",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2607110706306610326890",
@@ -1686,7 +1829,8 @@
    "category": "A3 視覺藝術",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611141333358463918150",
@@ -1713,7 +1857,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2507100335551145689901",
@@ -1741,7 +1886,8 @@
    "category": "",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612051045391254574992",
@@ -1767,7 +1913,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "indievox:27_iv0433578",
@@ -1790,7 +1937,8 @@
    "category": "B1 流行音樂",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611200350431780894641",
@@ -1815,7 +1963,8 @@
    "category": "",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612171131274958154930",
@@ -1841,7 +1990,8 @@
    "category": "",
    "fee": "免費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611250221236339635350",
@@ -1865,7 +2015,8 @@
    "category": "B0 古典與傳統音樂",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "indievox:27_iv0428421",
@@ -1888,7 +2039,8 @@
    "category": "B1 流行音樂",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612130741391289151289",
@@ -1914,7 +2066,8 @@
    "category": "",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2610230809531178741646",
@@ -1938,7 +2091,8 @@
    "category": "B0 古典與傳統音樂",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2607021116311139914679",
@@ -1965,7 +2119,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611140433261118755027",
@@ -1991,7 +2146,8 @@
    "category": "I8 綜合",
    "fee": "未註明",
    "age": "國小",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612030623491252764900",
@@ -2016,7 +2172,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "indievox:27_iv0424473",
@@ -2039,7 +2196,15 @@
    "category": "B1 流行音樂",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": {
+    "uid": "6571",
+    "title": "「FLY ＆ DIVE」bacho ＆ KOTORI LIVE in TAIWAN",
+    "start": "2027-01-30",
+    "venue": "Legacy Taichung 音樂展演空間",
+    "score": 1.0,
+    "level": "same"
+   }
   },
   {
    "id": "accupass:2612171238015888792950",
@@ -2063,7 +2228,8 @@
    "category": "C0 文化資產",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "indievox:27_iv0433021",
@@ -2086,7 +2252,8 @@
    "category": "B1 流行音樂",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612100430111911279582",
@@ -2112,7 +2279,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612070233201597427377",
@@ -2138,7 +2306,8 @@
    "category": "B2 戲劇",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "indievox:27_iv04343e7",
@@ -2163,7 +2332,8 @@
    "category": "B1 流行音樂",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2406300541231964572796",
@@ -2189,7 +2359,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2405150234531235591657",
@@ -2216,7 +2387,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612130204411024479525",
@@ -2243,7 +2415,8 @@
    "category": "",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2610230830361998514695",
@@ -2267,7 +2440,8 @@
    "category": "B0 古典與傳統音樂",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611041353481280098548",
@@ -2295,7 +2469,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612040309061793948161",
@@ -2319,7 +2494,8 @@
    "category": "B1 流行音樂",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612130747262065553722",
@@ -2346,7 +2522,8 @@
    "category": "",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2611190331191305472102",
@@ -2371,7 +2548,8 @@
    "category": "I8 綜合",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2609251443202068102550",
@@ -2393,7 +2571,8 @@
    "category": "C0 文化資產",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612130747432026615497",
@@ -2420,7 +2599,8 @@
    "category": "",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2609090909171933402004",
@@ -2445,7 +2625,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "accupass:2612031330231596015376",
@@ -2469,7 +2650,8 @@
    "category": "",
    "fee": "未註明",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": null
   },
   {
    "id": "indievox:27_iv0430037",
@@ -2495,7 +2677,15 @@
    "category": "B1 流行音樂",
    "fee": "付費",
    "age": "",
-   "moc": null
+   "moc": null,
+   "reported": {
+    "uid": "6567",
+    "title": "Eüreka《a story of epiphany》同名專輯發片巡迴 - 台中Album Tour Taichung Stop",
+    "start": "2027-01-02",
+    "venue": "迴響音樂藝文展演空間",
+    "score": 0.9,
+    "level": "same"
+   }
   }
  ]
 }
