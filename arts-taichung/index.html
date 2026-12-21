@@ -35,7 +35,7 @@
   .ev.s-符合 { border-left-color:var(--ok); }
   .ev.s-待確認 { border-left-color:#e0a800; }
   .ev.s-不收錄 { border-left-color:var(--no); opacity:.85; }
-  .ev.s-已在藝文網 { border-left-color:#94a3b8; opacity:.75; }
+  .ev.s-已在藝文網, .ev.s-已提報過 { border-left-color:#94a3b8; opacity:.75; }
   .ev.done { opacity:.55; }
   .ev h3 { margin:0 0 4px; font-size:16px; }
   .ev h3 a { color:var(--ink); text-decoration:none; }
@@ -46,7 +46,7 @@
   .tag.st-符合 { background:var(--okbg); color:var(--ok); font-weight:600; }
   .tag.st-待確認 { background:var(--chkbg); color:var(--chk); font-weight:600; }
   .tag.st-不收錄 { background:var(--nobg); color:var(--no); font-weight:600; }
-  .tag.st-已在藝文網 { background:var(--dupbg); color:var(--dup); font-weight:600; }
+  .tag.st-已在藝文網, .tag.st-已提報過 { background:var(--dupbg); color:var(--dup); font-weight:600; }
   .tag.mine { background:#e0e7ff; color:#3730a3; font-weight:600; }
   ul.reasons { margin:6px 0 0; padding-left:20px; font-size:13px; color:#475569; }
   .moc { margin-top:6px; font-size:13px; background:var(--dupbg); padding:6px 8px; border-radius:6px; color:#334155; }
@@ -133,6 +133,18 @@
   </div>
 
   <div class="panel">
+    <div class="row" style="justify-content:space-between">
+      <div><b>已提報清單</b>　<span class="hint" id="repInfo">還沒載入。載入藝文網後台匯出的「辦理活動報表明細」Excel，已提報過的活動就會排除。</span></div>
+      <div class="row">
+        <label class="primary" style="padding:6px 12px;border-radius:6px;background:var(--accent);color:#fff;cursor:pointer">載入報表 Excel<input type="file" id="repFile" accept=".xlsx" multiple hidden></label>
+        <button id="repClear">清除</button>
+      </div>
+    </div>
+    <p class="hint" style="margin:8px 0 0">🔒 Excel 只在這台電腦的瀏覽器裡讀取，不會上傳到任何地方；只保留活動名稱、地點、起迄日期。
+      載入新的報表（例如 12 月）會跟舊的合併。換電腦或換瀏覽器要重新載入一次。</p>
+  </div>
+
+  <div class="panel">
     <details>
       <summary>補充比對清單：貼上藝文網後台已登錄的活動名稱</summary>
       <div class="body">
@@ -163,7 +175,7 @@
     <details>
       <summary>備份／還原我的處理紀錄</summary>
       <div class="body">
-        <p class="hint">「已登錄、不收錄、備註、手動新增的活動、補充比對清單、隱藏規則」都存在這台電腦的瀏覽器。換電腦或清除瀏覽紀錄前，先下載備份。</p>
+        <p class="hint">「已登錄、不收錄、備註、手動新增的活動、已提報清單、補充比對清單、隱藏規則」都存在這台電腦的瀏覽器。換電腦或清除瀏覽紀錄前，先下載備份。</p>
         <div class="row"><button id="backup">下載備份</button>
           <label class="f">還原備份檔<input type="file" id="restore" accept=".json"></label></div>
       </div>
@@ -191,12 +203,14 @@ function download(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
 }
-const LS = { marks:'tcarts.marks', manual:'tcarts.manual', extra:'tcarts.extra', rules:'tcarts.rules' };
+const LS = { marks:'tcarts.marks', manual:'tcarts.manual', extra:'tcarts.extra', rules:'tcarts.rules', reported:'tcarts.reported' };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 let marks = load(LS.marks, {});      // id -> {state, note}
 let manual = load(LS.manual, []);    // 手動新增
 let extra = load(LS.extra, []);      // 補充比對清單（名稱）
+let reported = load(LS.reported, { events: [], files: [] });  // 已提報清單 events: [[名稱, 起, 迄, 地點]]
+let repIndex = [], repCache = new Map();
 let rules = load(LS.rules, []);      // 隱藏規則 [{kind, value}]
 let showHidden = false;
 const KIND_LABEL = { kw: '標題含', org: '主辦單位是', cat: '類別是', venue: '場地含' };
@@ -214,7 +228,7 @@ let statusSel = new Set(['符合', '待確認']);
 let onlyNew = false;
 const NEW_SINCE = new Date(Date.now() - 6 * 864e5 + 8 * 36e5).toISOString().slice(0, 10);
 const isNew = e => (e.first_seen || '') >= NEW_SINCE;
-const STATUSES = ['符合', '待確認', '不收錄', '已在藝文網'];
+const STATUSES = ['符合', '待確認', '不收錄', '已在藝文網', '已提報過'];
 
 // 與 scripts/taichung_rules.py 的 title_key 相同
 function titleKey(t) {
@@ -235,6 +249,8 @@ function extraMatch(title) {
 }
 
 function effStatus(e) {
+  const r = repMatch(e);
+  if (r && r.level === 'same') return '已提報過';
   if (e.moc && e.moc.level === 'same') return '已在藝文網';
   if (extraMatch(e.title)) return '已在藝文網';
   return e.status;
@@ -305,6 +321,8 @@ function render() {
     const ex = extraMatch(e.title);
     const moc = e.moc ? `<div class="moc">${e.moc.level === 'same' ? '藝文網已有' : '藝文網可能已有'}相似活動：「${esc(e.moc.title)}」${e.moc.start ? '（' + esc(e.moc.start) + (e.moc.venue ? '，' + esc(e.moc.venue) : '') + '）' : ''}</div>`
       : ex ? `<div class="moc">補充比對清單中有：「${esc(ex)}」</div>` : '';
+    const rm = repMatch(e);
+    const rep = rm ? `<div class="moc">${rm.level === 'same' ? '已提報清單中有' : '已提報清單中可能有'}：「${esc(rm.title)}」（${esc(rm.start || '')}${rm.venue ? '，' + esc(rm.venue) : ''}）</div>` : '';
     return `<div class="ev s-${st} ${mk.state ? 'done' : ''}">
       <h3><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.title || e.url)}</a></h3>
       <div class="meta">
@@ -326,7 +344,7 @@ function render() {
       </div>
       ${e.reasons && e.reasons.length ? `<ul class="reasons">${e.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
       ${e.note ? `<div class="hint" style="margin-top:4px">ℹ️ ${esc(e.note)}</div>` : ''}
-      ${moc}
+      ${moc}${rep}
       <div class="actions" data-id="${esc(e.id)}">
         <button data-a="已登錄">✅ 已登錄藝文網</button>
         <button data-a="不收錄">🚫 不收錄</button>
@@ -450,7 +468,7 @@ $('saveExtra').onclick = () => {
 };
 
 $('backup').onclick = () => {
-  download(new Blob([JSON.stringify({ marks, manual, extra, rules }, null, 1)], { type: 'application/json' }), `臺中藝文活動_備份_${new Date().toISOString().slice(0, 10)}.json`);
+  download(new Blob([JSON.stringify({ marks, manual, extra, rules, reported })], { type: 'application/json' }), `臺中藝文活動_備份_${new Date().toISOString().slice(0, 10)}.json`);
 };
 $('restore').onchange = async ev => {
   const f = ev.target.files[0]; if (!f) return;
@@ -458,14 +476,141 @@ $('restore').onchange = async ev => {
     const d = JSON.parse(await f.text());
     if (!confirm('還原會覆蓋這台電腦目前的處理紀錄，確定嗎？')) return;
     marks = d.marks || {}; manual = d.manual || []; extra = d.extra || []; rules = d.rules || [];
-    save(LS.marks, marks); save(LS.manual, manual); save(LS.extra, extra); save(LS.rules, rules);
+    if (d.reported) reported = d.reported;
+    save(LS.marks, marks); save(LS.manual, manual); save(LS.extra, extra); save(LS.rules, rules); saveReported(); rebuildRep();
     $('extraTitles').value = extra.join('\n'); rebuildExtra(); fillSelects(); render();
   } catch { alert('備份檔格式不對'); }
 };
 
 ['q', 'from', 'to', 'cat', 'src', 'fee', 'mine'].forEach(id => $(id).addEventListener('input', render));
 
-rebuildExtra(); markPreset();
+// ── 已提報清單：在瀏覽器裡讀 Excel，不上傳 ──────────────────
+// .xlsx 是 zip 檔：自己解壓（瀏覽器內建的 DecompressionStream），不用外部套件
+async function unzip(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), files = {};
+  let eocd = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('不是有效的 .xlsx 檔');
+  let p = dv.getUint32(eocd + 16, true);
+  const n = dv.getUint16(eocd + 10, true);
+  for (let k = 0; k < n; k++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen));
+    files[name] = { method, csize, off };
+    p += 46 + nlen + xlen + clen;
+  }
+  return async name => {
+    const f = files[name]; if (!f) return null;
+    const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
+    const data = u8.subarray(start, start + f.csize);
+    if (f.method === 0) return new TextDecoder().decode(data);
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return await new Response(stream).text();
+  };
+}
+const colIdx = ref => { let n = 0; for (const ch of ref.replace(/\d+/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+const serialToDate = v => { const d = new Date(Math.round((parseFloat(v) - 25569) * 864e5)); return d.toISOString().slice(0, 10); };
+async function readXlsx(file) {
+  const get = await unzip(await file.arrayBuffer());
+  const xml = s => new DOMParser().parseFromString(s, 'application/xml');
+  const ssText = await get('xl/sharedStrings.xml');
+  const shared = ssText ? [...xml(ssText).getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join('')) : [];
+  const sheet = xml(await get('xl/worksheets/sheet1.xml'));
+  const rows = [];
+  for (const r of sheet.getElementsByTagName('row')) {
+    const row = [];
+    for (const c of r.getElementsByTagName('c')) {
+      const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0]?.textContent ?? '';
+      row[colIdx(c.getAttribute('r'))] = t === 's' ? shared[+v] : t === 'inlineStr' ? [...c.getElementsByTagName('t')].map(x => x.textContent).join('') : v;
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+function toDate(v) {
+  v = String(v ?? '').trim();
+  if (/^\d+(\.\d+)?$/.test(v)) return serialToDate(v);
+  const m = v.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
+}
+async function importReport(files) {
+  let added = 0;
+  const seen = new Set(reported.events.map(r => r[0] + '|' + r[1] + '|' + r[2]));
+  for (const f of files) {
+    const rows = await readXlsx(f);
+    const head = (rows[0] || []).map(h => String(h ?? '').trim());
+    const ci = name => head.indexOf(name);
+    const [cT, cV, cP, cS, cE] = ['活動名稱', '地點名稱', '活動地點(會員申報)', '活動展演起日', '活動展演迄日'].map(ci);
+    if (cT < 0 || cS < 0) throw new Error(`「${f.name}」找不到「活動名稱」或「活動展演起日」欄位`);
+    for (const r of rows.slice(1)) {
+      const t = String(r[cT] ?? '').trim(); if (!t) continue;
+      const st = toDate(r[cS]), en = toDate(cE >= 0 ? r[cE] : '') || st;
+      const v = [r[cV], cP >= 0 ? r[cP] : ''].map(x => String(x ?? '').replace(/=/g, '').trim()).filter(Boolean).join(' ');
+      const k = t + '|' + st + '|' + en;
+      if (seen.has(k)) continue;
+      seen.add(k); reported.events.push([t, st, en, v]); added++;
+    }
+    reported.files.push(f.name);
+  }
+  return added;
+}
+function saveReported() {
+  try { save(LS.reported, reported); }
+  catch { alert('瀏覽器的儲存空間不夠，已提報清單這次有用到，但關掉網頁後要重新載入。'); }
+}
+function rebuildRep() {
+  repIndex = reported.events.map(r => ({ title: r[0], start: r[1], end: r[2], venue: r[3], key: titleKey(r[0]) })).filter(r => r.key);
+  repCache = new Map();
+  const ev = reported.events;
+  if (ev.length) {
+    const s = ev.map(r => r[1]).filter(Boolean).sort(), e = ev.map(r => r[2]).filter(Boolean).sort();
+    $('repInfo').textContent = `已載入 ${ev.length} 筆（活動期間 ${s[0]} ～ ${e[e.length - 1]}，檔案：${reported.files.join('、')}）`;
+  } else $('repInfo').textContent = '還沒載入。載入藝文網後台匯出的「辦理活動報表明細」Excel，已提報過的活動就會排除。';
+}
+// 名稱相似度（字元雙字組 Dice 係數）
+function similar(a, b) {
+  if (a.length < 2 || b.length < 2) return 0;
+  const grams = s => { const m = new Map(); for (let i = 0; i < s.length - 1; i++) { const g = s.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1); } return m; };
+  const A = grams(a), B = grams(b); let inter = 0;
+  for (const [g, c] of A) inter += Math.min(c, B.get(g) || 0);
+  return 2 * inter / (a.length - 1 + b.length - 1);
+}
+// 規則同 scripts/sync_taichung_arts.py 的 match_moc：日期重疊＋名稱相同、包含或相似
+function repMatch(e) {
+  if (!repIndex.length) return null;
+  if (repCache.has(e.id)) return repCache.get(e.id);
+  const k = titleKey(e.title); let best = null;
+  if (k.length >= 4) for (const r of repIndex) {
+    if (e.start && r.start && !(e.start <= (r.end || r.start) && r.start <= (e.end || e.start))) continue;
+    const score = r.key === k ? 1 : ((k.length >= 6 && r.key.includes(k)) || (r.key.length >= 6 && k.includes(r.key))) ? 0.9 : similar(k, r.key);
+    if (score >= 0.6 && (!best || score > best.score)) best = { ...r, score };
+  }
+  if (best) {
+    const sameDay = best.start && best.start === e.start;
+    best.level = best.score >= 0.85 || (sameDay && best.score >= 0.75) ? 'same' : best.score >= 0.7 ? 'maybe' : null;
+    if (!best.level) best = null;
+  }
+  repCache.set(e.id, best);
+  return best;
+}
+$('repFile').onchange = async ev => {
+  const files = [...ev.target.files]; if (!files.length) return;
+  $('repInfo').textContent = '讀取中…';
+  try {
+    const n = await importReport(files);
+    saveReported(); rebuildRep(); render();
+    alert(`新增 ${n} 筆已提報活動，共 ${reported.events.length} 筆`);
+  } catch (err) { alert('讀取失敗：' + err.message); rebuildRep(); }
+  ev.target.value = '';
+};
+$('repClear').onclick = () => {
+  if (!reported.events.length || !confirm('清除這台電腦裡的已提報清單？')) return;
+  reported = { events: [], files: [] }; localStorage.removeItem(LS.reported); rebuildRep(); render();
+};
+
+rebuildExtra(); rebuildRep(); markPreset();
 fetch('events.json?v=' + Date.now()).then(r => r.json()).then(d => {
   DATA = d;
   $('updated').textContent = `資料更新：${d.updated}　·　比對藝文網臺中活動 ${d.moc_count} 筆`;
