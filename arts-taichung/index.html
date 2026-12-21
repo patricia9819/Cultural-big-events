@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>臺中民間藝文活動搜尋（藝文網未登錄）</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#1f2933; --muted:#64748b; --line:#e2e8f0;
+          --ok:#0f7b4b; --okbg:#e3f6ec; --chk:#9a6700; --chkbg:#fff4d6; --no:#b42318; --nobg:#fde8e7;
+          --dup:#475569; --dupbg:#eef2f6; --accent:#2457c5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+         background:var(--bg); color:var(--ink); font-size:15px; line-height:1.55; }
+  header { background:#1e293b; color:#fff; padding:16px 20px; }
+  header h1 { margin:0; font-size:19px; }
+  header .sub { color:#cbd5e1; font-size:13px; margin-top:4px; }
+  main { max-width:1100px; margin:0 auto; padding:16px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .row + .row { margin-top:10px; }
+  label.f { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:3px; }
+  input[type=text], input[type=date], input[type=url], select, textarea {
+    font:inherit; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; color:var(--ink); }
+  input[type=text].q { min-width:240px; flex:1; }
+  button { font:inherit; padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1; background:#fff; cursor:pointer; color:var(--ink); }
+  button:hover { background:#f1f5f9; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.primary:hover { background:#1c47a3; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { border:1px solid #cbd5e1; border-radius:999px; padding:4px 12px; cursor:pointer; user-select:none; background:#fff; font-size:14px; }
+  .chip.on { background:#1e293b; color:#fff; border-color:#1e293b; }
+  .chip .n { opacity:.7; margin-left:4px; font-size:12px; }
+  .summary { color:var(--muted); font-size:13px; margin:4px 2px 10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  .ev { background:var(--card); border:1px solid var(--line); border-left:5px solid #cbd5e1; border-radius:10px; padding:12px 14px; margin-bottom:10px; }
+  .ev.s-符合 { border-left-color:var(--ok); }
+  .ev.s-待確認 { border-left-color:#e0a800; }
+  .ev.s-不收錄 { border-left-color:var(--no); opacity:.85; }
+  .ev.s-已在藝文網 { border-left-color:#94a3b8; opacity:.75; }
+  .ev.done { opacity:.55; }
+  .ev h3 { margin:0 0 4px; font-size:16px; }
+  .ev h3 a { color:var(--ink); text-decoration:none; }
+  .ev h3 a:hover { color:var(--accent); text-decoration:underline; }
+  .meta { color:var(--muted); font-size:13px; display:flex; flex-wrap:wrap; gap:4px 14px; }
+  .tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .tag { font-size:12px; padding:1px 8px; border-radius:4px; background:#f1f5f9; color:#334155; }
+  .tag.st-符合 { background:var(--okbg); color:var(--ok); font-weight:600; }
+  .tag.st-待確認 { background:var(--chkbg); color:var(--chk); font-weight:600; }
+  .tag.st-不收錄 { background:var(--nobg); color:var(--no); font-weight:600; }
+  .tag.st-已在藝文網 { background:var(--dupbg); color:var(--dup); font-weight:600; }
+  .tag.mine { background:#e0e7ff; color:#3730a3; font-weight:600; }
+  ul.reasons { margin:6px 0 0; padding-left:20px; font-size:13px; color:#475569; }
+  .moc { margin-top:6px; font-size:13px; background:var(--dupbg); padding:6px 8px; border-radius:6px; color:#334155; }
+  .actions { margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .actions button { padding:3px 10px; font-size:13px; }
+  .actions input { font-size:13px; padding:3px 8px; flex:1; min-width:160px; }
+  details summary { cursor:pointer; font-weight:600; }
+  details .body { margin-top:10px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; }
+  .warn { background:#fff4d6; border:1px solid #f5d77a; color:#7a5200; padding:8px 10px; border-radius:6px; font-size:13px; margin-top:8px; }
+  .hint { color:var(--muted); font-size:13px; }
+  .empty { text-align:center; color:var(--muted); padding:40px 0; }
+  @media (max-width:600px) { input[type=text].q { min-width:100%; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>臺中民間藝文活動搜尋</h1>
+  <div class="sub">找出文化部藝文網上還沒登錄、在臺中舉辦、民間主辦的藝文活動　·　<span id="updated">載入中…</span></div>
+</header>
+<main>
+
+  <div class="panel">
+    <div class="row">
+      <div class="chips" id="statusChips"></div>
+    </div>
+    <div class="row">
+      <input type="text" class="q" id="q" placeholder="搜尋活動名稱、地點、主辦單位…">
+      <label class="f">開始日期（起）<input type="date" id="from"></label>
+      <label class="f">（迄）<input type="date" id="to"></label>
+      <label class="f">類別<select id="cat"><option value="">全部</option></select></label>
+      <label class="f">來源<select id="src"><option value="">全部</option></select></label>
+      <label class="f">費用<select id="fee"><option value="">全部</option><option>免費</option><option>付費</option><option>未註明</option></select></label>
+      <label class="f">我的處理<select id="mine">
+        <option value="todo">未處理</option><option value="">全部</option>
+        <option value="已登錄">已登錄藝文網</option><option value="不收錄">我判斷不收錄</option><option value="稍後">稍後再看</option>
+      </select></label>
+    </div>
+    <div id="errors"></div>
+  </div>
+
+  <div class="summary"><span id="count"></span>
+    <span><button id="exportCsv">匯出目前清單（CSV）</button></span></div>
+  <div id="list"></div>
+
+  <div class="panel">
+    <details>
+      <summary>手動新增活動（例如 Facebook 上看到的活動）</summary>
+      <div class="body">
+        <p class="hint">Facebook、Instagram 的活動程式讀不到，看到符合的活動可以在這裡記下來。資料只存在這台電腦的瀏覽器裡（可用下方「備份」帶到別台電腦）。</p>
+        <div class="grid">
+          <label class="f">活動名稱 *<input type="text" id="m_title"></label>
+          <label class="f">活動網址（FB 連結也可以）*<input type="url" id="m_url" placeholder="https://"></label>
+          <label class="f">開始日期<input type="date" id="m_start"></label>
+          <label class="f">結束日期<input type="date" id="m_end"></label>
+          <label class="f">場地<input type="text" id="m_venue"></label>
+          <label class="f">地址<input type="text" id="m_address" placeholder="臺中市…"></label>
+          <label class="f">主辦單位<input type="text" id="m_org"></label>
+          <label class="f">費用<select id="m_fee"><option>未註明</option><option>免費</option><option>付費</option></select></label>
+        </div>
+        <div class="row"><label class="f" style="flex:1">備註<input type="text" id="m_note"></label>
+          <button class="primary" id="m_add">新增</button></div>
+      </div>
+    </details>
+  </div>
+
+  <div class="panel">
+    <details>
+      <summary>補充比對清單：貼上藝文網後台已登錄的活動名稱</summary>
+      <div class="body">
+        <p class="hint">系統會自動比對文化部開放資料，但開放資料只有近期與未來的活動，事後申報的活動不在裡面。
+          若你有藝文網後台匯出的活動清單，把「活動名稱」整欄貼在這裡（一行一個），名稱相同或相近的活動也會標成「已在藝文網」。</p>
+        <textarea id="extraTitles" rows="6" style="width:100%" placeholder="一行一個活動名稱"></textarea>
+        <div class="row"><button class="primary" id="saveExtra">儲存並重新比對</button><span class="hint" id="extraInfo"></span></div>
+      </div>
+    </details>
+  </div>
+
+  <div class="panel">
+    <details>
+      <summary>備份／還原我的處理紀錄</summary>
+      <div class="body">
+        <p class="hint">「已登錄、不收錄、備註、手動新增的活動、補充比對清單」都存在這台電腦的瀏覽器。換電腦或清除瀏覽紀錄前，先下載備份。</p>
+        <div class="row"><button id="backup">下載備份</button>
+          <label class="f">還原備份檔<input type="file" id="restore" accept=".json"></label></div>
+      </div>
+    </details>
+  </div>
+
+  <div class="panel hint">
+    <b>判斷方式</b>：依文化部〈藝文活動資訊系統之通訊員工作準則與活動收錄範疇〉（1141022）用關鍵字自動判斷，
+    「符合」是沒發現問題，「待確認」會列出要人工確認的地方，「不收錄」會列出原因。關鍵字判斷一定有誤差，申報前請點進活動頁確認。
+    政府單位主辦的活動已排除。資料來源：文化部藝文活動開放資料（比對用）、Accupass 活動通、iNDIEVOX、手動加入的網址。
+  </div>
+</main>
+
+<script>
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+const LS = { marks:'tcarts.marks', manual:'tcarts.manual', extra:'tcarts.extra' };
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+let marks = load(LS.marks, {});      // id -> {state, note}
+let manual = load(LS.manual, []);    // 手動新增
+let extra = load(LS.extra, []);      // 補充比對清單（名稱）
+let DATA = { events: [] };
+let statusSel = new Set(['符合', '待確認']);
+const STATUSES = ['符合', '待確認', '不收錄', '已在藝文網'];
+
+// 與 scripts/taichung_rules.py 的 title_key 相同
+function titleKey(t) {
+  t = (t || '').normalize('NFKC').toLowerCase().replace(/台/g, '臺');
+  t = t.replace(/\d{4}|\d{3}年/g, '');
+  return t.replace(/[\s\p{P}\p{S}_]+/gu, '');
+}
+let extraKeys = [];
+function rebuildExtra() { extraKeys = extra.map(titleKey).filter(k => k.length >= 4); }
+function extraMatch(title) {
+  const k = titleKey(title);
+  if (k.length < 4) return null;
+  for (let i = 0; i < extraKeys.length; i++) {
+    const m = extraKeys[i];
+    if (m === k || (k.length >= 6 && m.includes(k)) || (m.length >= 6 && k.includes(m))) return extra[i];
+  }
+  return null;
+}
+
+function effStatus(e) {
+  if (e.moc && e.moc.level === 'same') return '已在藝文網';
+  if (extraMatch(e.title)) return '已在藝文網';
+  return e.status;
+}
+function allEvents() {
+  return DATA.events.concat(manual.map(m => ({ ...m, source: '手動新增', status: '待確認',
+    reasons: ['手動新增：請自行確認是否符合收錄準則'], type: '', category: '' })));
+}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+function fmtDate(e) {
+  if (!e.start) return '日期未註明';
+  return e.end && e.end !== e.start ? `${e.start} ～ ${e.end}` : e.start;
+}
+
+function filtered() {
+  const q = $('q').value.trim().toLowerCase();
+  const from = $('from').value, to = $('to').value;
+  const cat = $('cat').value, src = $('src').value, fee = $('fee').value, mine = $('mine').value;
+  return allEvents().filter(e => {
+    const st = effStatus(e);
+    const mk = marks[e.id]?.state || '';
+    if (mine === 'todo') { if (mk) return false; }
+    else if (mine && mk !== mine) return false;
+    if (!(statusSel.has(st) || (mine && mine !== 'todo'))) return false;
+    if (from && (e.end || e.start || '9999') < from) return false;
+    if (to && (e.start || '0000') > to) return false;
+    if (cat && (e.category || '（未分類）') !== cat) return false;
+    if (src && e.source !== src) return false;
+    if (fee && e.fee !== fee) return false;
+    if (q) {
+      const hay = [e.title, e.venue, e.address, e.organizer, e.performer, marks[e.id]?.note].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderChips() {
+  const evs = allEvents();
+  const c = {};
+  evs.forEach(e => { const s = effStatus(e); c[s] = (c[s] || 0) + 1; });
+  $('statusChips').innerHTML = STATUSES.map(s =>
+    `<span class="chip ${statusSel.has(s) ? 'on' : ''}" data-s="${s}">${s}<span class="n">${c[s] || 0}</span></span>`).join('');
+  document.querySelectorAll('#statusChips .chip').forEach(el => el.onclick = () => {
+    const s = el.dataset.s; statusSel.has(s) ? statusSel.delete(s) : statusSel.add(s); render();
+  });
+}
+
+function render() {
+  renderChips();
+  const list = filtered();
+  $('count').textContent = `共 ${list.length} 筆`;
+  if (!list.length) { $('list').innerHTML = '<div class="empty">沒有符合條件的活動</div>'; return; }
+  $('list').innerHTML = list.map(e => {
+    const st = effStatus(e), mk = marks[e.id] || {};
+    const ex = extraMatch(e.title);
+    const moc = e.moc ? `<div class="moc">${e.moc.level === 'same' ? '藝文網已有' : '藝文網可能已有'}相似活動：「${esc(e.moc.title)}」${e.moc.start ? '（' + esc(e.moc.start) + (e.moc.venue ? '，' + esc(e.moc.venue) : '') + '）' : ''}</div>`
+      : ex ? `<div class="moc">補充比對清單中有：「${esc(ex)}」</div>` : '';
+    return `<div class="ev s-${st} ${mk.state ? 'done' : ''}">
+      <h3><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.title || e.url)}</a></h3>
+      <div class="meta">
+        <span>📅 ${esc(fmtDate(e))}</span>
+        ${e.venue || e.address ? `<span>📍 ${esc(e.venue)}${e.address && e.address !== e.venue ? '　' + esc(e.address) : ''}</span>` : ''}
+        ${e.organizer ? `<span>🏢 ${esc(e.organizer)}</span>` : ''}
+        ${e.price ? `<span>🎫 ${esc(e.price)}</span>` : ''}
+      </div>
+      <div class="tags">
+        <span class="tag st-${st}">${st}</span>
+        ${mk.state ? `<span class="tag mine">我：${esc(mk.state)}</span>` : ''}
+        ${e.type ? `<span class="tag">${esc(e.type)}</span>` : ''}
+        ${e.category ? `<span class="tag">${esc(e.category)}</span>` : ''}
+        ${e.fee ? `<span class="tag">${esc(e.fee)}</span>` : ''}
+        ${e.age ? `<span class="tag">對象：${esc(e.age)}</span>` : ''}
+        <span class="tag">${esc(e.source)}</span>
+      </div>
+      ${e.reasons && e.reasons.length ? `<ul class="reasons">${e.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+      ${e.note ? `<div class="hint" style="margin-top:4px">ℹ️ ${esc(e.note)}</div>` : ''}
+      ${moc}
+      <div class="actions" data-id="${esc(e.id)}">
+        <button data-a="已登錄">✅ 已登錄藝文網</button>
+        <button data-a="不收錄">🚫 不收錄</button>
+        <button data-a="稍後">⏳ 稍後再看</button>
+        ${mk.state ? '<button data-a="">↩ 還原</button>' : ''}
+        ${e.source === '手動新增' ? '<button data-a="刪除">🗑 刪除</button>' : ''}
+        <input type="text" placeholder="備註" value="${esc(mk.note || '')}">
+      </div>
+    </div>`;
+  }).join('');
+  document.querySelectorAll('.actions').forEach(box => {
+    const id = box.dataset.id;
+    box.querySelectorAll('button').forEach(b => b.onclick = () => {
+      const a = b.dataset.a;
+      if (a === '刪除') { if (!confirm('刪除這筆手動新增的活動？')) return; manual = manual.filter(m => m.id !== id); save(LS.manual, manual); delete marks[id]; }
+      else marks[id] = { ...(marks[id] || {}), state: a };
+      save(LS.marks, marks); render();
+    });
+    box.querySelector('input').onchange = ev => { marks[id] = { ...(marks[id] || {}), note: ev.target.value }; save(LS.marks, marks); };
+  });
+}
+
+function fillSelects() {
+  const evs = allEvents();
+  const cats = [...new Set(evs.map(e => e.category || '（未分類）'))].sort();
+  const srcs = [...new Set(evs.map(e => e.source))].sort();
+  const keepCat = $('cat').value, keepSrc = $('src').value;
+  $('cat').innerHTML = '<option value="">全部</option>' + cats.map(c => `<option>${esc(c)}</option>`).join('');
+  $('src').innerHTML = '<option value="">全部</option>' + srcs.map(c => `<option>${esc(c)}</option>`).join('');
+  $('cat').value = keepCat; $('src').value = keepSrc;
+}
+
+function csvCell(v) { v = String(v ?? ''); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+$('exportCsv').onclick = () => {
+  const head = ['判斷', '我的處理', '活動名稱', '開始日期', '結束日期', '場地', '地址', '主辦單位', '費用', '票價', '活動型態', '活動類別', '來源', '網址', '判斷理由', '備註'];
+  const rows = filtered().map(e => [effStatus(e), marks[e.id]?.state || '', e.title, e.start, e.end, e.venue, e.address, e.organizer, e.fee, e.price,
+    e.type, e.category, e.source, e.url, (e.reasons || []).join('；'), marks[e.id]?.note || e.note || '']);
+  const csv = '\ufeff' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
+  download(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `臺中藝文活動_${new Date().toISOString().slice(0, 10)}.csv`);
+};
+
+$('m_add').onclick = () => {
+  const title = $('m_title').value.trim(), url = $('m_url').value.trim();
+  if (!title || !url) { alert('請填活動名稱與網址'); return; }
+  manual.push({ id: 'manual:' + Date.now(), title, url, start: $('m_start').value, end: $('m_end').value || $('m_start').value,
+    venue: $('m_venue').value.trim(), address: $('m_address').value.trim(), organizer: $('m_org').value.trim(),
+    fee: $('m_fee').value, note: $('m_note').value.trim() });
+  save(LS.manual, manual);
+  ['m_title', 'm_url', 'm_start', 'm_end', 'm_venue', 'm_address', 'm_org', 'm_note'].forEach(i => $(i).value = '');
+  fillSelects(); render();
+};
+
+$('extraTitles').value = extra.join('\n');
+$('extraInfo').textContent = extra.length ? `目前 ${extra.length} 筆` : '';
+$('saveExtra').onclick = () => {
+  extra = $('extraTitles').value.split('\n').map(s => s.trim()).filter(Boolean);
+  save(LS.extra, extra); rebuildExtra();
+  $('extraInfo').textContent = `已儲存 ${extra.length} 筆`; render();
+};
+
+$('backup').onclick = () => {
+  download(new Blob([JSON.stringify({ marks, manual, extra }, null, 1)], { type: 'application/json' }), `臺中藝文活動_備份_${new Date().toISOString().slice(0, 10)}.json`);
+};
+$('restore').onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!confirm('還原會覆蓋這台電腦目前的處理紀錄，確定嗎？')) return;
+    marks = d.marks || {}; manual = d.manual || []; extra = d.extra || [];
+    save(LS.marks, marks); save(LS.manual, manual); save(LS.extra, extra);
+    $('extraTitles').value = extra.join('\n'); rebuildExtra(); fillSelects(); render();
+  } catch { alert('備份檔格式不對'); }
+};
+
+['q', 'from', 'to', 'cat', 'src', 'fee', 'mine'].forEach(id => $(id).addEventListener('input', render));
+
+rebuildExtra();
+fetch('events.json?v=' + Date.now()).then(r => r.json()).then(d => {
+  DATA = d;
+  $('updated').textContent = `資料更新：${d.updated}　·　比對藝文網臺中活動 ${d.moc_count} 筆`;
+  if (d.errors && d.errors.length)
+    $('errors').innerHTML = `<div class="warn">上次更新時有 ${d.errors.length} 個來源讀取失敗：<br>${d.errors.slice(0, 5).map(esc).join('<br>')}</div>`;
+  fillSelects(); render();
+}).catch(() => { $('list').innerHTML = '<div class="empty">讀不到 events.json</div>'; });
+</script>
+</body>
+</html>
