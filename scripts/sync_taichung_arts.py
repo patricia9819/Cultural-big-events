@@ -352,7 +352,7 @@ def match_moc(ev: dict, moc: dict, keys: list) -> dict | None:
 # ── 待登錄清單 ────────────────────────────────────────────
 LIST_MD = OUT_DIR / "list.md"
 LIST_CSV = OUT_DIR / "list.csv"
-PAGE_URL = "https://patricia9819.github.io/Cultural-big-events/arts-taichung/"
+PAGE_URL = "https://claude.ai/artifact/J8fRZa3xa9aeyt7pKTgyZC"
 
 
 def md_cell(v) -> str:
@@ -417,7 +417,7 @@ def write_lists(events: list[dict], updated: str):
             body = "\n".join([
                 f"今天新發現 {len(today_new)} 筆藝文網還沒有的臺中民間藝文活動。", "",
                 table(today_new[:80]), "" if len(today_new) <= 80 else f"（還有 {len(today_new) - 80} 筆，請看完整清單）",
-                f"完整清單：[list.md](https://github.com/patricia9819/Cultural-big-events/blob/main/arts-taichung/list.md)　·　查詢頁面：{PAGE_URL}", "",
+                f"查詢頁面：{PAGE_URL}", "",
                 "（這則是自動通知，看完可以直接關閉。）",
             ])
         Path(nf).write_text(body, "utf-8")
