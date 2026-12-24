@@ -120,21 +120,42 @@ def kbwhale(s=1.):
         for h,k in fl:h.rotation_euler=(math.radians(k*16*S(t*2.6+1)),0,0)
         for o,x,y,z in ks:q=max(0,S(t*6-x*7+y*3));o.location=(x,y*(1+0*q),z+.034*q**3)
     return Cr(g,an)
+def lampskin():
+    """enamel that lets a little of the bulb through : warm near the mouth, plain paint at the neck"""
+    m=mat('lampskin',P['sun'],.36,coat=.35);nt=m.node_tree;N,Lk=nt.nodes,nt.links;b=N['Principled BSDF'];co=N.new('ShaderNodeTexCoord');sx=N.new('ShaderNodeSeparateXYZ');mr=N.new('ShaderNodeMapRange');ml=N.new('ShaderNodeMath');ml.operation='MULTIPLY';ml.name='on';ml.inputs[1].default_value=.0
+    mr.inputs['From Min'].default_value=.10;mr.inputs['From Max'].default_value=-.40;mr.inputs['To Min'].default_value=.10;mr.inputs['To Max'].default_value=1.;Lk.new(co.outputs['Object'],sx.inputs[0]);Lk.new(sx.outputs['Z'],mr.inputs[0]);Lk.new(mr.outputs[0],ml.inputs[0]);Lk.new(ml.outputs[0],b.inputs['Emission Strength']);b.inputs['Emission Color'].default_value=lin('#ff9f1e');return m
 def angler(lit=30):
     """desk lamp anglerfish.  faces +X; lamp head hangs in front"""
-    g=empty('angler');m=pl('sun');hd=empty('ah',(0,0,0),(0,-100,0),g);prof=[(.0,.075),(.055,.062),(.085,.030),(.11,-.03),(.15,-.12),(.255,-.275),(.262,-.302),(.254,-.302),(.244,-.276),(.142,-.12),(.10,-.03),(.045,.010)]
-    lathe('as',[(r*1.35,z*1.35) for r,z in prof],m,par=hd);lathe('ai',[(.33,-.37),(.195,-.165),(.135,-.045),(0,-.02)],mat('lampin','#fffaf0',.6),par=hd);n=14
+    g=empty('angler');m=mat('lampbody',P['sun'],.38,coat=.3,emit='#ff9a1c',es=.13);sk=lampskin();dk=mat('lampdk','#e8842a',.42,coat=.3);hd=empty('ah',(0,0,0),(0,-100,0),g);prof=[(.0,.075),(.055,.062),(.085,.030),(.11,-.03),(.15,-.12),(.255,-.275),(.262,-.302),(.254,-.302),(.244,-.276),(.142,-.12),(.10,-.03),(.045,.010)]
+    pr=[(r*1.35,z*1.35) for r,z in prof];lathe('as',pr,sk,par=hd,seg=96);lathe('ai',[(.33,-.37),(.195,-.165),(.135,-.045),(0,-.02)],mat('lampin','#fffaf0',.6),par=hd);n=14
+    lathe('arim',[(.349+.017*C(q),-.404+.017*S(q)) for q in[2*PI*j/10 for j in range(11)]],dk,par=hd,seg=96)
     for i in range(n):a=2*PI*i/n;lathe('at',[(0,0),(.020,0),(0,-.075)],pl('cream',.4,.2),(.335*C(a),.335*S(a),-.395),par=hd,seg=12)
     b=ball('ab',.085,mat('bulbL','#fff3d8',.3,emit='#ffdf9a',es=lit),(0,0,-.19),hd,scale=(1,1,1.2))
-    for k in(-1,1):cyl('ast',.018,.20,m,(.20,k*.13,.22),(0,14,0),par=g,b=.004,seg=16);ball('ae',.095,mat('eyewA','#fffaf2',.25,coat=.4,emit='#cfe0ff',es=.10),(.25,k*.135,.44),g);ball('ap',.050,mat('eyeb','#33323d',.2,coat=.5),(.318,k*.118,.452),g)
+    def rad(z):
+        for (r0,z0),(r1,z1) in zip(pr[1:6],pr[2:7]):
+            if z0>=z>=z1:return r0+(r1-r0)*(z0-z)/(z0-z1)
+        return pr[6][0]
+    # freckles on its forehead, gills on both cheeks, an enamel ring round the neck       (in the lamp, +x is up on the screen side)
+    rr=random.Random(4)
+    for z,a,q in((-.10,.25,.021),(-.145,-.42,.026),(-.20,.10,.030),(-.235,.62,.020),(-.265,-.22,.024),(-.30,.36,.033),(-.325,-.66,.024),(-.345,-.02,.022),(-.215,-.80,.018),(-.16,.78,.018)):ball('afr',q,dk,((rad(z)+.001)*C(a),(rad(z)+.001)*S(a),z),hd,scale=(.30,1,1),rot=(0,-34,math.degrees(a)))
+    for k in(-1,1):
+        for j,z in enumerate((-.115,-.165,-.215)):tube('agl',[((rad(z+w_)+.004)*C(q),(rad(z+w_)+.004)*S(q),z+w_) for q,w_ in[(k*1.57+(-.34+.68*u/6)*(1-.12*j),.022*math.cos((-1+2*u/6)*1.5)) for u in range(7)]],.0068,pl('ink'),par=hd)
+    lathe('ang',[(.150+.010*C(q),-.045+.010*S(q)) for q in[2*PI*j/8 for j in range(9)]],dk,par=hd)
+    eyw=mat('eyewA','#fffaf2',.25,coat=.4,emit='#cfe0ff',es=.10)
+    for k in(-1,1):
+        cyl('ast',.018,.20,m,(.20,k*.13,.22),(0,14,0),par=g,b=.004,seg=16);ball('ae',.095,eyw,(.25,k*.135,.44),g);ball('ap',.050,mat('eyeb','#33323d',.2,coat=.5),(.318,k*.118,.452),g);ball('agl_',.012,mat('glint','#ffffff',.3,emit='#ffffff',es=1.6),(.361,k*.118+.014,.474),g)
+        lathe('alid',[(.1035*S(q),.1035*C(q)) for q in[1.36*j/12 for j in range(13)]]+[(.0985*S(q),.0985*C(q)) for q in[1.36*j/12 for j in range(12,-1,-1)]],m,(.25,k*.135,.44),(k*13,-26,0),par=g)           # heavy lids : it is monday down here too
+    fs=[]
+    for k in(-1,1):h=empty('aph',(-.02,k*.13,-.02),(0,0,0),g);fin('apf',[(.04,.02),(-.07,.135),(-.21,.165),(-.17,.075),(-.245,.030),(-.17,-.020),(-.19,-.095),(-.06,-.055)],m,h,(0,0,0),(k*62,0,0),th=.018);fs.append((h,k))
     seg=[];p=g;L=.34
     for i in range(3):
         j=empty('aj%d'%i,(-.13,0,0) if i==0 else(-L,0,0),(0,0,0),p);ball('an',.040,pl('ink'),(0,0,0),j)
         for k in(-1,1):cyl('aa',.014,L,m,(0,k*.026,0),(0,-90,0),par=j,b=.003,seg=20)
         seg.append(j);p=j
-    tl=empty('atl',(-L,0,0),par=p);cyl('abase',.20,.05,m,(-.04,0,0),(0,-90,0),b=.02,par=tl);fin('afd',[(-.13,0),(.10,0),(-.16,.17)],m,g,(-.06,0,.13),th=.022)
+    tl=empty('atl',(-L,0,0),par=p);cyl('abase',.20,.05,m,(-.04,0,0),(0,-90,0),b=.02,par=tl);fin('afd',[(-.13,0),(.10,0),(.03,.07),(.02,.13),(-.05,.10),(-.08,.18),(-.13,.12),(-.20,.19)],m,g,(-.06,0,.13),th=.022)
     def an(t):
         for i,j in enumerate(seg):j.rotation_euler=(0,math.radians(10*S(t*2.4-i*.8)),math.radians(17*S(t*3.0-i*.9)))
+        for h,k in fs:h.rotation_euler=(math.radians(k*24*S(t*4.2)),0,math.radians(k*(10+12*S(t*4.2+1))))
         tl.rotation_euler=(0,0,math.radians(20*S(t*3-2.7)))
     return Cr(g,an)
 def bubbles(n,seed,box,zspeed=1.,r=(.012,.05)):

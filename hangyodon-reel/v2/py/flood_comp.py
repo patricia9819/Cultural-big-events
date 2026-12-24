@@ -156,7 +156,7 @@ def frame(f):
     # 2 creatures
     if b>=29.5:
         q=creat((b-28)*14,c)
-        if q is not None:a=q[0][...,3:];im=im*(1-a)+q[0][...,:3];Z=np.where(a[...,0]>.4,q[1],Z)
+        if q is not None:a=q[0][...,3:];im=im*(1-a)+q[0][...,:3]*.90;Z=np.where(a[...,0]>.4,q[1],Z)          # paper is white enough once the caustics are on it
     # 3 the cup, and 4 its friend
     s=cupstate(b);u_=c.v.u;e=A.ease((b-35.9)/2.1);d=A.hero(b-40.);ox,oy=c.v.P(s['x'],0,s['z']+.478);SX,SY=(540+d['x']*495.75)*K,(960-(d['z']-.28)*495.75)*K;cx,cy_=ox+(SX-ox)*e,oy+(SY-oy)*e;so=u_/h2.UP/K;sc_=so+(1-so)*e
     L_=lambda a,q:a+(q-a)*e

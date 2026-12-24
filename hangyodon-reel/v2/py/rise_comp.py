@@ -1,6 +1,6 @@
 # act four : straight up through every style, out of the sea, slow motion, and down again.  global beats 84..100
 import sys,os,math;sys.path.insert(0,'@ROOT@/v2/py')
-import cv2,numpy as np;cv2.setNumThreads(1)
+import seqs;import cv2,numpy as np;cv2.setNumThreads(1)
 import anim as A,hero2d as h2,fast as F,seacomp as sc,scene as S,dive_comp as dc,flood_comp as FL,office_comp as O
 from hero2d import M,Tr,Ro,Sc,place,pm
 from exr import read
@@ -102,9 +102,9 @@ class Crown:
             if y>CON[1]+s.y0[i]+18:continue
             q1=max(0,q-h);x1=CON[0]+s.x0[i]+s.vx[i]*q1;y1=CON[1]+s.y0[i]-s.vy[i]*q1+.5*GR*q1*q1;rr=s.r[i]*(1-.42*A.clamp(q/1.2));cv2.line(m,(int(x*8),int(y*8)),(int(x1*8),int(y1*8)),255,max(1,int(rr)),cv2.LINE_AA,4)
         return m.astype(np.float32)/255
-CR=Crown()
+CR=Crown();_CA={}
 def up(ts,v,y0=0.,t0=0.):q=ts-t0;return CON[1]+y0-v*q+.5*GR*q*q
-def drops(im,ts,seed,n,sz,al=1.):
+def drops(im,ts,seed,n,sz,al=1.,mask=None):
     """bright droplets with a tiny highlight, some of them out of focus close to the lens"""
     r=np.random.default_rng(seed);L=np.zeros((H,W),np.float32);S_=np.zeros((H,W),np.float32)
     for i in range(n):
@@ -113,6 +113,7 @@ def drops(im,ts,seed,n,sz,al=1.):
         x,y=CON[0]+r.normal(0,120)+vx*q,CON[1]-vy*q+.5*GR*q*q
         if not(-20<x<W+20 and -20<y<CON[1]+80):continue
         cv2.circle(L,(int(x*8),int(y*8)),int(rr*8),.55,-1,cv2.LINE_AA,3);cv2.circle(S_,(int((x-rr*.3)*8),int((y-rr*.35)*8)),max(4,int(rr*.38*8)),1.,-1,cv2.LINE_AA,3)
+    if mask is not None:L=L*mask;S_=S_*mask
     im=im*(1-L[...,None]*.45*al)+L[...,None]*.45*al*np.array([.86,.98,1.],np.float32);return im+(G(S_,.8)*.9*al)[...,None]
 def air(g):
     ts=tau(g);t=g*SPB;sh=O.shake(g,[(92.0,2.2)],15);O.setup(1.);zoom=1+.07*A.ease((g-92.5)/5.5)
@@ -126,7 +127,8 @@ def air(g):
     if q is not None:p,z=q;fa=(z<3.7)[...,None]*p[...,3:];a=p[...,3:].clip(0,1);im=im*(1-a+fa)+(p[...,:3]*(1-(z<3.7)[...,None]))
     im=drops(im,ts,41,170,(1.6,5.5))
     im=stars(im,g,ts)
-    im=FL.watery(im,CR.field(ts,True),tint='#9beaf4',k=.7,flow=t*.35);im=drops(im,ts,42,90,(3,10))
+    # the spray leaves the faces free as soon as time slows down
+    ca=G(_CA['a'],5)*A.ease((g-92.75)/.5);im=FL.watery(im,CR.field(ts,True)*(1-cv2.resize(ca,(W//2,H//2),interpolation=cv2.INTER_AREA)),tint='#9beaf4',k=.7,flow=t*.35);im=drops(im,ts,42,90,(3,10),1.,1-.8*ca)
     if fa is not None:im=im*(1-fa)+p[...,:3]*(z<3.7)[...,None]
     if g<92.55:                                                                # the burst itself
         w=A.clamp((92.55-g)/.55);r=np.hypot((XX-540)/1.1,(YY-CON[1]+140)/1.5);im=im+(np.exp(-(r/(330+900*(1-w)))**2)*1.25*w**1.5)[...,None]
@@ -152,7 +154,7 @@ def stars(im,g,ts,fall=False):
     if not hat:
         ox,oy=540-250*A.eo((g-92.2)/3.,2),up(min(ts,.80),2700,-420);tx,ty=px,py-(-0+.88*1000*.66*lid)-20;ox=ox*(1-j)+tx*j;oy=(oy+16*math.sin(g*1.6+1))*(1-j)+ty*j-150*math.sin(math.pi*j);Q=np.zeros((H,W,4),np.float32);k=lid/1.288*(1-.18*j);place(Q,h2.HATP,M(Tr(ox,oy),Ro(-540*(1-A.ease((g-92.3)/5.6))),Sc(k),Tr(-150,-150)),'hatb');place(Q,h2.HEADP,M(Tr(ox,oy),Ro(-540*(1-A.ease((g-92.3)/5.6))),Sc(k),Tr(-150,-150)),'head')
         Q=sunlit(Q);im=im*(1-Q[...,3:])+Q[...,:3]
-    C,Pc=sunlit(C),sunlit(Pc);first,sec=(Pc,C) if g<96.6 else (C,Pc)
+    _CA['a']=np.maximum(C[...,3],Pc[...,3]).clip(0,1);C,Pc=sunlit(C),sunlit(Pc);first,sec=(Pc,C) if g<96.6 else (C,Pc)
     for c in(first,sec):im=im*(1-c[...,3:])+c[...,:3]
     return im
 def fall(g):
@@ -160,7 +162,7 @@ def fall(g):
     u=(g-98.2)/1.8;v=A.ease((g-98.2)/.5);oy=5200*A.ei(u,1.5)+200*u;im=np.zeros((H,W,3),np.float32);n=5;sp=5200*1.5*u**.5/1.8/28
     for q in range(n):
         o=oy-sp*q/n*1.0;s=sky(-((-o)%0 if 0 else 0),0.);break
-    s=skytile();y=np.mod(YY+oy,s.shape[0]);base=cv2.remap(s,XX,y.astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_WRAP);bl=max(1,int(sp*1.2));im=cv2.blur(base,(1,bl|1)) if bl>2 else base
+    s=skytile();y=np.mod(YY+oy,s.shape[0]);base=cv2.remap(s,XX,y.astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_WRAP);bl=max(1,int(sp*1.2));im=cv2.GaussianBlur(cv2.blur(base,(1,bl|1)) if bl>2 else base,(0,0),sigmaX=1+20*v,sigmaY=1+3*v)
     r=np.random.default_rng(6);L=np.zeros((H,W),np.float32)
     for i in range(34):
         x=r.choice([r.uniform(0,250),r.uniform(830,W)]) if i<26 else r.uniform(0,W);l=r.uniform(160,560);y0=(r.random()*3200-oy*1.35*(1+r.random()*.4))%3200-600;cv2.line(L,(int(x),int(y0)),(int(x),int(y0+l)),float(r.uniform(.25,.75)),int(r.integers(2,6)),cv2.LINE_AA)
