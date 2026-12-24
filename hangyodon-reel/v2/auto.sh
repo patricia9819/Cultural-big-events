@@ -11,8 +11,8 @@ while [ -n "$T" ]; do
   L=""; D=0
   for t in $T; do
     case $t in
-      office) need plates/{flip_29,w_v,w_m,x_L,x_R,m_rainN,m_lm,m_lmN,v_6,c_5,k_rain}.png && { sleep 4; comp office_comp 0:672; D=1; continue; };;
-      flood)  need plates/{w_m,m_rainE,m_rainN,m_lm}.png seq/wake/0170.exr && { sleep 4; comp flood_comp 672:1120; D=1; continue; };;
+      office) need plates/{flip_29,w_v,w_m,x_L,x_R,m_rainN,m_lm,m_lmN,v_6,c_5,k_rain}.png && { sleep 4; [ -d plates/flipnew ] || $P py/flipgain.py >> auto.log 2>&1; comp office_comp 0:672; D=1; continue; };;
+      flood)  need plates/{w_m,m_rainE,m_rainN,m_lm}.png seq/wake/0171.exr && { sleep 4; comp flood_comp 672:1120; D=1; continue; };;
       rise)   need seq/leap/0091.exr && { sleep 4; comp rise_comp 2352:2800; D=1; continue; };;
       deep)   need seq/abyss/0093.exr && { sleep 4; comp deep_comp 2128:2352; D=1; continue; };;
       back)   need plates/{m_sun,m_sunN,m_sunE,cl_0,cl_1,clf_08}.png seq/wake/0170.exr && { sleep 4; comp back_comp 2800:3136; D=1; continue; };;

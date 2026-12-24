@@ -43,11 +43,25 @@ def wake_bubbles(im,b,c,U):
         else:q=friendh(t0/A.SPB);x0,y0=c.v.P(q['x_'],0,q['z_']+r.uniform(.1,.6))
         x=x0+(r.normal(0,170)+16*math.sin(a*7+i))*K;y=y0-(r.uniform(160,520)*a+80*a*a)*K;bub(cv,x,y,r.uniform(4,24)*K*(1+.3*a),min(1,a*9)*A.clamp((1.6-a)*2))
     return im*(1-cv[...,3:])+cv[...,:3]
+def bare():
+    """the desk plate has the cup's own footprint in it (black, always covered while the cup stands there) : a copy without it for when the cup is in the water"""
+    i=O.pl_('m_sunE')[...,:3].copy();h_,w_=i.shape[:2];x0,y0,x1,y1=[int(q) for q in(.33*w_,.70*h_,.66*w_,.805*h_)];r=i[y0:y1,x0:x1];m=np.zeros(r.shape[:2],np.float32);cx,cy,rx,ry=.496*w_-x0,.7515*h_-y0,.106*w_,.0290*h_
+    cv2.ellipse(m,((float(cx),float(cy)),(float(2*rx),float(2*ry)),0.),1.,-1,cv2.LINE_AA);k=1-m;f=r*k[...,None]
+    for sg in(6,12,24,48,90):                                                  # fill from the rim inwards, fine to coarse
+        a,g=cv2.GaussianBlur(k,(0,0),sg),cv2.GaussianBlur(f,(0,0),sg);t=(np.clip((a-.10)*12,0,1) if sg<90 else 1.)*(1-k)*(k<.999)
+        f=f+g/np.maximum(a,1e-4)[...,None]*t[...,None];k=k+t
+    f=f/np.maximum(k,1e-4)[...,None];s_=cv2.GaussianBlur(f,(0,0),7);e=cv2.GaussianBlur(m,(0,0),5)[...,None];rng=np.random.default_rng(5);s_=s_+cv2.GaussianBlur(rng.normal(0,1,m.shape).astype(np.float32),(0,0),1.1)[...,None]*.006
+    e=np.clip(e+m[...,None],0,1);i[y0:y1,x0:x1]=r*(1-e)+s_*e;return i
+_BARE=[]
 def room(b):
     q=back_t(b);z,cy=camera(b);sh=shake(b,[(LAND,1.2),(PLUG,1.5)],12);jt=A.clamp((b-101.8)*1.2)*A.clamp((105.05-b)*5);sh=(sh[0]+2.6*jt*math.sin(b*71),sh[1]+2.6*jt*math.cos(b*83));c=Cam(MASTER,1800,3000,900,cy,z,sh);h=level(q);K=O.K;W,H=O.W,O.H
     late=b>108.6;w=A.ease((q-29.6)/1.7)
     im=c.still('m_sun' if late else 'm_sunN') if w<1 else c.still('m_sunE');Z=zmap('z_sun' if w<1 else 'z_rainE',c)
     if 0<w<1:im2=c.still('m_sunE');Z2=zmap('z_rainE',c);n=fb(H,W);m=np.clip((w*1.5-.25*n-.2)*3,0,1);im=im*(1-m[...,None])+im2*m[...,None];Z=np.where(m>.5,Z2,Z)
+    zc=cuph(b)['z']
+    if w>=1 and zc>0:                                                          # not standing yet : no footprint, only a soft shadow that tightens as it comes down
+        if not _BARE:_BARE.append(bare())
+        k=A.clamp(1-zc/.10)**2;im=c.still(_BARE[0])*(1-k)+im*k;px,py=c.v.P(cuph(b)['x'],0,0);r_=.150*c.v.f/c.v.D*(1+.5*zc);sm=np.zeros((H,W),np.float32);cv2.ellipse(sm,((float(px),float(py)),(float(2*r_),float(.72*r_)),0.),1.,-1,cv2.LINE_AA);im=im*(1-(G(sm,(10+46*min(zc,1.2))*K)*.62*A.clamp(1-zc/.95)*(1-k))[...,None])
     im=vivid(im,.6)
     if q>=29.5:
         e=creat((q-28)*14,c)

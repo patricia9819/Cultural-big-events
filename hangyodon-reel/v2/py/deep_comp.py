@@ -34,7 +34,7 @@ def motes(b,seed,n=150):
     r=np.random.default_rng(seed);L=np.zeros((H,W),np.float32);t=b*SPB
     for i in range(n):x=(r.random()*W+14*math.sin(t*.8+i))%W;y=(r.random()*H*1.1-t*(16+30*r.random()))%(H*1.1)-H*.05;q=r.uniform(.9,3.4);cv2.circle(L,(int(x*8),int(y*8)),int(q*8),float(.3+.6*r.random()),-1,cv2.LINE_AA,3)
     return G(L,1.0)
-BX=-.17
+BX=-.27                                                                      # left of the middle : the lamp needs room
 def pose(b):
     """the two friends in the dark"""
     d=A.hero(min(b-40.,36.6));t=b*SPB;w=A.ease((b-76.4)/1.);d['x']=d['x']*(1-w)+(BX+.012*math.sin(t*1.3))*w;d['z']=d['z']*(1-w)+(.02+.02*math.sin(t*1.7))*w;d['tilt']=d['tilt']*(1-w)+2.2*math.sin(t*1.1)*w;d['rot']=d['rot']*(1-w)+14*w;d['ptilt']*=(1-w);d['pose']='pf';d['px']=0.;d['pz']=0;d['hat']=6*math.sin(t*1.4)*w+d['hat']*(1-w);d['armL']=34+6*math.sin(t*2);d['armR']=28+6*math.sin(t*2+1)
@@ -97,8 +97,8 @@ def frame(f):
     if lf is not None and behind:im=fish(im)
     if b<83.95:
         C,N=shot(d,normals=True);a=C[...,3:];n=N[...,:3]/np.maximum(N[...,3:],.05);amb=np.array([.055,.085,.17],np.float32)*(.25+.75*min(1,on+.0))*(1. if b>77.5 else .0)
-        X_=(XX-540)/PX;Z_=.28-(YY-960)/PX;vx,vz,vy=lx-X_,lz-Z_,-ly if behind else max(.75,-ly+.25);ds=np.sqrt(vx*vx+vz*vz+vy*vy);lam=np.clip((n[...,0]*vx+n[...,1]*vz+n[...,2]*vy)/ds,0,1);fa=1.9/(1+(ds/.95)**2);rim=np.clip(1-n[...,2],0,1)**1.5*np.clip((n[...,0]*vx+n[...,1]*vz)/np.maximum(np.hypot(vx,vz),.05)*.8+.3,0,1)*(1.6 if behind else .35)*fa
-        li=amb+((lam**.9*(1.25 if behind else 1.25+1.35*A.ease((b-78.6)/.8))+rim*.9)*fa*on)[...,None]*WARM;hc=C[...,:3]*li;hc=1-np.exp(-hc*1.25);im=im*(1-a)+hc
+        X_=(XX-540)/PX;Z_=.28-(YY-960)/PX;vx,vz,vy=lx-X_,lz-Z_,-ly if behind else max(.75-.27*A.ease((b-79.2)/1.),-ly+.25-.30*A.ease((b-79.2)/1.));ds=np.sqrt(vx*vx+vz*vz+vy*vy);lam=np.clip((n[...,0]*vx+n[...,1]*vz+n[...,2]*vy)/ds,0,1);fa=1.9/(1+(ds/.95)**2);rim=np.clip(1-n[...,2],0,1)**1.5*np.clip((n[...,0]*vx+n[...,1]*vz)/np.maximum(np.hypot(vx,vz),.05)*.8+.3,0,1)*(1.6 if behind else .35)*fa
+        li=amb+((lam**.9*(1.25 if behind else 1.25+.80*A.ease((b-78.6)/.8))+rim*.9)*fa*on)[...,None]*WARM;hc=C[...,:3]*li;hc=1-np.exp(-hc*1.25);im=im*(1-a)+hc
     # eyes that are simply there in the dark
     if 76.7<b<77.62:
         k=A.clamp((77.62-b)/.10);E=shot(d,eyes=True);cu=E[...,:3].copy();oc,op=(b>=76.75),(b>=77.0)

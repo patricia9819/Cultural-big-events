@@ -70,9 +70,12 @@ def flip(s,pct,spp,n=30):
     w=.40;h=w*10/9;R0=empty('cal2',(.61,.34,0),(0,0,-9));t0=math.radians(17);py,pz=-.0225-.5*h*math.sin(t0)*-1,h*.525+.5*h*math.cos(t0)
     m=bpy.data.materials.new('two');m.use_nodes=True;nt=m.node_tree;N=nt.nodes;Lk=nt.links;b=N['Principled BSDF'];b.inputs['Roughness'].default_value=.8;tx=N.new('ShaderNodeTexImage');tx.image=bpy.data.images.load(DOC+'cal_sun.png');ge=N.new('ShaderNodeNewGeometry');mx=N.new('ShaderNodeMix');mx.data_type='RGBA';Lk.new(ge.outputs['Backfacing'],mx.inputs[0]);Lk.new(tx.outputs[0],mx.inputs[6]);mx.inputs[7].default_value=lin('#fbf8f0');Lk.new(mx.outputs[2],b.inputs['Base Color'])
     pg=sheet('fl',w,h,m,(0,0,0),(0,0,0),R0,nx=2,ny=26)
-    for i in range(n):
+    for i in ([int(q) for q in os.environ['FL'].split(',')] if 'FL' in os.environ else range(n)):
         u=i/(n-1);ph=math.radians(2+338*(.55*u**1.5+.45*u**2.6));bend=math.radians(-58*math.sin(math.pi*min(1,u*1.1))+30*max(0,u-.62)/.38);co=[None]*len(pg.data.vertices);pts=[];y,z=py,pz;ds=h/26
-        for j in range(27):pts.append((y,z));a=ph+bend*(j/26);y-=math.sin(a)*ds*1.0;z-=math.cos(a)*ds
+        for j in range(27):
+            pts.append((y,z));a=ph+bend*(j/26);y2,z2=y-math.sin(a)*ds,z-math.cos(a)*ds;fr=lambda q:py-(pz-q)*math.tan(t0)-.0022
+            if u<.6 and y2>fr(z2):z2=z-math.cos(t0)*ds;y2=fr(z2)          # it lies on the leaning page until it is lifted off
+            y,z=y2,z2
         for q,v in enumerate(pg.data.vertices):pass
         k=0;fl=[]
         for j in range(27):

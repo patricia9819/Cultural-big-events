@@ -10,7 +10,7 @@ def raw(k,d):
     q=(d,k)
     if q not in _R:
         while len(_R)>3:_R.pop(next(iter(_R)))
-        c=read(R+'%s/%04d.exr'%(d,k));im=c['Combined'];a=im[...,3:].clip(0,1);_R[q]=(np.dstack([sc.l2s(sc.shoulder(im[...,:3]/np.maximum(a,1e-3)*.92))*a,a]).astype(np.float32).clip(0,1.2),np.minimum(c['Depth'],60.).astype(np.float32))
+        c=read(R+'%s/%04d.exr'%(d,k));im=c['Combined'];a=im[...,3:].clip(0,1);_R[q]=(np.dstack([sc.l2s(sc.shoulder(im[...,:3]/np.maximum(a,1e-3)*.92))*a,a]).astype(np.float32).clip(0,1.2),cv2.erode(np.minimum(c['Depth'],60.).astype(np.float32),np.ones((5,5),np.uint8)))      # edge pixels take the depth of the animal, not of what is behind it
     return _R[q]
 def flow(k0,k1,d):
     global _D
