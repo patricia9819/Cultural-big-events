@@ -14,7 +14,7 @@ export class Rig {
   // 各層的鏡位：回傳位置、水平角、俯仰角、視角、對焦距離
   pose(lv, yaw, zoom = 0) {
     const s = Math.sin(yaw), c = Math.cos(yaw), as = this.cam.aspect, tall = clamp((1.5 - as) / 0.9);
-    if (lv === 'beds') { const R = lerp(3.42, 4.32, zoom) - tall * 0.75, h = lerp(1.5, 1.12, zoom) + tall * 0.25, ty = lerp(0.52, 0.56, zoom), D = 5.92 - R; return { p: v3(s * R, h, -c * R), yaw, pitch: Math.atan2(ty - h, D), fov: this.fov(lerp(43, 36, zoom), lerp(56, 40, zoom)), f: Math.hypot(D, h - ty), ap: lerp(0.62, 0.8, zoom) }; }
+    if (lv === 'beds') { const R = lerp(3.42, 4.32, zoom) - tall * 0.75, h = lerp(1.5, 1.12, zoom) + tall * 0.25, ty = lerp(0.52, 0.56, zoom), D = 5.92 - R; return { p: v3(s * R, h, -c * R), yaw, pitch: Math.atan2(ty - h, D) + tall * lerp(0.17, 0.08, zoom), fov: this.fov(lerp(43, 36, zoom), lerp(56, 40, zoom)), f: Math.hypot(D, h - ty), ap: lerp(0.62, 0.8, zoom) }; }
     if (lv === 'house') { const e = Math.abs(s), r = lerp(lerp(1.5, 1.2, e), 0.35, zoom) + tall * 0.7, py = lerp(1.76, 1.6, zoom); const ty = lerp(1.2, s > 0 ? 1.4 : 1.06, e), D = lerp(1.62, 2.55, e) + r; return { p: v3(-s * r, py, -12.72 + c * r), yaw, pitch: Math.atan2(ty - py, D), fov: this.fov(lerp(50, 42, zoom), lerp(66, 50, zoom)), f: D, ap: lerp(0.4, 0.62, zoom) }; }
     const e = s * s, r = lerp(2.75, 2.35, e) - zoom * 1.5 + tall * 1.4, h = lerp(2.2, 2.08, e); return { p: v3(-s * r, h, c * r), yaw, pitch: lerp(-1.7, -3.6, e) * D2R - tall * 0.02, fov: this.fov(lerp(42, 36, zoom), 56), f: lerp(10.5, 9.5, e), ap: 0.3 };
   }

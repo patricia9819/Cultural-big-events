@@ -7,7 +7,7 @@ export const BED_ANG = [-64.5, -25.5, 25.5, 64.5].map((a) => a * D2R), HALF = 15
 export const CELL_R = [5.55, 6.34], CELL_DA = 7.15 * D2R, CELL_Y = [0.215, 0.435];
 // 戶外 32 格：bed*8 + row*4 + col
 export const OUT_CELLS = []; for (let k = 0; k < 4; k++) for (let row = 0; row < 2; row++) for (let j = 0; j < 4; j++) { const a = BED_ANG[k] + (j - 1.5) * CELL_DA, [x, z] = polar(CELL_R[row], a); OUT_CELLS.push({ i: OUT_CELLS.length, bed: k, row, col: j, a, x, y: CELL_Y[row], z, rot: -a }); }
-export const DECOR_R = 7.42, SOIL_N = 14;
+export const DECOR_R = 7.42, SOIL_N = 18;
 
 export function buildBeds(seed = 'beds') {
   const r = rng(seed), g = new THREE.Group(), b = new Batch(40000), BR = [W.brick, W.brickL, '#e6c8bc', '#d8b3a8', '#efd9cf'];
@@ -28,8 +28,8 @@ export function buildBeds(seed = 'beds') {
   g.add(mesh(b, 'std'));
   // 每格土壤（顏色會隨濕度改變）。同一排的格子高度連續，格與格之間只有一道淺淺的凹痕
   const s = new Batch(24000), N = SOIL_N, rows = [[R0 + 0.16, R1 - 0.095], [R1 + 0.09, R2 - 0.16]], range = [], dryC = C(W.soilDry), PEB = ['#efe6da', '#ecd3cb', '#d9d4d0', '#e4d6bd'].map((c) => C(c).map((x, k) => (x / dryC[k]) * 0.92));
-  for (const c of OUT_CELLS) { const v0 = s.count, [ra, rb] = rows[c.row], ex0 = c.col === 0 ? 0.02 : 0, ex1 = c.col === 3 ? 0.02 : 0, A = (v) => lerp(c.a - CELL_DA / 2 - ex0, c.a + CELL_DA / 2 + ex1, v);
-    const top = (u, v) => { const [x, z] = polar(lerp(ra, rb, u), A(v)), dv = (v - 0.5) * 2, pr = 1 - Math.pow(Math.abs(u - 0.5) * 2, 2.6), end = (c.col === 0 && dv < 0) || (c.col === 3 && dv > 0) ? 1 - Math.pow(Math.abs(dv), 4) : 1 - 0.2 * Math.pow(Math.abs(dv), 7); return [x, CELL_Y[c.row] - 0.034 + 0.036 * pr * end + 0.0045 * Math.sin(x * 61 + z * 37) * pr * end + 0.0025 * Math.sin(x * 113 - z * 91), z]; };
+  for (const c of OUT_CELLS) { const v0 = s.count, [ra, rb] = rows[c.row], E0 = BED_ANG[c.bed] - HALF + 0.018, E1 = BED_ANG[c.bed] + HALF - 0.018, A = (v) => lerp(c.col === 0 ? E0 : c.a - CELL_DA / 2, c.col === 3 ? E1 : c.a + CELL_DA / 2, v); // 兩端在石板下方收邊，才不會和石板同高而破碎
+    const top = (u, v) => { const [x, z] = polar(lerp(ra, rb, u), A(v)), dv = (v - 0.5) * 2, pr = 1 - Math.pow(Math.abs(u - 0.5) * 2, 2.6), end = c.col === 0 && dv < 0 ? smooth(0.02, 0.15, (A(v) - E0) * CELL_R[c.row]) : c.col === 3 && dv > 0 ? smooth(0.02, 0.15, (E1 - A(v)) * CELL_R[c.row]) : 1 - 0.2 * Math.pow(Math.abs(dv), 7); return [x, CELL_Y[c.row] - 0.034 + 0.036 * pr * end + 0.0045 * Math.sin(x * 61 + z * 37) * pr * end + 0.0025 * Math.sin(x * 113 - z * 91), z]; };
     s.set({ pat: PAT.soil }, () => s.surf(N, N, (u, v) => { const [x, y, z] = top(u, v); return [x, y, z, [1, 1, 1], (v - 0.5) * 2, u]; }));
     s.set({ pat: 0 }, () => { for (let i = 0; i < 20; i++) { const u = r.r(0.05, 0.95), v = r.r(0.05, 0.95), [x, y, z] = top(u, v), k = r.r(0.0045, 0.012) * (i % 7 === 0 ? 1.35 : 1); s.at(M(T(x, y + k * 0.25, z), RY(r() * 3), RZ(r.s(0.5))), () => dot(s, 0, 0, 0, k, [1, 1, 1], 0.7, [1.12, 1.1, 1.08])); }
       for (let i = 0; i < 4; i++) { const u = r() < 0.5 ? r.r(0.03, 0.2) : r.r(0.8, 0.97), v = r.r(0.03, 0.97), [x, y, z] = top(u, v), k = r.r(0.007, 0.0135), q = r.pick(PEB); s.at(M(T(x, y + k * 0.2, z), RY(r() * 3), S(1.25, 0.62, 1)), () => s.ball(0, 0, 0, k, q, { nu: 5, nv: 8, c2: q.map((h) => h * 1.08) })); } });

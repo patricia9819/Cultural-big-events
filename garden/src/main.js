@@ -22,8 +22,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), DEG = Math.PI / 180
 // 畫質：像素上限（百萬）、最高像素比、取樣、景深、柔光、陰影、植物細節、更新率 [操作中, 靜置, 放著]
 const TIER = {
   high: { mp: 3.7, dpr: 2, msaa: 4, dof: true, bloom: true, shadow: 4096, near: 1.2, far: 0.75, fps: [60, 30, 20] },
-  mid: { mp: 2.1, dpr: 1.35, msaa: 4, dof: true, bloom: true, shadow: 3072, near: 1, far: 0.6, fps: [60, 30, 15] },
-  low: { mp: 1.1, dpr: 1, msaa: 2, dof: false, bloom: false, shadow: 2048, near: 0.75, far: 0.45, fps: [30, 20, 10] },
+  mid: { mp: 1.45, dpr: 1.35, msaa: 4, dof: true, bloom: true, shadow: 3072, near: 1, far: 0.6, fps: [60, 30, 15] },
+  low: { mp: 0.85, dpr: 1, msaa: 2, dof: false, bloom: false, shadow: 2048, near: 0.75, far: 0.45, fps: [30, 20, 10] },
 };
 const ORDER = ['low', 'mid', 'high'];
 
@@ -69,16 +69,19 @@ class App {
     const r = this.root.getBoundingClientRect(), W = Math.max(200, Math.round(r.width)), H = Math.max(160, Math.round(r.height)), q = TIER[this._tier()] || TIER.high; let d = Math.min(this.win.devicePixelRatio || 1, q.dpr); d = Math.min(d, Math.sqrt((q.mp * 1e6) / (W * H))); this.W = W; this.H = H; this.eng.setSize(W, H, d); const c = this.world.cam; c.aspect = W / H; c.updateProjectionMatrix(); this.ui.size(W, H); this.wake(1);
   }
   _applyQuality() { if (this.eng.setQuality(this._quality())) this.world.dirty(0); this._resize(); this._detail(this.level); }
-  // 跟不上時自動降一級；不自動升，免得忽快忽慢
-  _measure(ms, capped) { if (this.opt.quality !== 'auto' || this.win.document.hidden || performance.now() - this.t0 < 2500) return; if (capped || ms > 400) return; const m = (this.ms = this.ms ? lerp(this.ms, ms, 0.06) : ms); this.msN = (this.msN || 0) + 1; if (this.msN > 45 && m > 36) { const k = ORDER.indexOf(this._tier()); this.ms = 0; this.msN = 0; if (k > 0) { this.opt.tier = ORDER[k - 1]; this._saveOpt(); this._applyQuality(); } } }
+  // 跟不上時自動降一級；不自動升，免得忽快忽慢。cap 是這一格的更新率上限，靜置時的格子本來就比較長
+  _measure(ms, cap) {
+    if (this.opt.quality !== 'auto' || cap < 30 || this.win.document.hidden || performance.now() - this.t0 < 2000) return; if (ms > 400) { if ((this.msBig = (this.msBig || 0) + 1) < 3) return; } else this.msBig = 0; if (cap < 60) ms *= 0.72; ms = Math.min(ms, 500);
+    this.ms = this.ms ? lerp(this.ms, ms, 0.08) : ms; this.msT = (this.msT || 0) + ms; this.msN = (this.msN || 0) + 1; const k = ORDER.indexOf(this._tier()); if (k < 1 || this.msN < 6 || this.msT < 2200 || this.ms < (k === 2 ? 25 : 38)) return; this.ms = this.msT = this.msN = this.msBig = 0; this.t0 = performance.now(); this.opt.tier = ORDER[k - 1]; this._saveOpt(); this._applyQuality();
+  }
   _detail(lv) { const q = TIER[this._tier()] || TIER.high; this.world.plants.setDetail((c, i) => (lv === 'house') === (c.zone !== 'out') ? (lv === 'garden' ? q.far : q.near) : Math.min(this.world.plants.detail[i], q.near)); }
-  setOpt(k, v) { this.opt[k] = v; this._saveOpt(); if (k === 'quality') { if (v === 'auto') { this.opt.tier = 'high'; this.ms = this.msN = 0; this.t0 = performance.now(); } this._applyQuality(); } if (k === 'calm') this.world.rig.calm = v; if (k === 'music' || k === 'amb') this.snd.setVol(k, v); this.ui.drawSet(); this._title(); }
+  setOpt(k, v) { this.opt[k] = v; this._saveOpt(); if (k === 'quality') { if (v === 'auto') { this.opt.tier = 'high'; this.ms = this.msT = this.msN = this.msBig = 0; this.t0 = performance.now(); } this._applyQuality(); } if (k === 'calm') this.world.rig.calm = v; if (k === 'music' || k === 'amb') this.snd.setVol(k, v); this.ui.drawSet(); this._title(); }
   _saveOpt() { store.set(KEY_OPT, this.opt); }
 
   // ---- 每一格畫面 ----
   wake(sec = 3) { this.awake = Math.max(this.awake || 0, performance.now() + sec * 1000); }
   tick(now) {
-    this.raf = this.win.requestAnimationFrame(this.tick); const q = TIER[this._tier()] || TIER.high, idle = now - this.lastInput, rig = this.world.rig, live = rig.moving || this.drag || now < (this.awake || 0) || this.world.fx.cans.length, cap = live ? q.fps[0] : idle < 40000 ? q.fps[1] : q.fps[2], dt = (now - this.last) / 1000; if (cap < 60 && dt < 1 / cap - 0.004) return; this.last = now; this._measure(dt * 1000, cap < 60 || !this.wasLive); this.wasLive = live && cap >= 60; const d = Math.min(dt, 0.1); U.uTime.value += d;
+    this.raf = this.win.requestAnimationFrame(this.tick); const q = TIER[this._tier()] || TIER.high, idle = now - this.lastInput, rig = this.world.rig, live = rig.moving || this.drag || now < (this.awake || 0) || this.world.fx.cans.length, cap = live ? q.fps[0] : idle < 40000 ? q.fps[1] : q.fps[2], dt = (now - this.last) / 1000; if (cap < 60 && dt < 1 / cap - 0.004) return; this.last = now; if (this._cap === cap) this._measure(dt * 1000, cap); this._cap = cap; const d = Math.min(dt, 0.1); U.uTime.value += d;
     this.secT = (this.secT || 0) + d; if (this.secT > (this.demo ? 0.2 : 1)) { this.secT = 0; this._second(); } this._soil(d); const w = this.world; this._offset(d); w.update(d); w.render(); this.ui.frame(); if (rig.busy !== this._bz) { this._bz = rig.busy; this.ui.draw(); }
     if (rig.moving) { const k = this.stopIndex(this.level); if (k !== this._st) { this._st = k; this.ui.draw(); } }
   }
