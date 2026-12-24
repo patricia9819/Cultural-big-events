@@ -135,7 +135,7 @@ void paperPattern(int id, vec2 q, inout float h, inout vec3 alb, inout float gl,
 
 const vert = /* glsl */`
 attribute vec3 color; attribute vec2 puv; attribute vec4 aux;
-varying vec3 vCol; varying vec2 vQ; varying vec4 vAux; varying vec3 vW, vN, vO;
+centroid varying vec3 vCol; centroid varying vec2 vQ; centroid varying vec4 vAux; varying vec3 vW, vN, vO;
 uniform float uTime; uniform vec3 uWind;
 void main(){
   mat4 m = modelMatrix; vec3 n = normal; vO = position; vCol = color;
@@ -153,7 +153,7 @@ void main(){
 }`;
 
 const frag = /* glsl */`
-varying vec3 vCol; varying vec2 vQ; varying vec4 vAux; varying vec3 vW, vN, vO;
+centroid varying vec3 vCol; centroid varying vec2 vQ; centroid varying vec4 vAux; varying vec3 vW, vN, vO;
 uniform float uOpacity; uniform vec2 uGS; uniform vec3 uTint; uniform float uGrainK;
 ${LIGHT_GLSL}
 ${PATTERN_GLSL}

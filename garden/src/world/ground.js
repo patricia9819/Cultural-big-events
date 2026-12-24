@@ -47,5 +47,5 @@ export function buildGround(seed = 'ground') {
   let n = 0; while (n < 1500) { const a = r.s(2.5), R2 = Math.sqrt(r.r(4.9 * 4.9, 11 * 11)), x = Math.sin(a) * R2, z = -Math.cos(a) * R2; n++; if (inPave(x, z)) continue; tuft(x, z, R2 > 9 ? 1.25 : 1); if (n % 13 === 0) for (let k = 0; k < 3; k++) sc.put('blossom', M(T(x + r.s(0.12), r.r(0.05, 0.1), z + r.s(0.12)), RX(r.s(0.4)), RY(r() * TAU), S(r.r(0.018, 0.028))), r.pick(['#fffaf2', '#f7dbe2', '#fbeecb', '#dcd3ee'])); }
   for (let i = 0; i < 420; i++) { const a = r.s(2.4), R2 = PLAZA_R + 0.12 + r() * 0.08, x = Math.sin(a) * R2, z = -Math.cos(a) * R2; if (!inPave(x * 1.03, z * 1.03) || Math.abs(Math.abs(a) - PI * 0.75) < 0.5) tuft(x, z, 0.75); }
   out.push(...sc.build(0.05, { noHeight: true }));
-  g.add(...out); return g;
+  g.add(...out); g.userData.near = out.slice(1); return g;
 }
