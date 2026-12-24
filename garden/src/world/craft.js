@@ -72,12 +72,12 @@ export function pot(b, R, H, c, o = {}) {
 
 // ---- 葉叢散佈：同一片小葉大量複製 ----
 const PROTO = {
-  leaf: (b) => b.petal({ L: 1, W: 0.42, prof: P.leaf, tilt: 1.15, bend: 0.5, fold: 0.3, c0: '#e4e4e4', c1: '#ffffff', ce: '#ffffff', nu: 3, nv: 2, dense: 1, pat: 0 }),
+  leaf: (b) => b.petal({ L: 1, W: 0.42, prof: P.leaf, tilt: 1.15, bend: 0.5, fold: 0.3, c0: '#e4e4e4', c1: '#ffffff', ce: '#ffffff', nu: 2, nv: 2, dense: 1, pat: 0 }),
   round: (b) => b.petal({ L: 1, W: 0.52, prof: P.round, tilt: 1.15, bend: 0.4, fold: 0.22, c0: '#dedede', c1: '#ffffff', ce: '#ffffff', nu: 3, nv: 2, dense: 1.2, pat: 0 }),
-  ivy: (b) => { for (const [a, L, w] of [[0, 1, 0.34], [0.95, 0.72, 0.28], [-0.95, 0.72, 0.28]]) b.petal({ phi: a, L, W: w, prof: P.leaf, tilt: 1.2, bend: 0.4, fold: 0.2, c0: '#dcdcdc', c1: '#ffffff', ce: '#ffffff', nu: 3, nv: 2, dense: 1, pat: 0 }); },
+  ivy: (b) => { for (const [a, L, w] of [[0, 1, 0.34], [0.95, 0.72, 0.28], [-0.95, 0.72, 0.28]]) b.petal({ phi: a, L, W: w, prof: P.leaf, tilt: 1.2, bend: 0.4, fold: 0.2, c0: '#dcdcdc', c1: '#ffffff', ce: '#ffffff', nu: 2, nv: 2, dense: 1, pat: 0 }); },
   bloom: (b) => { b.ring(5, { L: 1, W: 0.5, prof: P.round, tilt: 1.12, bend: 0.25, c0: '#f1dcdc', c1: '#ffffff', ce: '#ffffff', nu: 2, nv: 1, pat: 0 }); b.disc(0.2, 0.12, '#fbe2a6', 5); },
   blossom: (b) => { b.ring(5, { L: 1, W: 0.52, prof: P.round, tilt: 1.25, bend: 0.1, cup: 0.2, c0: '#e8dede', c1: '#ffffff', ce: '#ffffff', nu: 2, nv: 2, pat: 0, notch: 0.1 }); b.ring(4, { L: 0.3, W: 0.1, prof: P.strap, tilt: 0.7, c0: '#fff1c4', c1: '#fff1c4', nu: 1, nv: 1, pat: 0 }); },
-  rosette: (b) => { b.ring(6, { L: 1, W: 0.6, prof: P.round, tilt: 1.2, bend: -0.3, c0: '#e2dada', c1: '#ffffff', nu: 2, nv: 2, pat: 0 }); b.ring(5, { phi: 0.5, L: 0.7, W: 0.48, prof: P.round, tilt: 0.75, bend: -0.3, c0: '#d5cccc', c1: '#ffffff', nu: 2, nv: 2, pat: 0 }); b.ring(3, { phi: 0.2, L: 0.5, W: 0.34, prof: P.round, tilt: 0.25, bend: -0.2, c0: '#cfc4c4', c1: '#f4eeee', nu: 2, nv: 2, pat: 0 }); },
+  rosette: (b) => { b.ring(6, { L: 1, W: 0.6, prof: P.round, tilt: 1.2, bend: -0.3, c0: '#e2dada', c1: '#ffffff', nu: 2, nv: 1, pat: 0 }); b.ring(5, { phi: 0.5, L: 0.7, W: 0.48, prof: P.round, tilt: 0.75, bend: -0.3, c0: '#d5cccc', c1: '#ffffff', nu: 2, nv: 1, pat: 0 }); b.ring(4, { phi: 0.2, L: 0.5, W: 0.36, prof: P.round, tilt: 0.25, bend: -0.2, c0: '#cfc4c4', c1: '#f4eeee', nu: 2, nv: 1, pat: 0 }); },
   grass: (b) => { for (let i = 0; i < 6; i++) b.petal({ phi: i * GOLDEN, L: 1 - i * 0.09, W: 0.045, prof: P.blade, tilt: 0.16 + i * 0.09, bend: 0.75, bendP: 1.8, r0: 0.03, c0: '#cfd3c4', c1: '#ffffff', nu: 3, nv: 1, pat: 0, ew: 0 }); },
   fern: (b) => { for (let i = 0; i < 6; i++) { b.petal({ phi: (i / 6) * TAU, L: 1, W: 0.2, prof: P.lance, tilt: 0.75, bend: 1.0, saw: 0.42, c0: '#cdd3c6', c1: '#ffffff', nu: 9, nv: 2, pat: 0, ew: 0 }); } },
 };

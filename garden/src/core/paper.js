@@ -44,12 +44,12 @@ float sunShadow(vec3 w, vec3 n){
   if (uShadowOn < .5) return 1.;
   vec3 p = (uShadowM * vec4(w + n * uShadowP.y * .00035 + uSunDir * uShadowP.y * .0006, 1.)).xyz;
   if (any(lessThan(p, vec3(0.002))) || any(greaterThan(p, vec3(.998)))) return 1.;
-  float a0 = blue() * 6.2831853, bl = 0., bn = 0.;
+  float a0 = blue() * 6.2831853, bl = 0., bn = 0., nr = 1.;
   float rs = min(uShadowP.w * 2.2 / uShadowP.y, .02);
-  for (int i = 0; i < 6; i++) { float r = sqrt((float(i) + .5) / 6.) * rs, a = a0 + float(i) * 2.399963; float d = texture2D(uShadowD, p.xy + vec2(cos(a), sin(a)) * r).r; if (d < p.z - .0006) { bl += d; bn += 1.; } }
+  for (int i = 0; i < 6; i++) { float r = sqrt((float(i) + .5) / 6.) * rs, a = a0 + float(i) * 2.399963; float d = texture2D(uShadowD, p.xy + vec2(cos(a), sin(a)) * r).r; if (d < p.z - .0006) { bl += d; bn += 1.; nr = min(nr, p.z - d); } }
   float pen = bn < .5 ? uShadowP.x * 1.5 : clamp((p.z - bl / bn) * uShadowP.z * uShadowP.w / uShadowP.y, uShadowP.x * 1.5, rs);
   float s = 0., bd = bn < .5 ? 0. : (p.z - bl / bn), dit = blue(); // 半影很寬時改用低解析度陰影圖，取樣覆蓋率高、不會有顆粒
-  if (pen / uShadowP.x > 5. + dit * 4. && bd * uShadowP.z > .3 + dit * .25) { float zb = p.z - bd * .35; for (int i = 0; i < SHN; i++) { float r = sqrt((float(i) + .5) / float(SHN)) * pen, a = a0 + float(i) * 2.399963; s += texture(uShadowL, vec3(p.xy + vec2(cos(a), sin(a)) * r, zb)); } }
+  if (pen / uShadowP.x > 5. + dit * 4. && bd * uShadowP.z > .3 + dit * .25) { float zb = p.z - min(bd * .35, nr * .6); for (int i = 0; i < SHN; i++) { float r = sqrt((float(i) + .5) / float(SHN)) * pen, a = a0 + float(i) * 2.399963; s += texture(uShadowL, vec3(p.xy + vec2(cos(a), sin(a)) * r, zb)); } }
   else for (int i = 0; i < SHN; i++) { float r = sqrt((float(i) + .5) / float(SHN)) * pen, a = a0 + float(i) * 2.399963; s += texture(uShadow, vec3(p.xy + vec2(cos(a), sin(a)) * r, p.z)); }
   return s / float(SHN);
 }
