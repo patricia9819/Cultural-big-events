@@ -33,8 +33,8 @@ export class World {
   buildStep() { if (this.steps.length) this.steps.shift()(); return this.steps.length; }
   // 待在花房裡時，藏起看不到的戶外近景（草坪留著）
   show(lv) { const h = lv === 'house' && !this.rig.tr; if (h === this._in) return; this._in = h; for (const g of this.ground.userData.near) g.visible = !h; this.sign.visible = this.beds.visible = !h; }
-  setFocus(lv) { this.focusLv = lv; this.dirty(0); }
-  focusFor(lv) { this.focusLv = lv; this._shadows(); }
+  setFocus(lv) { this.focusLv = lv; this.env.setHouse(lv === 'house'); this.dirty(0); }
+  focusFor(lv) { this.focusLv = lv; this.env.setHouse(lv === 'house'); this._shadows(); }
   dirty(hold = 0) { this.sh = Math.max(this.sh, hold + 0.001); }
   _shadows() { const F = FOCUS[this.focusLv]; this.eng.renderShadow(this.scene, new THREE.Vector3(F[0], F[1], F[2]), F[3], undefined, F[4]); this.eng.renderHeight(this.scene, F[0], F[2], F[3] * 2, 0.92); this.shT = 0; }
   setClimate(c, instant) { Object.assign(this.clim, c); if (instant) { this.lampC = LIGHT[this.clim.light].slice(); this.bulbC = BULB[this.clim.light].slice(); this.mistK = this._mist(); } }
@@ -45,7 +45,7 @@ export class World {
     if (!inside) for (const p of this.garden.userData.lamps) add(p[0], p[1] - 0.05, p[2] + 0.02, 4.6, warm, lamp * 0.95); if (!inside && this.extraLights) for (const q of this.extraLights) add(...q.p, q.r, q.c, lamp * q.k); U.uLN.value = n;
   }
   update(dt) {
-    this.t += dt; const e = this.env; e.update(dt, this.t); this.far.userData.update(this.t, e.cur); this.plants.update(dt); this.decor.update(dt, e.cur.wind); this.rig.update(dt); this.show(this.rig.level);
+    this.t += dt; const e = this.env; e.update(dt, this.t); this.far.userData.update(this.t, e.cur); this.plants.update(dt); this.decor.update(dt, e.cur.wind); this.rig.update(dt); this.show(this.rig.level); { const tr = this.rig.tr, k = tr && tr.door ? 1 - 0.8 * smooth(0.11, 0.015, Math.abs(tr.k - (tr.b === 'house' ? 0.5 : 0.46))) : 1; if (k < 1 || this.sunK < 1) U.uSunCol.value.set(...e.cur.sun).multiplyScalar(k); this.sunK = k; } // 走過門廊時光線暗一下，換成室內的光
     const kk = 1 - Math.exp(-dt * 2.2), tg = LIGHT[this.clim.light], tb = BULB[this.clim.light]; for (let i = 0; i < 3; i++) { this.lampC[i] += (tg[i] - this.lampC[i]) * kk; this.bulbC[i] += (tb[i] - this.bulbC[i]) * kk; } this.mistK += (this._mist() - this.mistK) * kk;
     const inside = (this.inside = this.cam.position.z < -9.45 && Math.abs(this.cam.position.x) < 3.4); const gl = glassMaterial().uniforms; gl.uTopC.value.set(...e.cur.top); gl.uInside.value = inside ? 1 : 0; gl.uFrost.value = this.mistK * 18; U.uMist.value = this.mistK; const w = this.lampC, sk = e.cur.sky; U.uMistCol.value.set(sk[0] * 1.24 + e.cur.sun[0] * 0.32 + w[0] * 0.1, sk[1] * 1.24 + e.cur.sun[1] * 0.32 + w[1] * 0.1, sk[2] * 1.24 + e.cur.sun[2] * 0.32 + w[2] * 0.1);
     const bm = this.houseG.userData.lampMat.uniforms, on = Math.max(...LIGHT[this.clim.light]) > 0 ? 1 : 0.35; bm.uTint.value.set(...this.bulbC).multiplyScalar((0.72 + on * 0.42) * (1 - 0.3 * smooth(0.4, 1, e.cur.nite))); this.houseG.userData.setDoor(lerp(0.62, 1.78, this.rig.door)); this._lights(inside); this.fx.update(dt, this); this.critters.update(dt, this);
