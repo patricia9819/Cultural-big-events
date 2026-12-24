@@ -79,6 +79,7 @@ vec3 applyFog(vec3 c, vec3 w){
 `;
 
 const PATTERN_GLSL = /* glsl */`
+vec2 gQ; // 以主要平面投影的座標（公尺），給葉叢花紋用
 float lineAA(float x, float w){ float f = fwidth(x) + 1e-4; float d = abs(fract(x) - .5); return smoothstep(w + f, w - f * .2, .5 - d) * smoothstep(1.1, .35, f); }
 // id 花紋；h = 高低（公尺）；alb = 顏色；gl = 發光
 void paperPattern(int id, vec2 q, inout float h, inout vec3 alb, inout float gl, vec3 op){
@@ -122,6 +123,10 @@ void paperPattern(int id, vec2 q, inout float h, inout vec3 alb, inout float gl,
     vec4 n = texture2D(uGrain, op.xz * .33 + op.y * .41); alb *= .9 + n.g * .2; h += (n.r - .5) * .0016;
   } else if (id == 14) { // 編織
     vec2 c = q * vec2(14., 14.); float k = step(.5, fract((floor(c.x) + floor(c.y)) * .5 + .25)); vec2 f = fract(c) - .5; float d = k > .5 ? f.y : f.x; alb *= .84 + .26 * (1. - d * d * 4.) ; h += (1. - d * d * 4.) * .0014;
+  } else if (id == 15) { // 層層疊疊的小葉片（v = 葉片大小，公尺）
+    vec2 c = gQ / max(v, .02), ic = floor(c); float best = -1., ed = 0., mid = 1., lt = 0., fw = fwidth(c.x) + fwidth(c.y);
+    if (fw < 1.2) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = ic + vec2(float(x), float(y)); float pr = hash12(g + 77.7); if (pr < best) continue; vec2 o = c - g - vec2(hash12(g + 3.3), hash12(g + 17.7)); float a = hash12(g + 41.1) * 6.2832, ca = cos(a), sa = sin(a); vec2 q2 = vec2(ca * o.x - sa * o.y, sa * o.x + ca * o.y); float ly = q2.y * .72 + .5; if (ly <= 0. || ly >= 1.) continue; float w = .5 * pow(max(sin(3.14159 * pow(ly, .78)), 0.), .85), d = w - abs(q2.x); if (d > 0.) { best = pr; ed = d; mid = abs(q2.x); lt = ly; } }
+    float k = smoothstep(1.2, .5, fw); if (best < 0.) alb *= mix(.9, .6, k); else { alb *= mix(.9, (.74 + .42 * best) * (.82 + .18 * smoothstep(0., .12, ed)) * (.88 + .2 * lt), k); alb = mix(alb, alb * 1.2 + .015, smoothstep(.035, .0, mid) * .6 * k); h += (ed * .02 + best * .004) * v * k; }
   } else if (id == 16) { // 斑點喉部
     vec2 c = vec2(v * 3.6, t * 7.); vec2 i = floor(c); vec2 f = fract(c) - .5; float r = hash12(i + 2.3); float d = length(f - (r - .5) * .4); float k = smoothstep(.3, .22, d) * step(.4, r) * smoothstep(.15, .35, t); alb = mix(alb, vec3(.42, .2, .28), k * .62);
   }
@@ -159,7 +164,7 @@ void main(){
   vec4 g1 = texture2D(uGrain, gq * uGS.x), g2 = texture2D(uGrain, gq * uGS.y + .37);
   h += (g1.r - .5) * .0011 * uGrainK / uGS.x + (g2.r - .5) * .0011 * uGrainK / uGS.y;
   alb *= 1. + ((g1.g - .5) * .13 + (g2.g - .5) * .09) * uGrainK;
-  int id = int(vAux.x + .5); if (id > 0) paperPattern(id, vQ, h, alb, gl, vO);
+  gQ = gq; int id = int(vAux.x + .5); if (id > 0) paperPattern(id, vQ, h, alb, gl, vO);
   // 壓紋法線
   vec3 px = dFdx(vW), py = dFdy(vW); vec3 r1 = cross(py, N0), r2 = cross(N0, px); float det = dot(px, r1); vec3 gr = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); vec3 N = normalize(abs(det) * N0 - gr + N0 * 1e-9);
   vec3 V = normalize(cameraPosition - vW);
