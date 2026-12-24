@@ -1,0 +1,65 @@
+// 點擊判定：用簡單的圓柱、圓球與平面判斷滑鼠指到什麼，不必逐面計算
+import * as THREE from 'three';
+import { BED_ANG, HALF, R0, R1, R2, Y0, Y1, CELL_DA } from './beds.js';
+import { DECOR_SPOTS } from './decor.js';
+import { FOUNTAIN } from './ground.js';
+import { HX, ZF } from './house.js';
+import { CELLS } from './plants.js';
+import { SIGN } from './world.js';
+import { clamp } from '../core/util.js';
+
+const POT = { table: 0.27, shelf: 0.2, basket: 0.15, nursery: 0.05 };
+const _v = new THREE.Vector3(), _m = new THREE.Matrix4();
+
+export class Picker {
+  constructor(world) { this.w = world; this.o = new THREE.Vector3(); this.d = new THREE.Vector3(); }
+  // 直立圓柱：回傳距離與「離軸心多遠」（0 正中～1 邊緣）
+  _cyl(x, z, y0, y1, r) {
+    const { o, d } = this, ox = o.x - x, oz = o.z - z, a = d.x * d.x + d.z * d.z || 1e-9, b = ox * d.x + oz * d.z, c = ox * ox + oz * oz - r * r, h = b * b - a * c; if (h < 0) return null;
+    const s = Math.sqrt(h), t0 = (-b - s) / a, t1 = (-b + s) / a; if (t1 < 0) return null; const ya = o.y + d.y * t0, yb = o.y + d.y * t1; if (Math.max(ya, yb) < y0 || Math.min(ya, yb) > y1) return null;
+    return { t: Math.max(0, t0), e: Math.sqrt(Math.max(0, 1 - h / (a * r * r))) };
+  }
+  _ball(x, y, z, r) { _v.set(x, y, z).sub(this.o); const t = _v.dot(this.d); if (t < 0) return null; const q = _v.lengthSq() - t * t; return q < r * r ? { t, e: Math.sqrt(Math.max(0, q)) / r } : null; }
+  _plane(y) { const t = (y - this.o.y) / this.d.y; return t > 0 ? [this.o.x + this.d.x * t, this.o.z + this.d.z * t, t] : null; }
+  _polar(p) { return [Math.hypot(p[0], p[1]), Math.atan2(p[0], -p[1])]; }
+  _bed(a, pad = 0) { let b = -1, m = HALF + pad; BED_ANG.forEach((q, i) => { const e = Math.abs(a - q); if (e < m) { m = e; b = i; } }); return b; }
+  // 花的外圍大小：[半徑, 高]
+  _size(i) { const s = this.w.plants.slots[i]; if (!s.mesh || s.leaving) return null; const b = s.mesh.geometry.boundingBox, z = s.mesh.scale.x; return [clamp(Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z) * z * 0.78, 0.09, 0.27), Math.max(0.12, b.max.y * z)]; }
+  // 花瓣、花莖離游標多近：把頂點投影到畫面上比對（隔著花莖間的空隙也能點到後面的土）
+  _near(i, px, py, W, H, R) {
+    const s = this.w.plants.slots[i], cam = this.w.cam, P = s.mesh.geometry.attributes.position.array, m = _m.copy(cam.projectionMatrix).multiply(cam.matrixWorldInverse).multiply(s.mesh.matrixWorld).elements, st = P.length > 60000 ? 6 : 3; let best = R * R, z = 0;
+    for (let k = 0; k < P.length; k += st) { const X = P[k], Y = P[k + 1], Z = P[k + 2], w = m[3] * X + m[7] * Y + m[11] * Z + m[15]; if (w <= 0) continue; const dx = (((m[0] * X + m[4] * Y + m[8] * Z + m[12]) / w) * 0.5 + 0.5) * W - px; if (dx > R || dx < -R) continue; const dy = (0.5 - ((m[1] * X + m[5] * Y + m[9] * Z + m[13]) / w) * 0.5) * H - py, d = dx * dx + dy * dy; if (d < best) { best = d; z = w; } }
+    return z ? { d: Math.sqrt(best) / R, z } : null;
+  }
+  // px, py 是畫面座標。touch：放寬範圍；soil：只看泥土（播種、移植時）；decor：只看可以擺造景的草地
+  at(px, py, W, H, o = {}) {
+    const w = this.w, cam = w.cam, lv = w.rig.level, inn = lv === 'house', L = [];
+    this.o.copy(cam.position); this.d.set((px / W) * 2 - 1, 1 - (py / H) * 2, 0.5).unproject(cam).sub(cam.position).normalize();
+    const add = (h, v, near = 0) => { if (h) L.push({ t: h.t + (h.e || 0) * 0.22 - near, ...v }); };
+    if (lv !== 'garden' && !o.plain) { const i = this.dew(px, py, W, H, o.touch ? 40 : 26); if (i >= 0) return { type: 'dew', i }; }
+    const c = w.critters, ct = c.catPos(); if (c.catK > 0.5 && (c.catAt === 'in') === inn) add(this._ball(ct.x, ct.y + 0.12, ct.z, 0.27), { type: 'cat' });
+    if (lv === 'garden') {
+      add(this._cyl(SIGN[0], SIGN[2], 0, 1.75, 0.42), { type: 'sign' }); add(this._cyl(FOUNTAIN[0], FOUNTAIN[2], 0, 2.1, 1.5), { type: 'fountain' });
+      const t = (ZF - this.o.z) / this.d.z; if (t > 0) { const x = this.o.x + this.d.x * t, y = this.o.y + this.d.y * t; if (Math.abs(x) < HX + 0.15 && y > 0 && y < 4.6) L.push({ t, type: 'door' }); }
+      for (const y of [1.0, 0.72, Y1, Y0]) { const p = this._plane(y); if (!p) continue; const [r, a] = this._polar(p), b = this._bed(a, 0.02); if (b >= 0 && r > R0 - 0.05 && r < R2 + (y > 0.6 ? 0.1 : 0.25)) { L.push({ t: p[2], type: 'bed', b }); break; } }
+    } else {
+      for (let i = inn ? 32 : 0; i < (inn ? CELLS.length : 32); i++) {
+        const q = CELLS[i], s = this._size(i), v = { type: 'cell', i }, box = q.zone === 'nursery';
+        if (inn) add(this._cyl(q.x, q.z, q.y - POT[q.zone], q.y + 0.03, q.R * (box ? 0.95 : 1.12)), v); if (!s || o.soil || o.decor) continue; const c = this._cyl(q.x, q.z, q.y, q.y + s[1] + 0.03, s[0] * 1.5); if (!c) continue;
+        const n = this._near(i, px, py, W, H, (o.touch ? 20 : 11) * (H > 900 ? 1.25 : 1)); if (n) add({ t: n.z, e: n.d * 0.8 }, v, 0.12);
+      }
+      if (!inn) {
+        for (const [key, q] of w.fx.pods) { const p = q.m.position; add(this._ball(p.x, p.y + 0.05, p.z, 0.105), { type: 'pod', key }, 0.5); }
+        for (const [y, row, lo, hi] of [[Y1 + 0.015, 1, R1 - 0.02, R2 - 0.1], [Y0 + 0.015, 0, R0 + 0.1, R1 - 0.02]]) { const p = this._plane(y); if (!p) continue; const [r, a] = this._polar(p), b = this._bed(a); if (b < 0 || r < lo || r > hi) continue; const col = Math.floor((a - BED_ANG[b]) / CELL_DA + 2); if (col >= 0 && col < 4) L.push({ t: p[2] + 0.05, type: 'cell', i: b * 8 + row * 4 + col }); }
+        if (o.decor) for (const s of DECOR_SPOTS) add(this._cyl(s.x, s.z, 0, 0.9, 0.5), { type: 'spot', i: s.i }, 6);
+      }
+    }
+    let best = null; for (const h of L) if (!best || h.t < best.t) best = h; return best;
+  }
+  // 畫面上離游標最近的金色露珠
+  dew(px, py, W, H, R) {
+    const D = this.w.fx.dew, inn = this.w.rig.level === 'house'; let best = -1, m = R;
+    for (let i = inn ? 32 : 0; i < (inn ? CELLS.length : 32); i++) { if (!D.want[i] || D.ck[i] < 0.5) continue; _v.copy(D.cpos[i]).project(this.w.cam); if (_v.z > 1) continue; const e = Math.hypot((_v.x * 0.5 + 0.5) * W - px, (0.5 - _v.y * 0.5) * H - py); if (e < m) { m = e; best = i; } }
+    return best;
+  }
+}

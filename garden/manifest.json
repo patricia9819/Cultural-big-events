@@ -1,0 +1,17 @@
+{
+  "name": "紙雕小花園",
+  "short_name": "紙雕小花園",
+  "description": "放在桌面的療癒放置小遊戲：澆花、配種、走進玻璃花房，收集 60 種立體紙雕花。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6e6dd",
+  "theme_color": "#f3e3dc",
+  "categories": ["games", "lifestyle"],
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
