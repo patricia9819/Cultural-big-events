@@ -1,5 +1,5 @@
 // 遠景：天空紙、層層紙山、城堡、風車、吊線的雲朵與日月星辰、熱氣球、彩虹
-import { THREE, Batch, PAT, P, C, W, mix, lighten, darken, vary, TAU, PI, lerp, smooth, clamp, M, T, RX, RY, RZ, S, rng, mesh, mat, shapeFrom, scallop, roundRect, polar } from './craft.js';
+import { THREE, Batch, PAT, P, C, W, mix, lighten, darken, vary, TAU, PI, lerp, smooth, clamp, M, T, RX, RY, RZ, S, rng, mesh, mat, shapeFrom, scallop, roundRect, polar, paperMaterial } from './craft.js';
 import { U } from '../core/paper.js';
 
 const D2R = PI / 180;
@@ -95,8 +95,8 @@ export function buildBackdrop(seed = 'far') {
   // 天空
   const dome = sky(); g.add(dome);
   // 吊線雲
-  const geos = [cloudGeo('c1', 4.4, 1.7), cloudGeo('c2', 3.4, 1.35), cloudGeo('c3', 5.4, 1.9), cloudGeo('c4', 2.6, 1.1)], clouds = [];
-  for (const [d, y, R, i, s] of [[-53, 8.5, 24, 0, 1], [-13, 10.6, 26, 2, 1.05], [13, 8.8, 23, 1, 0.9], [42, 10.3, 25, 0, 1.1], [62, 8.3, 23, 3, 1.2], [86, 9.9, 25, 2, 0.95], [112, 8.6, 23, 1, 1.1], [-84, 10.2, 25, 1, 1.25], [-106, 8.4, 23, 3, 1.3], [-122, 10.4, 26, 0, 1], [-36, 11.4, 30, 3, 1], [54, 12.0, 31, 1, 0.9], [130, 10.6, 26, 2, 1]]) { const m = mesh(geos[i], 'std', { shadow: false, height: false, noCull: false }); const a = d * D2R; m.position.set(Math.sin(a) * R, y, -Math.cos(a) * R); m.rotation.y = -a; m.scale.setScalar(s); m.userData = { a, R, y, ph: r() * 9 }; clouds.push(m); g.add(m); }
+  const geos = [cloudGeo('c1', 4.4, 1.7), cloudGeo('c2', 3.4, 1.35), cloudGeo('c3', 5.4, 1.9), cloudGeo('c4', 2.6, 1.1)], clouds = [], cm = paperMaterial({ grain: [1.6, 6.5] });
+  for (const [d, y, R, i, s] of [[-53, 8.5, 24, 0, 1], [-13, 10.6, 26, 2, 1.05], [13, 8.8, 23, 1, 0.9], [42, 10.3, 25, 0, 1.1], [62, 8.3, 23, 3, 1.2], [86, 9.9, 25, 2, 0.95], [112, 8.6, 23, 1, 1.1], [-84, 10.2, 25, 1, 1.25], [-106, 8.4, 23, 3, 1.3], [-122, 10.4, 26, 0, 1], [-36, 11.4, 30, 3, 1], [54, 12.0, 31, 1, 0.9], [130, 10.6, 26, 2, 1]]) { const m = mesh(geos[i], cm, { shadow: false, height: false, noCull: false }); const a = d * D2R; m.position.set(Math.sin(a) * R, y, -Math.cos(a) * R); m.rotation.y = -a; m.scale.setScalar(s); m.userData = { a, R, y, ph: r() * 9 }; clouds.push(m); g.add(m); }
   const sun = mesh(sunGeo(), 'std', { shadow: false, height: false }), moon = mesh(moonGeo(), 'std', { shadow: false, height: false }); g.add(sun, moon);
   // 吊線星星
   const sg = new Batch(600); sg.set({ pat: 0, glow: 1.5 }, () => sg.slab(shapeFrom(star5(0.24, 0.105)), 0.06, '#fdeebf', { edge: '#fffaf0' })); sg.set({ pat: 0 }, () => sg.at(T(0, 5.2, 0.03), () => sg.box(0.008, 10, 0.008, '#cfc7dd'))); const sgeo = sg.geometry(), stars = [];
@@ -106,6 +106,7 @@ export function buildBackdrop(seed = 'far') {
   const setA = (m, d, y, R) => { const a = d * D2R; m.position.set(Math.sin(a) * R, y, -Math.cos(a) * R); m.rotation.y = -a; };
   g.userData.update = (t, e) => {
     const u = dome.material.uniforms; u.uTop.value.set(...e.top); u.uMid.value.set(...e.mid); u.uLow.value.set(...e.low); u.uStar.value = e.star; u.uSunC.value.set(...e.sun); u.uSunD.value.set(...e.dir).normalize();
+    { const n = e.star, w = 1 - 0.24 * smooth(0.5, 1, e.rain), k = lerp(1, 0.4, smooth(0.15, 0.9, n)) * w; cm.uniforms.uTint.value.set(k * lerp(1, 0.92, n), k * lerp(1, 0.94, n), k * lerp(1, 1.18, n)); }
     for (const m of clouds) { const q = m.userData; m.position.y = q.y + Math.sin(t * 0.22 + q.ph) * 0.14; const a = q.a + Math.sin(t * 0.03 + q.ph) * 0.035; m.position.x = Math.sin(a) * q.R; m.position.z = -Math.cos(a) * q.R; m.rotation.z = Math.sin(t * 0.3 + q.ph) * 0.012; }
     const nt = smooth(0.3, 0.8, e.star), hide = 1 - smooth(0.75, 1, e.cloud) * 0.9; setA(sun, 25.5, lerp(9.0, 20, nt) + (1 - hide) * 7, 21); sun.rotation.z = t * 0.02; sun.visible = sun.position.y < 17; setA(moon, -21, lerp(20, 9.1, nt * hide), 21); moon.visible = moon.position.y < 17; moon.rotation.z = Math.sin(t * 0.25) * 0.04 - 0.12;
     for (const m of stars) { const q = m.userData, k = clamp(e.star * 1.6 - 0.4); m.visible = k > 0.01; m.position.set(Math.sin(q.a) * q.R, q.y + (1 - k) * 7 + Math.sin(t * 0.4 + q.ph) * 0.05, -Math.cos(q.a) * q.R); m.scale.setScalar(q.s); m.rotation.y = -q.a + Math.sin(t * 0.5 + q.ph) * 0.5; }

@@ -36,8 +36,12 @@ export function buildBeds(seed = 'beds') {
   return g;
 }
 
-// 依濕度塗土色：0 = 乾燥淺褐、1 = 濕潤深褐
+// 依濕度塗土色：0 = 乾燥淺褐、1 = 濕潤深褐；同一排相鄰格的邊界柔和融合
 export function soilPaint(m, range, r) {
-  const col = m.geometry.attributes.color, base = col.array.slice(), dry = C(W.soilDry), wet = C(W.soilWet), last = range.map(() => -1), jit = new Float32Array(col.count); for (let i = 0; i < jit.length; i++) jit[i] = 1 + r.s(0.07);
-  return (i, w) => { w = clamp(w); if (Math.abs(last[i] - w) < 0.012) return; last[i] = w; const [a, z] = range[i], c = mix(dry, wet, smooth(0.05, 0.85, w)); for (let v = a; v < z; v++) for (let k = 0; k < 3; k++) col.array[v * 3 + k] = base[v * 3 + k] * c[k] * jit[v]; col.needsUpdate = true; };
+  const col = m.geometry.attributes.color, base = col.array.slice(), dry = C(W.soilDry), wet = C(W.soilWet), last = new Float32Array(range.length).fill(0.25), jit = new Float32Array(col.count), side = new Float32Array(col.count); for (let i = 0; i < jit.length; i++) jit[i] = 1 + r.s(0.07);
+  range.forEach(([a, z], i) => { const grid = a + 144; for (let v = a; v < z; v++) { const x = v < grid ? (((v - a) % 12) / 11 - 0.5) * 2 : 0; side[v] = Math.sign(x) * 0.5 * Math.pow(smooth(0.35, 1, Math.abs(x)), 1.3); } });
+  const nb = (i, s) => { const j = i + s; return j >= 0 && j < range.length && Math.floor(j / 4) === Math.floor(i / 4) ? j : i; };
+  const paint = (i) => { const [a, z] = range[i], L = last[nb(i, -1)], R = last[nb(i, 1)], o = last[i]; for (let v = a; v < z; v++) { const s = side[v], w = s < 0 ? lerp(o, L, -s) : lerp(o, R, s), t = smooth(0.05, 0.85, w); for (let k = 0; k < 3; k++) col.array[v * 3 + k] = base[v * 3 + k] * (dry[k] + (wet[k] - dry[k]) * t) * jit[v]; } };
+  range.forEach((_, i) => paint(i)); col.needsUpdate = true;
+  return (i, w) => { w = clamp(w); if (Math.abs(last[i] - w) < 0.012) return; last[i] = w; paint(i); for (const s of [-1, 1]) if (nb(i, s) !== i) paint(nb(i, s)); col.needsUpdate = true; };
 }

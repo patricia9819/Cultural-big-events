@@ -23,7 +23,7 @@ export function glassMaterial() {
         float s = dot(vW, vec3(.55, .8, .55)) + vR * 1.7, st = smoothstep(.62, .95, sin(s * 3.1)) * .6 + smoothstep(.9, 1., sin(s * 3.1 + 1.1)) * .5; vec2 e = min(1. - abs(vQ), .5) ; float ed = 1. - smoothstep(0., .16, min(e.x, e.y));
         float out_ = 1. - uInside, a = .045 + .05 * out_ + fr * (.16 + .26 * out_) + st * (.03 + .055 * out_) + ed * .05 + uFrost * (.1 + .3 * smoothstep(1.2, .4, vW.y) + ed * .16);
         vec3 c = env + uSunCol * pow(max(dot(R, uSunDir), 0.), 40.) * 1.4; float up = max(N0.y, -N0.y);
-        if (uWet > .01) { vec2 q = vec2(vW.x + vW.z, vW.y - uTime * .03 * step(.3, up)) * 26.; vec2 i = floor(q); float h = hash12(i); float d = length(fract(q) - .5 - (vec2(h, hash12(i + 4.)) - .5) * .5); float k = smoothstep(.16 + h * .12, .08, d) * step(.55, h) * uWet; a += k * .22; c = mix(c, env * 1.25, k); }
+        if (uWet > .01) { vec2 q = vec2(vW.x + vW.z, vW.y - uTime * .03 * step(.3, up)) * 26.; vec2 i = floor(q); float h = hash12(i); float d = length(fract(q) - .5 - (vec2(h, hash12(i + 4.)) - .5) * .5); float k = smoothstep(.16 + h * .12, .08, d) * step(.55, h) * uWet * smoothstep(.55, .2, fwidth(q.x) + fwidth(q.y)); a += k * .22; c = mix(c, env * 1.25, k); }
         if (uSnow > .01) { float k = smoothstep(.25, .75, up + (g.r - .5) * .5) * uSnow; a = mix(a, .8, k); c = mix(c, vec3(.93, .95, .98) * (uSky * 1.5 + uSunCol * .5), k); }
         gl_FragColor = vec4(applyFog(c, vW), clamp(a, 0., .92)); }` });
 }
