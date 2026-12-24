@@ -28,5 +28,5 @@ export const STORY: Scene[] = [
   { name: "18 跳出海面", from: 92, to: 100 },
   { name: "19 把海喝回杯子裡", from: 100, to: 108 },
   { name: "20 才過了一分鐘", from: 108, to: 112 },
-  { name: "21 他在想什麼", from: 112, to: 128 },
+  { name: "21 乖乖上班吧", from: 112, to: 128 },
 ];

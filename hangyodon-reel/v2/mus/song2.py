@@ -1,4 +1,4 @@
-# <what is he thinking about> : score, 128 beats at 128.57 bpm.  every sound is a recording of a real instrument (whistle excepted)
+# <乖乖上班吧> : score, 128 beats at 128.57 bpm.  every sound is a recording of a real instrument (whistle excepted)
 import sys;sys.path.insert(0,'@ROOT@/v2/mus');from inst import *
 import inst
 def I(pat,rx,off=12,ml=3.):
