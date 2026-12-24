@@ -56,9 +56,9 @@ export class Sound {
   sfx(name) {
     if (!this.on || !this.ctx || name === 'none') return; const t = this.ctx.currentTime + 0.01, F = this.fx, up = (L, dt, g = 0.16, d = 1.8) => L.forEach((m, i) => this._bell(N(m), t + i * dt, g, d, F));
     switch (name) {
-      case 'tap': this._shh(t, 0.05, 0.3, 2600, 1500, 1.2); this._osc('sine', 880, t, 0.05, 0.03, F); break;
-      case 'paper': this._shh(t, 0.24, 0.34, 1500, 4200, 0.7); break;
-      case 'water': for (let i = 0; i < 16; i++) { const s = t + 0.55 + i * 0.075 + rand(0, 0.05), f = rand(500, 1300), o = this._osc('sine', f, s, 0.08, 0.05, F); o.frequency.exponentialRampToValueAtTime(f * 1.8, s + 0.06); } this._shh(t + 0.5, 1.3, 0.2, 2200, 1500, 0.6); break;
+      case 'tap': this._shh(t, 0.05, 0.45, 2600, 1500, 1.2); this._osc('sine', 880, t, 0.06, 0.06, F); break;
+      case 'paper': this._shh(t, 0.24, 0.5, 1500, 4200, 0.7); break;
+      case 'water': for (let i = 0; i < 16; i++) { const s = t + 0.55 + i * 0.075 + rand(0, 0.05), f = rand(500, 1300), o = this._osc('sine', f, s, 0.09, 0.12, F); o.frequency.exponentialRampToValueAtTime(f * 1.8, s + 0.06); } this._shh(t + 0.5, 1.35, 0.42, 2200, 1500, 0.6); break;
       case 'no': this._osc('triangle', 210, t, 0.12, 0.14, F); this._osc('triangle', 176, t + 0.13, 0.16, 0.12, F); break;
       case 'coin': up([83, 88], 0.07, 0.11, 1.1); break;
       case 'plant': this._shh(t, 0.2, 0.5, 420, 200, 0.7, 'lowpass'); this._shh(t + 0.12, 0.16, 0.3, 700, 300, 0.7); up([67, 74], 0.12, 0.09, 1.2); break;
@@ -66,15 +66,15 @@ export class Sound {
       case 'bloom': up([67, 71, 74, 79, 83], 0.09, 0.12, 2.2); break;
       case 'found': up([67, 71, 74, 78, 79, 83, 86], 0.1, 0.14, 2.8); this._pad([67, 71, 74], t, 2.8, 0.09); break;
       case 'pod': up([79, 83, 86, 91], 0.06, 0.09, 1.4); break;
-      case 'cut': this._shh(t, 0.05, 0.5, 3600, 5200, 2.5); this._shh(t + 0.09, 0.05, 0.6, 4200, 2600, 2.5); break;
+      case 'cut': this._shh(t, 0.05, 1.1, 3600, 5200, 2.5); this._shh(t + 0.09, 0.05, 1.3, 4200, 2600, 2.5); break;
       case 'dig': this._shh(t, 0.2, 0.6, 600, 240, 0.7, 'lowpass'); this._shh(t + 0.2, 0.22, 0.45, 480, 200, 0.7, 'lowpass'); break;
-      case 'wipe': for (let i = 0; i < 4; i++) this._shh(t + 0.1 + i * 0.32, 0.26, 0.2, i % 2 ? 2600 : 1900, i % 2 ? 1900 : 2600, 1.4); up([86], 0, 0.05, 1); break;
+      case 'wipe': for (let i = 0; i < 4; i++) this._shh(t + 0.1 + i * 0.32, 0.26, 0.5, i % 2 ? 2600 : 1900, i % 2 ? 1900 : 2600, 1.4); up([86], 0, 0.05, 1); break;
       case 'door': { const o = this._osc('sawtooth', 96, t + 0.15, 0.7, 0.012, F, 0.2); o.frequency.linearRampToValueAtTime(150, t + 0.75); this._shh(t, 0.9, 0.24, 500, 900, 0.6); up([86, 90, 93], 0.09, 0.05, 2); break; }
-      case 'walk': this._shh(t, 1.1, 0.2, 380, 1300, 0.5); break;
+      case 'walk': this._shh(t, 1.1, 0.34, 380, 1300, 0.5); break;
       case 'purr': for (let i = 0; i < 26; i++) this._osc('triangle', 52 + (i % 2) * 3, t + i * 0.045, 0.045, 0.2 * Math.sin((i / 26) * Math.PI) + 0.01, F, 0.012); break;
-      case 'splash': for (let i = 0; i < 7; i++) this._plip(t + i * 0.05, 3); this._shh(t, 0.4, 0.2, 1800, 900, 0.7); break;
-      case 'click': this._osc('square', 1300, t, 0.025, 0.02, F, 0.002); this._osc('sine', 640, t + 0.02, 0.06, 0.06, F); break;
-      case 'mist': this._shh(t, 0.7, 0.2, 3200, 6200, 0.5); break;
+      case 'splash': for (let i = 0; i < 7; i++) this._plip(t + i * 0.05, 4); this._shh(t, 0.45, 0.5, 1800, 900, 0.7); break;
+      case 'click': this._osc('square', 1300, t, 0.025, 0.035, F, 0.002); this._osc('sine', 640, t + 0.02, 0.07, 0.1, F); break;
+      case 'mist': this._shh(t, 0.8, 0.42, 3200, 6200, 0.5); break;
     }
   }
 }

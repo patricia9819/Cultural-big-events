@@ -18,7 +18,7 @@ import { lerp, clamp, smooth } from '../core/util.js';
 import { SPECIES } from '../flora/index.js';
 
 const FOCUS = { garden: [0, 0.6, -2.5, 17, 0.05], beds: [0, 0.6, -2.4, 9.5, 0.045], house: [0, 1.4, -13, 6.0, 0.02] };
-const LIGHT = { sun: [0, 0, 0], star: [0.5, 0.42, 1.15], amber: [1.2, 0.78, 0.36] }, BULB = { sun: [1.0, 0.95, 0.86], star: [0.74, 0.64, 1.25], amber: [1.3, 0.9, 0.5] };
+const LIGHT = { sun: [0, 0, 0], star: [0.5, 0.42, 1.15], amber: [0.96, 0.62, 0.29] }, BULB = { sun: [1.0, 0.95, 0.86], star: [0.74, 0.64, 1.25], amber: [1.3, 0.9, 0.5] };
 export const SIGN = [-3.74, 0, -3.74];
 
 export class World {
@@ -38,7 +38,7 @@ export class World {
   dirty(hold = 0) { this.sh = Math.max(this.sh, hold + 0.001); }
   _shadows() { const F = FOCUS[this.focusLv]; this.eng.renderShadow(this.scene, new THREE.Vector3(F[0], F[1], F[2]), F[3], undefined, F[4]); this.eng.renderHeight(this.scene, F[0], F[2], F[3] * 2, 0.92); this.shT = 0; }
   setClimate(c, instant) { Object.assign(this.clim, c); if (instant) { this.lampC = LIGHT[this.clim.light].slice(); this.bulbC = BULB[this.clim.light].slice(); this.mistK = this._mist(); } }
-  _mist() { return { dry: 0, moist: 0.0045, fog: 0.05 }[this.clim.mist]; }
+  _mist() { return { dry: 0, moist: 0.0045, fog: 0.027 }[this.clim.mist]; }
   _lights(inside) {
     const e = this.env.cur, P = U.uLP.value, L = U.uLC.value; let n = 0; const add = (x, y, z, r, c, k) => { if (n < 6 && k > 0.004) { P[n].set(x, y, z, r); L[n].set(c[0] * k, c[1] * k, c[2] * k); n++; } }; const fl = 1 + 0.03 * Math.sin(this.t * 7.3) * Math.sin(this.t * 3.1), warm = [1.0, 0.72, 0.42], lamp = e.lamp * fl;
     const hc = this.lampC, hm = Math.max(...hc); if (inside || hm > 0.02 || lamp > 0.02) { const k = 0.85 * (1 - 0.42 * smooth(0.4, 1, e.nite)); for (const [x, y, z] of LAMPS) add(x, y - 0.25, z, 5.2, [hc[0] + warm[0] * lamp * 0.35, hc[1] + warm[1] * lamp * 0.35, hc[2] + warm[2] * lamp * 0.35], k); }
@@ -47,7 +47,7 @@ export class World {
   update(dt) {
     this.t += dt; const e = this.env; e.update(dt, this.t); this.far.userData.update(this.t, e.cur); this.plants.update(dt); this.decor.update(dt, e.cur.wind); this.rig.update(dt); this.show(this.rig.level);
     const kk = 1 - Math.exp(-dt * 2.2), tg = LIGHT[this.clim.light], tb = BULB[this.clim.light]; for (let i = 0; i < 3; i++) { this.lampC[i] += (tg[i] - this.lampC[i]) * kk; this.bulbC[i] += (tb[i] - this.bulbC[i]) * kk; } this.mistK += (this._mist() - this.mistK) * kk;
-    const inside = (this.inside = this.cam.position.z < -9.45 && Math.abs(this.cam.position.x) < 3.4); const gl = glassMaterial().uniforms; gl.uTopC.value.set(...e.cur.top); gl.uInside.value = inside ? 1 : 0; gl.uFrost.value = this.mistK * 10; U.uMist.value = this.mistK; const w = this.lampC, sk = e.cur.sky; U.uMistCol.value.set(sk[0] * 1.45 + e.cur.sun[0] * 0.38 + w[0] * 0.12, sk[1] * 1.45 + e.cur.sun[1] * 0.38 + w[1] * 0.12, sk[2] * 1.45 + e.cur.sun[2] * 0.38 + w[2] * 0.12);
+    const inside = (this.inside = this.cam.position.z < -9.45 && Math.abs(this.cam.position.x) < 3.4); const gl = glassMaterial().uniforms; gl.uTopC.value.set(...e.cur.top); gl.uInside.value = inside ? 1 : 0; gl.uFrost.value = this.mistK * 18; U.uMist.value = this.mistK; const w = this.lampC, sk = e.cur.sky; U.uMistCol.value.set(sk[0] * 1.24 + e.cur.sun[0] * 0.32 + w[0] * 0.1, sk[1] * 1.24 + e.cur.sun[1] * 0.32 + w[1] * 0.1, sk[2] * 1.24 + e.cur.sun[2] * 0.32 + w[2] * 0.1);
     const bm = this.houseG.userData.lampMat.uniforms, on = Math.max(...LIGHT[this.clim.light]) > 0 ? 1 : 0.35; bm.uTint.value.set(...this.bulbC).multiplyScalar((0.72 + on * 0.42) * (1 - 0.3 * smooth(0.4, 1, e.cur.nite))); this.houseG.userData.setDoor(lerp(0.62, 1.78, this.rig.door)); this._lights(inside); this.fx.update(dt, this); this.critters.update(dt, this);
     if (e.sunMoved) { e.sunMoved = e.busy; this.dirty(0); }
     if (this.sh > 0) { this.shT += dt; this.sh -= dt; if (this.sh <= 0 || this.shT > 0.09) { if (this.sh <= 0) this.sh = 0; this._shadows(); } }

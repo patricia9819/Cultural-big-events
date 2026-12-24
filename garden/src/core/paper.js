@@ -27,13 +27,13 @@ export const U = {
   uLP: { value: Array.from({ length: NL }, () => new THREE.Vector4(0, 0, 0, 1)) },
   uLC: { value: Array.from({ length: NL }, () => v3(0, 0, 0)) },
   uLN: { value: 0 },
-  uMist: { value: 0 }, uMistCol: { value: v3(0.95, 0.95, 0.97) },
+  uWaterC: { value: new THREE.Vector2(999, 999) }, uMist: { value: 0 }, uMistCol: { value: v3(0.95, 0.95, 0.97) },
 };
 
 export const LIGHT_GLSL = /* glsl */`
 uniform float uTime, uSnow, uWet, uGlow, uShadowOn, uMist; uniform int uLN;
 uniform vec3 uSunDir, uSunCol, uSky, uGnd, uFill, uAoCol, uFogCol, uHouseA, uHouseB, uMistCol;
-uniform vec4 uFog, uShadowP, uAoP, uLP[${NL}]; uniform vec3 uLC[${NL}];
+uniform vec2 uWaterC; uniform vec4 uFog, uShadowP, uAoP, uLP[${NL}]; uniform vec3 uLC[${NL}];
 uniform highp sampler2DShadow uShadow, uShadowL; uniform highp sampler2D uShadowD, uAoH; uniform sampler2D uGrain, uBlue; uniform mat4 uShadowM;
 float blue(){ return texelFetch(uBlue, ivec2(gl_FragCoord.xy) & 63, 0).r; }
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -60,6 +60,7 @@ vec2 skyAO(vec3 w, vec3 n){
   float tx = uAoP.z / 1024., o = 0.;
   const vec4 R = vec4(.1, .28, .75, 1.8); const vec4 Wt = vec4(.26, .26, .24, .2);
   for (int i = 0; i < 4; i++) { float r = R[i]; float H = textureLod(uAoH, uv + n.xz * r * .9 / uAoP.z, max(0., log2(r / tx))).r; o += clamp((H - w.y - .012) / r, 0., 1.) * Wt[i]; }
+  o *= 1. - .72 * smoothstep(1.32, 1.05, distance(w.xz, uWaterC)) * smoothstep(.45, .6, w.y);
   float H0 = textureLod(uAoH, uv, 2.).r;
   return vec2(1. - o * uAoP.w, smoothstep(.12, .5, H0 - w.y));
 }
@@ -129,6 +130,9 @@ void paperPattern(int id, vec2 q, inout float h, inout vec3 alb, inout float gl,
     float k = smoothstep(1.2, .5, fw); if (best < 0.) alb *= mix(.9, .6, k); else { alb *= mix(.9, (.74 + .42 * best) * (.82 + .18 * smoothstep(0., .12, ed)) * (.88 + .2 * lt), k); alb = mix(alb, alb * 1.2 + .015, smoothstep(.035, .0, mid) * .6 * k); h += (ed * .02 + best * .004) * v * k; }
   } else if (id == 16) { // 斑點喉部
     vec2 c = vec2(v * 3.6, t * 7.); vec2 i = floor(c); vec2 f = fract(c) - .5; float r = hash12(i + 2.3); float d = length(f - (r - .5) * .4); float k = smoothstep(.3, .22, d) * step(.4, r) * smoothstep(.15, .35, t); alb = mix(alb, vec3(.42, .2, .28), k * .62);
+  } else if (id == 17) { // 泥土：耙過的淺溝、紙漿顆粒與碎屑
+    float R = length(op.xz), fw = fwidth(R) + 1e-5, k1 = smoothstep(.02, .006, fw); float wob = texture2D(uGrain, op.xz * .9).g - .5; float fu = sin((R + wob * .03) * 104.); h += fu * .0011 * k1; alb *= 1. + fu * .055 * k1;
+    for (int j = 0; j < 2; j++) { float sz = j == 0 ? .031 : .0125; vec2 c = op.xz / sz + float(j) * 13.7, i = floor(c), f = fract(c) - .5; float r = hash12(i + 4.1), r2 = hash12(i + 19.3); vec2 o = (vec2(r, r2) - .5) * .62; vec2 e = f - o; float an = r2 * 6.283; e = vec2(cos(an) * e.x - sin(an) * e.y, sin(an) * e.x + cos(an) * e.y) * vec2(1., 1.45); float d = length(e), rad = .1 + .17 * r2; float q = smoothstep(1.4, .5, (fw * 2.) / sz) * step(j == 0 ? .5 : .42, r); float m = smoothstep(rad, rad * .55, d) * q; alb = mix(alb, alb * (r2 > .45 ? 1.3 : .68), m * .8); h += m * (j == 0 ? .0024 : .0011); alb *= 1. - smoothstep(rad * 1.7, rad, d) * (1. - m) * .16 * q; }
   }
 }
 `;

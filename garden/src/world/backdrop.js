@@ -21,7 +21,7 @@ function sky() {
 function hill(b, R, base, hf, c0, c1, o = {}) {
   const n = o.n || 200, a0 = -150 * D2R, a1 = 150 * D2R, th = o.th || 0.3, ce = C(o.edge || lighten(C(c1), 0.5)); c0 = C(c0); c1 = C(c1);
   const at = (v) => lerp(a0, a1, v), rowsF = [0, 0.25, 0.55, 0.8, 0.94, 1];
-  b.set({ pat: 0 }, () => { const fr = o.front, FB = [-0.6, -0.2, 0.05, 0.35, 0.8, 1.6]; b.surf(fr ? 9 : 5, n, (u, v, i) => { const a = at(v), h = hf(a), yp = fr ? 2.4 + (fr[1](a) - 2.4) * (R + 3.6) / (fr[0] + 3.6) : base, y = fr ? (i < 6 ? Math.min(h - 0.05, yp + FB[i]) : lerp(Math.min(h - 0.05, yp + 1.6), h, (i - 5) / 4)) : lerp(base, h, rowsF[i]), [x, z] = polar(R, a), sh = fr ? 1 - 0.3 * Math.exp(-Math.max(0, y - yp) / 0.42) : 1; const c = mix(c0, c1, smooth(0, 1, fr ? clamp((y - yp) / Math.max(0.3, h - yp)) : rowsF[i])); return [x, y, z, [c[0] * sh, c[1] * sh, c[2] * sh], v * 2 - 1, u]; }); b.surf(1, n, (u, v) => { const a = at(v), h = hf(a), [x, z] = polar(R + u * th, a); return [x, h, z, ce]; }); });
+  b.set({ pat: 0 }, () => { const fr = o.front, FB = [-0.6, -0.2, 0.05, 0.35, 0.8, 1.6]; b.surf(fr ? 9 : 5, n, (u, v, i) => { const a = at(v), h = hf(a), yp = fr ? 2.4 + (fr[1](a) - 2.4) * (R + 3.6) / (fr[0] + 3.6) : base, y = fr ? (i < 6 ? Math.min(h - 0.05, yp + FB[i]) : lerp(Math.min(h - 0.05, yp + 1.6), h, (i - 5) / 4)) : lerp(base, h, rowsF[i]), [x, z] = polar(R, a), sh = fr ? 1 - (o.shade || 0.42) * Math.exp(-Math.max(0, y - yp) / (o.soft || 0.5)) : 1; const c = mix(c0, c1, smooth(0, 1, fr ? clamp((y - yp) / Math.max(0.3, h - yp)) : rowsF[i])); return [x, y, z, [c[0] * sh, c[1] * sh, c[2] * sh], v * 2 - 1, u]; }); b.surf(1, n, (u, v) => { const a = at(v), h = hf(a), [x, z] = polar(R + u * th, a); return [x, h, z, ce]; }); });
 }
 const sag = (list) => (a) => { let y = 0; for (const [am, f, p] of list) y += am * Math.sin(a * f + p); return y; };
 const place = (b, R, az, y, fn, s = 1) => b.at(M(RY(-az), T(0, y, -R), S(s)), fn);
@@ -80,7 +80,9 @@ export function buildBackdrop(seed = 'far') {
   const r = rng(seed), g = new THREE.Group(), b = new Batch(60000), solo = {};
   const H1 = sag([[0.55, 3.1, 0.4], [0.3, 7.3, 1.2], [0.12, 15, 0.2]]), H2 = sag([[0.9, 2.3, 2.1], [0.42, 5.1, 0.3], [0.16, 12, 2]]), H3 = sag([[1.2, 2.7, 0.9], [0.5, 6.3, 2.2], [0.2, 13, 1]]), H4 = sag([[1.6, 3.3, 2.7], [0.8, 7.9, 0.6], [0.35, 17, 1.5]]);
   const h1 = (a) => 2.0 + H1(a), h2 = (a) => 3.7 + H2(a), h3 = (a) => 5.6 + H3(a), h4 = (a) => 8.2 + H4(a) + 0.5 * Math.abs(Math.sin(a * 11)), L = [[21, h1, '#c3d2ae', '#b1c6a2'], [27.5, h2, '#c3d6c2', '#a9c5b6'], [35, h3, '#d6dfe2', '#b4c8d0'], [43, h4, '#e9e0ea', '#c4c5de']];
-  L.forEach(([R, f, c0, c1], i) => hill(b, R, -0.6, f, c0, c1, { front: i ? [L[i - 1][0], L[i - 1][1]] : null }));
+  // 每座山前面再貼兩層較低的等高線紙片，像層層裁出來的地形
+  const LL = []; L.forEach(([R, f, c0, c1], i) => { for (let k = i ? 2 : 0; k >= 0; k--) { const d = k * (0.62 + i * 0.2), am = 0.1 + i * 0.05; LL.push([R - k * 0.5, k ? (a) => f(a) - d - am * k * (Math.sin(a * (8 + i * 2 + k * 3) + i * 1.7 + k * 2.1) + 0.5 * Math.sin(a * (19 + k * 5) + i)) : f, mix(c0, '#fffaf2', k * 0.1), mix(c1, '#fffaf2', k * 0.17), k]); } });
+  LL.forEach(([R, f, c0, c1, k], j) => hill(b, R, -0.6, f, c0, c1, { front: j ? LL[j - 1] : null, th: k ? 0.1 : 0.3, shade: k === 2 || !j ? 0.44 : 0.3, soft: k === 2 ? 0.55 : 0.26, edge: '#fffdf8' }));
   // 樹
   const put = (R, f, n, types, h0, h1b, cs, skip) => { for (let i = 0; i < n; i++) { const a = r.s(140 * D2R); if (skip && skip(a / D2R)) continue; place(b, R - 0.12, a, f(a) - 0.12, () => cutTree(b, r.pick(types), r.r(h0, h1b), vary(r.pick(cs), r, 0.06), r)); } };
   put(21, h1, 46, ['round', 'round', 'poplar', 'cypress'], 1.1, 2.1, ['#a3bb98', '#b5c79d', '#94b09a', '#e6c3c4', '#d8cbb0']);
@@ -95,7 +97,7 @@ export function buildBackdrop(seed = 'far') {
   // 天空
   const dome = sky(); g.add(dome);
   // 吊線雲
-  const geos = [cloudGeo('c1', 4.4, 1.7), cloudGeo('c2', 3.4, 1.35), cloudGeo('c3', 5.4, 1.9), cloudGeo('c4', 2.6, 1.1)], clouds = [], cm = paperMaterial({ grain: [1.6, 6.5] });
+  const geos = [cloudGeo('c1', 4.4, 1.7), cloudGeo('c2', 3.4, 1.35), cloudGeo('c3', 5.4, 1.9), cloudGeo('c4', 2.6, 1.1)], clouds = [], cm = paperMaterial({ grain: [1.6, 6.5] }); cm.uniforms.uGlow = { value: 0.26 }; // 雲自己的透光量，不跟著燈光變
   for (const [d, y, R, i, s] of [[-53, 8.5, 24, 0, 1], [-13, 10.6, 26, 2, 1.05], [30, 9.6, 24, 1, 0.9], [42, 10.3, 25, 0, 1.1], [62, 8.3, 23, 3, 1.2], [86, 9.9, 25, 2, 0.95], [112, 8.6, 23, 1, 1.1], [-84, 10.2, 25, 1, 1.25], [-106, 8.4, 23, 3, 1.3], [-122, 10.4, 26, 0, 1], [-36, 11.4, 30, 3, 1], [54, 12.0, 31, 1, 0.9], [130, 10.6, 26, 2, 1]]) { const m = mesh(geos[i], cm, { shadow: false, height: false, noCull: false }); const a = d * D2R; m.position.set(Math.sin(a) * R, y, -Math.cos(a) * R); m.rotation.y = -a; m.scale.setScalar(s); m.userData = { a, R, y, ph: r() * 9 }; clouds.push(m); g.add(m); }
   const sun = mesh(sunGeo(), 'std', { shadow: false, height: false }), moon = mesh(moonGeo(), 'std', { shadow: false, height: false }); g.add(sun, moon);
   // 吊線星星
@@ -106,7 +108,7 @@ export function buildBackdrop(seed = 'far') {
   const setA = (m, d, y, R) => { const a = d * D2R; m.position.set(Math.sin(a) * R, y, -Math.cos(a) * R); m.rotation.y = -a; };
   g.userData.update = (t, e) => {
     const u = dome.material.uniforms; u.uTop.value.set(...e.top); u.uMid.value.set(...e.mid); u.uLow.value.set(...e.low); u.uStar.value = e.star; u.uSunC.value.set(...e.sun); u.uSunD.value.set(...e.dir).normalize();
-    { const n = e.nite, w = 1 - 0.24 * smooth(0.5, 1, e.rain), k = lerp(1, 0.4, smooth(0.15, 0.9, n)) * w; cm.uniforms.uTint.value.set(k * lerp(1, 0.92, n), k * lerp(1, 0.94, n), k * lerp(1, 1.18, n)); }
+    { const n = e.nite, w = 1 - 0.24 * smooth(0.5, 1, e.rain); cm.uniforms.uGlow.value = lerp(0.27, 0.62, smooth(0.15, 0.9, n)); const k = lerp(1, 0.62, smooth(0.15, 0.9, n)) * w; cm.uniforms.uTint.value.set(k * lerp(1, 0.92, n), k * lerp(1, 0.94, n), k * lerp(1, 1.18, n)); }
     for (const m of clouds) { const q = m.userData; m.position.y = q.y + Math.sin(t * 0.22 + q.ph) * 0.14; const a = q.a + Math.sin(t * 0.03 + q.ph) * 0.035; m.position.x = Math.sin(a) * q.R; m.position.z = -Math.cos(a) * q.R; m.rotation.z = Math.sin(t * 0.3 + q.ph) * 0.012; }
     const nt = smooth(0.3, 0.8, e.nite), hide = 1 - smooth(0.75, 1, e.cloud) * 0.9; setA(sun, 11.5, lerp(9.0, 20, nt) + (1 - hide) * 7, 21); sun.rotation.z = t * 0.02; sun.visible = sun.position.y < 17; setA(moon, -21, lerp(20, 9.1, nt * hide), 21); moon.visible = moon.position.y < 17; moon.rotation.z = Math.sin(t * 0.25) * 0.04 - 0.12;
     for (const m of stars) { const q = m.userData, k = clamp(e.star * 1.6 - 0.4); m.visible = k > 0.01; m.position.set(Math.sin(q.a) * q.R, q.y + (1 - k) * 7 + Math.sin(t * 0.4 + q.ph) * 0.05, -Math.cos(q.a) * q.R); m.scale.setScalar(q.s); m.rotation.y = -q.a + Math.sin(t * 0.5 + q.ph) * 0.5; }

@@ -3,6 +3,7 @@ import { THREE, Batch, PAT, P, C, W, mix, lighten, darken, vary, TAU, PI, GOLDEN
 import { core, blossomTree, roundTree, cypress, topiary, hedge, bouquet } from './greens.js';
 import { bead } from '../flora/kit.js';
 import { FOUNTAIN } from './ground.js';
+import { U } from '../core/paper.js';
 
 const D2R = PI / 180;
 export const spot = (az, R, y = 0) => M(RY(-az * D2R), T(0, y, -R)); // 面向圓心的位置（本地 +Z 朝向觀賞者）
@@ -167,7 +168,7 @@ export function lampPost(b, H = 1.9) {
 export function buildGarden(seed = 'garden') {
   const r = rng(seed), g = new THREE.Group(), b = new Batch(160000), sc = new Scatter(), far = new Scatter(), fb = new Batch(40000); const lamps = [];
   both(b, sc, spot(-90, 7.78), () => pergola(b, sc, r)); pottery(b, sc, r);
-  both(b, sc, T(...FOUNTAIN), () => { fountain(b, sc, r); balustrade(b, 2.86, -1.22, 1.22, r); for (const a of [-1.22, -0.305, 0.305, 1.22]) both(b, sc, M(T(Math.cos(a) * 2.86, 0.755, Math.sin(a) * 2.86)), () => urn(b, sc, 0.17, 0.3, r, { cols: a < 0 ? ['#f5bfc8', '#fbdfe0', '#fdf4ea'] : ['#cfc0ea', '#e6dcf5', '#fdf6ea'] })); });
+  U.uWaterC.value.set(FOUNTAIN[0], FOUNTAIN[2]); both(b, sc, T(...FOUNTAIN), () => { fountain(b, sc, r); balustrade(b, 2.86, -1.22, 1.22, r); for (const a of [-1.22, -0.305, 0.305, 1.22]) both(b, sc, M(T(Math.cos(a) * 2.86, 0.755, Math.sin(a) * 2.86)), () => urn(b, sc, 0.17, 0.3, r, { cols: a < 0 ? ['#f5bfc8', '#fbdfe0', '#fdf4ea'] : ['#cfc0ea', '#e6dcf5', '#fdf6ea'] })); });
   both(b, sc, spot(113.5, 7.15), () => parterre(b, sc, 2.9, 2.2, r, { center: () => { urn(b, sc, 0.2, 0.36, r, { fill: false }); topiary(b, sc, { type: 'spiral', y: 0.32, H: 1.05, R: 0.26 }, r); } }));
   // 標準型玫瑰、薰衣草帶（花圃後方）
   for (const [d, R, cs] of [[-44, 7.9, ['#f4bcc6', '#fbdcdf', '#fdf2ea']], [44, 7.9, ['#fbdcb4', '#fdf0d6', '#f8cfae']], [-83.5, 9.6, ['#fdf2ea', '#f6cdd3']], [83, 5.6, null]]) if (cs) both(fb, far, spot(d, R), () => { pot(fb, 0.2, 0.3, W.stoneL, { band: '#e2d6c8' }); topiary(fb, far, { type: 'ball', y: 0.26, H: 1.15, tiers: [[0.98, 0.24]] }, r); for (let i = 0; i < 40; i++) { const y = 1 - 1.9 * (i + 0.5) / 40, q = Math.sqrt(1 - y * y), a = i * GOLDEN; far.on('rosette', [Math.cos(a) * q * 0.255, 1.24 + y * 0.255, Math.sin(a) * q * 0.255], [Math.cos(a) * q, y + 0.2, Math.sin(a) * q], 0.055, r.pick(cs), r, 0.15); } });

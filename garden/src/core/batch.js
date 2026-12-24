@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { C, mix, lighten, TAU, PI, clamp, smooth } from './util.js';
 
 // 花紋編號（在著色器裡畫出來的壓紋）
-export const PAT = { none: 0, crepe: 1, vein: 2, para: 3, check: 4, lace: 5, rays: 6, speck: 7, stars: 8, scale: 9, stripe: 10, feather: 11, wood: 12, stone: 13, weave: 14, foliage: 15, spots: 16 };
+export const PAT = { none: 0, crepe: 1, vein: 2, para: 3, check: 4, lace: 5, rays: 6, speck: 7, stars: 8, scale: 9, stripe: 10, feather: 11, wood: 12, stone: 13, weave: 14, foliage: 15, spots: 16, soil: 17 };
 
 class Buf {
   constructor(size, cap) { this.a = new Float32Array(cap * size); this.size = size; this.n = 0; }
