@@ -53,6 +53,7 @@ export class World {
     if (this.sh > 0) { this.shT += dt; this.sh -= dt; if (this.sh <= 0 || this.shT > 0.09) { if (this.sh <= 0) this.sh = 0; this._shadows(); } }
     const d = this.eng.dof; d.focus = this.rig.dof.focus; d.aperture = this.rig.dof.aperture;
   }
+  soil(i, m) { if (i < 32) this.beds.userData.soil(i, m); else this.plants.soil(i, m); }
   render(cam) { this.eng.render(this.scene, cam || this.cam); }
-  demoPlants(mode) { const r = rng('demo' + mode); CELLS.forEach((c, i) => { const sp = mode === 'vol4' ? SPECIES[46 + (i % 14)] : mode === 'vol3' ? SPECIES[33 + (i % 13)] : mode === 'vol2' ? SPECIES[15 + (i % 18)] : SPECIES[Math.floor(r() * 60)]; const st = c.zone === 'nursery' ? 1 : mode === 'mix' ? r.int(0, 4) : 4; this.plants.set(i, { id: sp.id, stage: st, seed: 's' + i, prog: 1 }, false); if (c.zone === 'out') this.beds.userData.soil(i, r()); }); this.plants.flush(); this.plants.update(0.01); }
+  demoPlants(mode) { const r = rng('demo' + mode); CELLS.forEach((c, i) => { const sp = mode === 'vol4' ? SPECIES[46 + (i % 14)] : mode === 'vol3' ? SPECIES[33 + (i % 13)] : mode === 'vol2' ? SPECIES[15 + (i % 18)] : SPECIES[Math.floor(r() * 60)]; const st = c.zone === 'nursery' ? 1 : mode === 'mix' ? r.int(0, 4) : 4; this.plants.set(i, { id: sp.id, stage: st, seed: 's' + i, prog: 1 }, false); this.soil(i, r()); }); this.plants.flush(); this.plants.update(0.01); }
 }

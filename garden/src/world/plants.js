@@ -6,7 +6,8 @@ import { buildPlant, BY_ID } from '../flora/index.js';
 import { Batch } from '../core/batch.js';
 import { clockHands } from '../flora/heads.js';
 import { clamp, lerp, easeOutBack, smooth, TAU } from '../core/util.js';
-import { mat } from './craft.js';
+import { mat, W } from './craft.js';
+import { C } from '../core/util.js';
 import { LAYER } from '../core/engine.js';
 
 export const CELLS = [...OUT_CELLS.map((c) => ({ ...c, zone: 'out', s: 1.2, R: 0.3 })), ...IN_CELLS];
@@ -20,7 +21,14 @@ export class Plants {
   constructor(world) {
     this.world = world; this.g = new THREE.Group(); world.scene.add(this.g); this.cache = new Map(); this.detail = new Float32Array(CELLS.length).fill(0.75); this.queue = [];
     this.slots = CELLS.map((c) => { const g = new THREE.Group(); g.position.set(c.x, c.y, c.z); g.rotation.y = c.rot; this.g.add(g); return { c, g, mesh: null, key: '', cur: null, k: 1, from: 0, prog: 0, old: null, hands: null }; });
+    this._pots();
   }
+  // 花房盆栽的土面：顏色跟著濕度變
+  _pots() {
+    const b = new Batch(300); b.disc(1, 0, '#ffffff', 22, { dome: 0.1 }); this.wet = new Float32Array(IN_CELLS.length).fill(-1); this.pots = new THREE.InstancedMesh(b.geometry(), mat().fine, IN_CELLS.length); const m = new THREE.Matrix4(), K = { table: 0.79, shelf: 0.82, basket: 1.02, nursery: 0.98 };
+    IN_CELLS.forEach((c, i) => { const r = c.R * K[c.zone]; m.makeScale(r, r, r).setPosition(c.x, c.y + 0.004, c.z); this.pots.setMatrixAt(i, m); this.pots.setColorAt(i, new THREE.Color(1, 1, 1)); }); this.pots.frustumCulled = false; this.g.add(this.pots); IN_CELLS.forEach((c, i) => this.soil(i + OUT_CELLS.length, 0.3));
+  }
+  soil(i, m) { const k = i - OUT_CELLS.length; if (k < 0) return; m = clamp(m); if (Math.abs(this.wet[k] - m) < 0.012) return; this.wet[k] = m; const t = smooth(0.05, 0.85, m), a = C(W.soilDry), z = C(W.soilWet); this.pots.setColorAt(k, _c.setRGB(lerp(a[0], z[0], t), lerp(a[1], z[1], t), lerp(a[2], z[2], t))); this.pots.instanceColor.needsUpdate = true; }
   geo(id, st, seed, q) {
     const k = id + st + seed + q; let g = this.cache.get(k); if (g) { this.cache.delete(k); this.cache.set(k, g); return g; }
     g = buildPlant(id, st, seed, q); this.cache.set(k, g); if (this.cache.size > 150) { const used = new Set(this.slots.map((s) => s.mesh && s.mesh.geometry)); for (const [n, x] of this.cache) { if (!used.has(x)) { x.dispose(); this.cache.delete(n); break; } } } return g;
@@ -51,4 +59,4 @@ export class Plants {
   }
   height(i) { const s = this.slots[i]; return s.mesh ? s.mesh.geometry.boundingBox.max.y * s.mesh.scale.x : 0.05; }
 }
-const _r = new THREE.Matrix4(), _s = new THREE.Matrix4();
+const _r = new THREE.Matrix4(), _s = new THREE.Matrix4(), _c = new THREE.Color();
