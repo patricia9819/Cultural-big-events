@@ -1,8 +1,10 @@
-import cv2,numpy as np,json
+import cv2,numpy as np,json,os
 from skimage import measure
-im=cv2.imread('@PHOTOS@/8e399719-image.jpg',0).astype(np.float64)
-im[:,:14]=255;im[:,-14:]=255
-rows=[(130,292,'星期一'),(288,446,'他在想什麼'),(444,600,'人魚漢頓'),(600,752,'啵')]
+# sample pictures of the font : file, black border to ignore, (first row, last row, text)
+# for more characters : type them in the same font, add the screenshot here.  A picture that is not there is skipped, its outlines are kept
+PH='@PHOTOS@/'
+PICS=[('8e399719-image.jpg',14,[(130,292,'星期一'),(288,446,'他在想什麼'),(444,600,'人魚漢頓'),(600,752,'啵')]),
+      ('d51b013e-image.jpg',0,[(150,310,'乖乖上班吧')])]
 # ---- Schneider cubic fitting
 def bez(c,t): t=np.asarray(t)[...,None];return (1-t)**3*c[0]+3*(1-t)**2*t*c[1]+3*(1-t)*t**2*c[2]+t**3*c[3]
 def unit(v): n=np.hypot(*v);return v/n if n>1e-9 else v
@@ -56,40 +58,41 @@ def process(c,step=.25):
         pts.append(J if X is None or np.hypot(*(X-J))>2.2 else X)
     return segs,pts,m
 R=.62 # tiny softening of every corner (source px) so the outline is not razor sharp
-out={};box={}
-for y0,y1,t in rows:
-    r=im[y0:y1];b=(r<128);col=b.any(0);xs=np.where(col)[0];n=len(t);x0,x1=xs[0],xs[-1]+1
-    gaps=[];i=x0
-    while i<x1:
-        if not col[i]:
-            j=i
-            while not col[j]: j+=1
-            gaps.append((i,j));i=j
-        else:i+=1
-    pitch=(x1-x0)/n;cuts=[min(gaps,key=lambda g:abs((g[0]+g[1])/2-(x0+k*pitch))) for k in range(1,n)];bd=[x0-8]+[(a+c)/2 for a,c in cuts]+[x1+8]
-    ADV=np.mean(np.diff([x0-2]+[(a+c)/2 for a,c in cuts]+[x1+2]));ys=np.where(b.any(1))[0];print(t,'pitch %.1f'%ADV,[round(c[1]-c[0]) for c in cuts],'ink h',ys[-1]-ys[0]+1)
-    for k,ch in enumerate(t):
-        a,c=int(np.floor(bd[k])),int(np.ceil(bd[k+1]));g=np.pad(r[:,a:c],4,constant_values=255);U=4;big=cv2.resize(g,None,fx=U,fy=U,interpolation=cv2.INTER_LANCZOS4);big=cv2.GaussianBlur(big,(0,0),1.6)
-        cx=((bd[k]+bd[k+1])/2-a+4);yy=np.where((g<128).any(1))[0];S=1000/131.5;gy=(ys[0]+ys[-1]+1)/2+4
-        T=lambda q:f'{((q[1]+.5)/U-cx)*S:.1f},{((q[0]+.5)/U-gy)*S:.1f}'
-        d=''
-        for cont in measure.find_contours(big,128):
-            if len(cont)<40: continue
-            segs,pts,m=process(cont/1.0,step=.25*U)if False else process(cont/U)
-            Q=lambda q:f'{((q[1]*U+.5)/U-cx)*S:.1f},{((q[0]*U+.5)/U-gy)*S:.1f}'
-            for s in range(m):
-                X=pts[s];sg=segs[s];Y=pts[(s+1)%m]
-                h=sg[0][0];v=unit(h-X);st=X+v*min(R,np.hypot(*(h-X)))
-                if s==0: d+='M'+Q(st)
-                d+='L'+Q(h)
-                for z in sg: d+=f'C{Q(z[1])} {Q(z[2])} {Q(z[3])}'
-                e=sg[-1][3];v=unit(e-Y);en=Y+v*min(R,np.hypot(*(e-Y)));nh=segs[(s+1)%m][0][0];v2=unit(nh-Y);ns=Y+v2*min(R,np.hypot(*(nh-Y)));d+=f'L{Q(en)}Q{Q(Y)} {Q(ns)}'
-            d+='Z'
-        out[ch]=d
+out=json.load(open('glyph/glyphs.json')) if os.path.exists('glyph/glyphs.json') else {}
+for fn,edge,rows in PICS:
+    im=cv2.imread(PH+fn,0)
+    if im is None:print('no picture',fn,': its characters stay as they are');continue
+    im=im.astype(np.float64)
+    if edge:im[:,:edge]=255;im[:,-edge:]=255
+    for y0,y1,t in rows:
+        r=im[y0:y1];b=(r<128);col=b.any(0);xs=np.where(col)[0];n=len(t);x0,x1=xs[0],xs[-1]+1
+        gaps=[];i=x0
+        while i<x1:
+            if not col[i]:
+                j=i
+                while not col[j]: j+=1
+                gaps.append((i,j));i=j
+            else:i+=1
+        pitch=(x1-x0)/n;cuts=[min(gaps,key=lambda g:abs((g[0]+g[1])/2-(x0+k*pitch))) for k in range(1,n)];bd=[x0-8]+[(a+c)/2 for a,c in cuts]+[x1+8]
+        ADV=np.mean(np.diff([x0-2]+[(a+c)/2 for a,c in cuts]+[x1+2]));ys=np.where(b.any(1))[0];print(t,'pitch %.1f'%ADV,[round(c[1]-c[0]) for c in cuts],'ink h',ys[-1]-ys[0]+1)
+        for k,ch in enumerate(t):
+            a,c=int(np.floor(bd[k])),int(np.ceil(bd[k+1]));g=np.pad(r[:,a:c],4,constant_values=255);U=4;big=cv2.resize(g,None,fx=U,fy=U,interpolation=cv2.INTER_LANCZOS4);big=cv2.GaussianBlur(big,(0,0),1.6)
+            cx=((bd[k]+bd[k+1])/2-a+4);yy=np.where((g<128).any(1))[0];S=1000/131.5;gy=(ys[0]+ys[-1]+1)/2+4
+            T=lambda q:f'{((q[1]+.5)/U-cx)*S:.1f},{((q[0]+.5)/U-gy)*S:.1f}'
+            d=''
+            for cont in measure.find_contours(big,128):
+                if len(cont)<40: continue
+                segs,pts,m=process(cont/1.0,step=.25*U)if False else process(cont/U)
+                Q=lambda q:f'{((q[1]*U+.5)/U-cx)*S:.1f},{((q[0]*U+.5)/U-gy)*S:.1f}'
+                for s in range(m):
+                    X=pts[s];sg=segs[s];Y=pts[(s+1)%m]
+                    h=sg[0][0];v=unit(h-X);st=X+v*min(R,np.hypot(*(h-X)))
+                    if s==0: d+='M'+Q(st)
+                    d+='L'+Q(h)
+                    for z in sg: d+=f'C{Q(z[1])} {Q(z[2])} {Q(z[3])}'
+                    e=sg[-1][3];v=unit(e-Y);en=Y+v*min(R,np.hypot(*(e-Y)));nh=segs[(s+1)%m][0][0];v2=unit(nh-Y);ns=Y+v2*min(R,np.hypot(*(nh-Y)));d+=f'L{Q(en)}Q{Q(Y)} {Q(ns)}'
+                d+='Z'
+            out[ch]=d
 json.dump(out,open('glyph/glyphs.json','w'),ensure_ascii=False);print({k:len(v) for k,v in out.items()})
 svg=lambda t,x,y,s:''.join(f'<path transform="translate({x+i*s} {y}) scale({s/1000})" d="{out[c]}" fill-rule="evenodd"/>' for i,c in enumerate(t))
-open('glyph/t.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1240"><rect width="100%" height="100%" fill="#fff"/>{svg("星期一啵",240,210,400)}{svg("他在想什麼",200,620,376)}{svg("人魚漢頓",240,1030,400)}</svg>')
-# fidelity sheet at source scale
-P=131.5
-def line(t,y):
-    r=[q for q in rows if q[2]==t][0];b=(im[r[0]:r[1]]<128);xs=np.where(b.any(0))[0];ys=np.where(b.any(1))[0];return (xs[0]+xs[-1]+1)/2,r[0]+(ys[0]+ys[-1]+1)/2
+open('glyph/t.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1660"><rect width="100%" height="100%" fill="#fff"/>{svg("星期一啵",240,210,400)}{svg("他在想什麼",200,620,376)}{svg("人魚漢頓",240,1030,400)}{svg("乖乖上班吧",200,1440,376)}</svg>')

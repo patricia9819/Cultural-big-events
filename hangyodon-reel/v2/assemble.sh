@@ -1,7 +1,7 @@
 #!/bin/bash
 # frames + sound -> mp4, through the Remotion project in work/hy2.   Every segment is kept as a part: only the ones whose frames changed are made again.
 # usage: ./assemble.sh [out.mp4]      env: MB=90 size of the delivered file in megabytes, JOBS=2
-set -e; cd "$(dirname "$0")"; V=$PWD; W=$(cd ../work && pwd); OUT=${1:-$(cd .. && pwd)/hangyodon_他在想什麼_reels.mp4}; F2="$W/final2"; MB=${MB:-90}
+set -e; cd "$(dirname "$0")"; V=$PWD; W=$(cd ../work && pwd); OUT=${1:-$(cd .. && pwd)/hangyodon_乖乖上班吧_reels.mp4}; F2="$W/final2"; MB=${MB:-90}
 CH=${CHROME:-/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell}
 [ -s mus/mix.wav ] && cp mus/mix.wav "$W/hy2/public/mix.wav"
 cd "$W/hy2"; rm -rf "$F2/bundle"; mkdir -p "$F2/parts"; npx remotion bundle src/index.ts --out-dir="$F2/bundle" --log=error

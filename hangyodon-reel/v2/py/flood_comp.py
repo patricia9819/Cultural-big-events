@@ -107,9 +107,14 @@ def watery(im,m,tint='#7fdcec',k=1.,th=.42,flow=None):
     o=im.copy();o[s]=im[s]*(1-a[...,None])+c*a[...,None];return o
 # ---- the word 'pop' as a balloon letter
 _gl={}
+SPEC=(.86,.13)
 def balloon(ch,size,col='#ee6a5f'):
+    """a puffy vinyl letter with a white border.  modelled at four times the size, so that the rim and the shine stay smooth"""
     if (ch,size) not in _gl:
-        m=glyph.mask(ch,size,pad=.16);n=m.shape[0];b=(m>.5).astype(np.uint8);d=cv2.distanceTransform(b,cv2.DIST_L2,5);Rr=size*.052;q=np.clip(d/Rr,0,1);hgt=np.sqrt(np.clip(1-(1-q)**2,0,1))*Rr;hgt=cv2.GaussianBlur(hgt,(0,0),size*.010);gx=cv2.Sobel(hgt,cv2.CV_32F,1,0,ksize=3)/8;gy=cv2.Sobel(hgt,cv2.CV_32F,0,1,ksize=3)/8;nz=1/np.sqrt(1+gx*gx+gy*gy);nx,ny=-gx*nz,-gy*nz;df=np.clip(nx*-.35+ny*-.62+nz*.70,0,1);sp=np.clip((nx*-.42+ny*-.66+nz*.62-.94)/.055,0,1);c=hx(col)*(.62+.50*df)[...,None]+np.array([.30,.10,.08],np.float32)*np.clip(ny,0,1)[...,None]*.6+sp[...,None]*.85;o=np.clip(cv2.GaussianBlur((cv2.distanceTransform(1-b,cv2.DIST_L2,5)<size*.036).astype(np.float32),(0,0),1.0),0,1);al=np.maximum(m,o);cc=np.array([1.,.995,.97],np.float32)*(1-m[...,None])+c*m[...,None];_gl[(ch,size)]=np.dstack([cc.clip(0,1)*al[...,None],al]).astype(np.float32)
+        S=size*4;m=glyph.mask(ch,S,pad=.16,ss=2);b=(m>.5).astype(np.uint8);d=cv2.distanceTransform(b,cv2.DIST_L2,cv2.DIST_MASK_PRECISE);Rr=S*.052;q=np.clip(d/Rr,0,1);hgt=G(np.sqrt(np.clip(1-(1-q)**2,0,1))*Rr,S*.010);gx=cv2.Sobel(hgt,cv2.CV_32F,1,0,ksize=3)/8;gy=cv2.Sobel(hgt,cv2.CV_32F,0,1,ksize=3)/8;nz=1/np.sqrt(1+gx*gx+gy*gy);nx,ny=-gx*nz,-gy*nz
+        df=np.clip(nx*-.35+ny*-.62+nz*.70,0,1);sp=np.clip((nx*-.42+ny*-.66+nz*.62-SPEC[0])/SPEC[1],0,1);sp=G(sp*sp*(3-2*sp),S*.004)*np.clip(d/(S*.010)-.6,0,1)
+        c=hx(col)*(.62+.50*df)[...,None]+np.array([.30,.10,.08],np.float32)*np.clip(ny,0,1)[...,None]*.6+sp[...,None]*.85;o=np.clip(S*.036-cv2.distanceTransform(1-b,cv2.DIST_L2,cv2.DIST_MASK_PRECISE)+.5,0,1);al=np.maximum(m,o);cc=np.array([1.,.995,.97],np.float32)*(1-m[...,None])+c*m[...,None]
+        n=int(size*1.32);_gl[(ch,size)]=cv2.resize(np.dstack([cc.clip(0,1)*al[...,None],al]).astype(np.float32),(n,n),interpolation=cv2.INTER_AREA)
     return _gl[(ch,size)]
 def cast_shadow(im,cv,dx,dy,s,k):
     a=cv2.warpAffine(cv[...,3],np.float32([[1,0,dx*O.K],[0,1,dy*O.K]]),(O.W,O.H));return im*(1-(G(a,s)*k)[...,None])
