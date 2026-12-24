@@ -113,7 +113,7 @@ class App {
   _title() { const n = this.news, th = this.game.thirsty(); this.claude.badge(this.opt.badge && this.win.document.hidden ? n : 0); this.win.document.title = this.opt.badge && this.win.document.hidden && n ? `（${n} 個好消息）紙雕小花園` : this.opt.badge && this.win.document.hidden && th ? '（花口渴了）紙雕小花園' : '紙雕小花園'; }
 
   // ---- 存檔 ----
-  save() { const g = this.game; g.s.tips.fresh = [...this.fresh]; this.saveT = performance.now(); this.savedAt = g.s.at = Date.now(); g.s.sid = this.sid ||= Math.random().toString(36).slice(2); g.dirty = false; const ok = store.set(this.demo ? KEY_DEMO : KEY, g.json()); if (!ok && !this.noStore) { this.noStore = true; this.ui.toast('help', '這個視窗不能自動存檔，記得到設定裡備份', 6000); } if (!this.demo) this.claude.later(this.win.document.hidden ? 0 : undefined); }
+  save() { const g = this.game; g.s.tips.fresh = [...this.fresh]; this.saveT = performance.now(); this.savedAt = g.s.at = Date.now(); g.s.sid = this.sid ||= Math.random().toString(36).slice(2); g.dirty = false; const ok = store.set(this.demo ? KEY_DEMO : KEY, g.json()); if (!ok && !this.noStore) { this.noStore = true; setTimeout(() => { if (!this.claude.ready) this.ui.toast('help', '這個視窗不能自動存檔，記得到設定裡備份', 6000); }, this.claude.here ? 9000 : 0); } if (!this.demo) this.claude.later(this.win.document.hidden ? 0 : undefined); }
   // 給雲端同步用：最後一次親手照料的時間、自己的存檔、換成雲端上比較新的那份
   get act() { return (this.demo ? 0 : this.game.s.act) || 0; }
   mine() { return this.demo ? null : this.game.json(); }
