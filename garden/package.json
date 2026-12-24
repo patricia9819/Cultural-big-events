@@ -1,0 +1,15 @@
+{
+  "name": "paper-garden",
+  "version": "1.0.0",
+  "private": true,
+  "description": "紙雕小花園：放置型療癒小遊戲",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "watch": "node tools/build.mjs --watch",
+    "test": "node --test tools/test/"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2",
+    "three": "0.170.0"
+  }
+}
