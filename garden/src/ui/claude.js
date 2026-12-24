@@ -20,14 +20,17 @@ export class Claude {
     if (act > Math.max(this.seen, first ? this.base : this.app.act)) { this.seen = act; this.app.adopt(d.save); } else { this.seen = Math.max(this.seen, act); if (first) this.later(1500); }
     if (first) this.app.ui.drawSet();
   }
-  // 照料完等一小段時間再送出，連續動作只送一次；切走視窗時立刻送
-  later(ms = 6000) { if (!this.ready || !this.doc || this.app.act <= this.seen) return; clearTimeout(this.t); this.t = setTimeout(() => this._push(), ms); }
+  // 照料完等一小段時間再送出，連續動作合成一次；切走視窗時立刻送。已經排好的時間只會提前，不會一直往後延；服務忙的時候先等等（hold）
+  later(ms = 6000) {
+    if (!this.ready || !this.doc || this.app.act <= this.seen) return; const now = Date.now(), at = Math.max(now + ms, this.hold || 0); if (this.t && at >= this.due) return;
+    clearTimeout(this.t); this.due = at; this.t = setTimeout(() => { this.t = 0; this._push(); }, at - now);
+  }
   async _push() {
     if (this.busy || !this.doc || this.app.act <= this.seen) return; this.busy = true; let again = 0; try {
       const s = await this.doc.get(), d = s.exists ? s.data() : null; if (s.metadata.fromCache) again = 30000;
       else if (d && d.act > this.seen) { this.seen = d.act; this.app.adopt(d.save); } // 送出前先看一眼：別的裝置剛照顧過，就用那一份
       else { const act = this.app.act, save = this.app.mine(); if (save) { await this.doc.set({ act, save, v: 1 }); this.seen = act; again = 6000; } }
-    } catch (e) { if (e && (e.code === 'unavailable' || e.code === 'resource_exhausted')) again = 60000; else { this.doc = null; this.ready = false; this.app.ui.drawSet(); } }
+    } catch (e) { if (e && (e.code === 'unavailable' || e.code === 'resource_exhausted')) { again = 60000; this.hold = Date.now() + again; } else { this.doc = null; this.ready = false; this.app.ui.drawSet(); } }
     this.busy = false; if (again) this.later(again);
   }
 

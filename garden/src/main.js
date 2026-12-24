@@ -117,7 +117,7 @@ class App {
   // 給雲端同步用：最後一次親手照料的時間、自己的存檔、換成雲端上比較新的那份
   get act() { return (this.demo ? 0 : this.game.s.act) || 0; }
   mine() { return this.demo ? null : this.game.json(); }
-  adopt(raw) { let s = null; try { s = JSON.parse(raw); } catch { return; } if (!s || !Array.isArray(s.cells) || !Array.isArray(s.wet)) return; if (this.demo) { store.set(KEY, raw); return; } this.ui.closePanel(); this._swap(s, Date.now()); this.save(); this.ui.toast('heart', '接上最新的花園進度了'); }
+  adopt(raw) { let s = null; try { s = JSON.parse(raw); } catch { return; } if (!s || !Array.isArray(s.cells) || !Array.isArray(s.wet)) return; if (this.demo) { store.set(KEY, raw); return; } this.ui.closePanel(); this._swap(s, Date.now()); this.save(); if (Date.now() - (this.adoptAt || 0) > 3e5) this.ui.toast('heart', '接上最新的花園進度了'); this.adoptAt = Date.now(); }
   exportSave() { return 'PG1:' + btoa(unescape(encodeURIComponent(this.game.json()))); }
   importSave(t) { try { const s = JSON.parse(decodeURIComponent(escape(atob(t.trim().replace(/^PG1:/, ''))))); if (!s || !Array.isArray(s.cells) || !s.wet) return false; this._swap(s); this.game.did(); this.save(); return true; } catch { return false; } }
   _swap(s, now = this.now()) { this.setMode(null); this.ui.closeTag(); if (this.ui.cardI !== null) this.ui.closeCard(); this.game = new Game(s, now); this.game.tick(now); this.game.drain(); this.fresh = new Set(this.game.s.tips.fresh || []); this.ui.coinsShown = null; this._sync(true); this.ui.draw(); this._detail(this.level); }
