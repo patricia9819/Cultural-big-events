@@ -7,7 +7,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const VERSION = 1;
 
 export function fresh(now, rnd = Math.random) {
-  const s = { v: VERSION, born: now, last: now, coins: 60, seeds: {}, cells: Array(CELL_N).fill(null), wet: Array(CELL_N).fill(0.3), found: {}, got: {}, decor: Array(8).fill(null), own: {}, can: 1, sky: { phase: 'auto', weather: 'auto' }, clim: { light: 'sun', temp: 22, mist: 'moist' }, pods: [], pairs: {}, daily: '', stat: { water: 0, cut: 0, cross: 0, dew: 0, wipe: 0 }, tips: {} };
+  const s = { v: VERSION, born: now, last: now, act: 0, coins: 60, seeds: {}, cells: Array(CELL_N).fill(null), wet: Array(CELL_N).fill(0.3), found: {}, got: {}, decor: Array(8).fill(null), own: {}, can: 1, sky: { phase: 'auto', weather: 'auto' }, clim: { light: 'sun', temp: 22, mist: 'moist' }, pods: [], pairs: {}, daily: '', stat: { water: 0, cut: 0, cross: 0, dew: 0, wipe: 0 }, tips: {} };
   // 開場就有幾株不同階段的花，還有一組正要配種的鄰居
   const P = (i, id, g, m) => { s.cells[i] = { id, g, k: Math.floor(rnd() * 1e6).toString(36), at: now, ...(g >= 1 ? { bl: now, dw: now + 0.02 * HOUR } : {}) }; s.wet[i] = m; s.got[id] = 1; if (g >= 1) s.found[id] = { t: now, n: 1 }; };
   P(17, 'daisy', 1, 0.62); P(18, 'cornflower', 1, 0.5); P(20, 'tulip', 0.8, 0.42); P(23, 'lavender', 0.55, 0.2); P(16, 'pansy', 0.3, 0.6);
@@ -29,11 +29,13 @@ export class Game {
   json() { return JSON.stringify(this.s); }
   emit(type, o = {}) { this.ev.push({ type, ...o }); this.dirty = true; }
   drain() { const e = this.ev; this.ev = []; return e; }
+  // 使用者親手做了一件事（自然生長、每日禮物不算）；雲端同步靠這個時間判斷哪一份比較新
+  did() { this.dirty = true; this.s.act = this.s.last; }
 
   // ---- 天空、造景 ----
   sky(t = this.s.last) { const k = this.s.sky; return { phase: k.phase === 'auto' ? R.autoPhase(t) : k.phase, weather: k.weather === 'auto' ? R.autoWeather(t) : k.weather }; }
-  setSky(o) { Object.assign(this.s.sky, o); this.dirty = true; }
-  setClimate(o) { Object.assign(this.s.clim, o); this.dirty = true; }
+  setSky(o) { Object.assign(this.s.sky, o); this.did(); }
+  setClimate(o) { Object.assign(this.s.clim, o); this.did(); }
   hasDecor(bed, id) { return bed >= 0 && (this.s.decor[bed * 2] === id || this.s.decor[bed * 2 + 1] === id); }
   _deco(bed, k, d = 1) { if (bed < 0) return d; for (const q of [this.s.decor[bed * 2], this.s.decor[bed * 2 + 1]]) if (q && DECOR[q][k]) d *= DECOR[q][k]; return d; }
 
@@ -88,26 +90,26 @@ export class Game {
   }
   thirsty(f = () => true) { let n = 0; this.s.cells.forEach((c, i) => { if (c && this.s.wet[i] <= DRY_LIMIT && f(i)) n++; }); return n; }
   water(i) {
-    const st = this.status(i); if (!st.canWater) return { ok: false, why: 'wet', in: st.wetIn }; const sky = this.sky(), L = R.reach(i, this.s.can).filter((k) => k === i || (this.s.cells[k] && this.s.wet[k] <= WET_LIMIT)), om = []; for (const k of L) { this.s.wet[k] = 1; const c = this.s.cells[k]; if (!c) continue; this.s.stat.water++; c.w = (c.w || 0) + 1; const q = c.g >= 1 ? this.omenInfo(k, sky) : null; if (q && q.holds) { if (!c.oc) om.push({ i: k, ...q }); c.oc = 1; c.om = (c.om || 0) + 1 / 3; } } this.dirty = true; return { ok: true, cells: L, om };
+    const st = this.status(i); if (!st.canWater) return { ok: false, why: 'wet', in: st.wetIn }; const sky = this.sky(), L = R.reach(i, this.s.can).filter((k) => k === i || (this.s.cells[k] && this.s.wet[k] <= WET_LIMIT)), om = []; for (const k of L) { this.s.wet[k] = 1; const c = this.s.cells[k]; if (!c) continue; this.s.stat.water++; c.w = (c.w || 0) + 1; const q = c.g >= 1 ? this.omenInfo(k, sky) : null; if (q && q.holds) { if (!c.oc) om.push({ i: k, ...q }); c.oc = 1; c.om = (c.om || 0) + 1 / 3; } } this.did(); return { ok: true, cells: L, om };
   }
-  wipe(i) { const c = this.s.cells[i]; if (!c || zoneOf(i) === 'out') return { ok: false, why: 'none' }; if (stageOf(c.g) < 1) return { ok: false, why: 'young' }; const st = this.status(i); if (st.wipeIn > 0) return { ok: false, why: 'shiny', in: st.wipeIn }; c.wp = this.s.last; const q = this.climInfo(i); if (q && q.n === 3) { if (c.cid !== q.id) { c.cid = q.id; c.cl = 0; } c.cl += 0.5; } this.s.stat.wipe++; this.dirty = true; return { ok: true }; }
+  wipe(i) { const c = this.s.cells[i]; if (!c || zoneOf(i) === 'out') return { ok: false, why: 'none' }; if (stageOf(c.g) < 1) return { ok: false, why: 'young' }; const st = this.status(i); if (st.wipeIn > 0) return { ok: false, why: 'shiny', in: st.wipeIn }; c.wp = this.s.last; const q = this.climInfo(i); if (q && q.n === 3) { if (c.cid !== q.id) { c.cid = q.id; c.cl = 0; } c.cl += 0.5; } this.s.stat.wipe++; this.did(); return { ok: true }; }
   dewReady(i) { const c = this.s.cells[i]; return !!c && c.g >= 1 && !!c.dw && this.s.last >= c.dw; }
-  dew(i) { if (!this.dewReady(i)) return 0; const c = this.s.cells[i], n = Math.round(R.DEW_COINS[BY_ID[c.id].vol] * this._deco(bedOf(i), 'dew')); c.dw = this.s.last + 2.5 * HOUR; this.s.coins += n; this.s.stat.dew++; this.dirty = true; return n; }
+  dew(i) { if (!this.dewReady(i)) return 0; const c = this.s.cells[i], n = Math.round(R.DEW_COINS[BY_ID[c.id].vol] * this._deco(bedOf(i), 'dew')); c.dw = this.s.last + 2.5 * HOUR; this.s.coins += n; this.s.stat.dew++; this.did(); return n; }
   cut(i) {
-    const c = this.s.cells[i]; if (!c || c.g < 1) return null; const sp = BY_ID[c.id]; let n = 1; if (this.rnd() < 0.3 + (this._deco(bedOf(i), 'luck', 1) !== 1 ? 0.35 : 0)) n = 2; const coins = R.CUT_COINS[sp.vol] + (sp.vol === 1 ? Math.round((sp.price - 8) / 3) : 0) + (this.dewReady(i) ? this.dew(i) : 0); this.s.coins += coins; this.give(c.id, n); c.g = 0.5; delete c.bl; delete c.dw; delete c.om; delete c.oc; delete c.cl; delete c.cid; this.s.stat.cut++; this.dirty = true; return { id: c.id, coins, seeds: n };
+    const c = this.s.cells[i]; if (!c || c.g < 1) return null; const sp = BY_ID[c.id]; let n = 1; if (this.rnd() < 0.3 + (this._deco(bedOf(i), 'luck', 1) !== 1 ? 0.35 : 0)) n = 2; const coins = R.CUT_COINS[sp.vol] + (sp.vol === 1 ? Math.round((sp.price - 8) / 3) : 0) + (this.dewReady(i) ? this.dew(i) : 0); this.s.coins += coins; this.give(c.id, n); c.g = 0.5; delete c.bl; delete c.dw; delete c.om; delete c.oc; delete c.cl; delete c.cid; this.s.stat.cut++; this.did(); return { id: c.id, coins, seeds: n };
   }
-  pick(key) { const p = this.s.pods.find((q) => q.key === key); if (!p) return null; this.s.pods = this.s.pods.filter((q) => q !== p); const first = !this.s.got[p.id]; this.give(p.id, 1); this.s.stat.cross++; if (!p.comp) this.s.pairs[key] = { n: 0, at: this.s.last + 3 * HOUR, cd: this.s.last + 3 * HOUR }; this.dirty = true; return { id: p.id, first }; }
+  pick(key) { const p = this.s.pods.find((q) => q.key === key); if (!p) return null; this.s.pods = this.s.pods.filter((q) => q !== p); const first = !this.s.got[p.id]; this.give(p.id, 1); this.s.stat.cross++; if (!p.comp) this.s.pairs[key] = { n: 0, at: this.s.last + 3 * HOUR, cd: this.s.last + 3 * HOUR }; this.did(); return { id: p.id, first }; }
   give(id, n = 1) { this.s.seeds[id] = (this.s.seeds[id] || 0) + n; this.s.got[id] = 1; }
-  plant(i, id) { if (this.s.cells[i] || !(this.s.seeds[id] > 0)) return false; this.s.seeds[id]--; if (!this.s.seeds[id]) delete this.s.seeds[id]; this.s.cells[i] = { id, g: 0, k: Math.floor(this.rnd() * 1e9).toString(36), at: this.s.last }; this.dirty = true; return true; }
-  move(i, j) { const c = this.s.cells[i]; if (!c || this.s.cells[j] || i === j) return false; this.s.cells[j] = c; this.s.cells[i] = null; delete c.om; delete c.oc; if (zoneOf(j) === 'out') { delete c.cl; delete c.cid; } this.s.wet[j] = Math.max(this.s.wet[j], Math.min(0.5, this.s.wet[i])); this.dirty = true; return true; }
-  remove(i) { if (!this.s.cells[i]) return false; this.s.cells[i] = null; this.dirty = true; return true; }
+  plant(i, id) { if (this.s.cells[i] || !(this.s.seeds[id] > 0)) return false; this.s.seeds[id]--; if (!this.s.seeds[id]) delete this.s.seeds[id]; this.s.cells[i] = { id, g: 0, k: Math.floor(this.rnd() * 1e9).toString(36), at: this.s.last }; this.did(); return true; }
+  move(i, j) { const c = this.s.cells[i]; if (!c || this.s.cells[j] || i === j) return false; this.s.cells[j] = c; this.s.cells[i] = null; delete c.om; delete c.oc; if (zoneOf(j) === 'out') { delete c.cl; delete c.cid; } this.s.wet[j] = Math.max(this.s.wet[j], Math.min(0.5, this.s.wet[i])); this.did(); return true; }
+  remove(i) { if (!this.s.cells[i]) return false; this.s.cells[i] = null; this.did(); return true; }
 
   // ---- 店舖 ----
-  buySeed(id, n = 1) { const sp = BY_ID[id]; if (!sp || sp.vol !== 1 || this.s.coins < sp.price * n) return false; this.s.coins -= sp.price * n; this.give(id, n); this.dirty = true; return true; }
-  buyDecor(id) { const d = DECOR[id]; if (!d || this.s.own[id] !== undefined || this.s.decor.includes(id) || this.s.coins < d.price) return false; this.s.coins -= d.price; this.s.own[id] = 1; this.dirty = true; return true; }
-  placeDecor(spot, id) { if (!(this.s.own[id] !== undefined)) return false; const old = this.s.decor.indexOf(id), there = this.s.decor[spot]; if (old >= 0) this.s.decor[old] = there && there !== id ? there : null; this.s.decor[spot] = id; this.dirty = true; return true; }
-  storeDecor(spot) { const id = this.s.decor[spot]; if (!id) return null; this.s.decor[spot] = null; this.dirty = true; return id; }
-  buyCan() { const n = R.CAN[this.s.can + 1]; if (!n || this.s.coins < n.price) return false; this.s.coins -= n.price; this.s.can++; this.dirty = true; return true; }
+  buySeed(id, n = 1) { const sp = BY_ID[id]; if (!sp || sp.vol !== 1 || this.s.coins < sp.price * n) return false; this.s.coins -= sp.price * n; this.give(id, n); this.did(); return true; }
+  buyDecor(id) { const d = DECOR[id]; if (!d || this.s.own[id] !== undefined || this.s.decor.includes(id) || this.s.coins < d.price) return false; this.s.coins -= d.price; this.s.own[id] = 1; this.did(); return true; }
+  placeDecor(spot, id) { if (!(this.s.own[id] !== undefined)) return false; const old = this.s.decor.indexOf(id), there = this.s.decor[spot]; if (old >= 0) this.s.decor[old] = there && there !== id ? there : null; this.s.decor[spot] = id; this.did(); return true; }
+  storeDecor(spot) { const id = this.s.decor[spot]; if (!id) return null; this.s.decor[spot] = null; this.did(); return id; }
+  buyCan() { const n = R.CAN[this.s.can + 1]; if (!n || this.s.coins < n.price) return false; this.s.coins -= n.price; this.s.can++; this.did(); return true; }
   daily(day) { if (this.s.daily === day) return null; const had = this.s.daily; this.s.daily = day; this.dirty = true; if (!had) return null; const L = SPECIES.filter((s) => s.vol === 1), id = L[Math.floor(this.rnd() * L.length)].id; this.s.coins += 15; this.give(id, 1); return { coins: 15, id }; }
   count(vol) { return SPECIES.filter((s) => (!vol || s.vol === vol) && this.s.found[s.id]).length; }
 }

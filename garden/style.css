@@ -139,3 +139,5 @@ html, body { height: 100%; margin: 0; background: #efe0d8; overflow: hidden; }
 @media (max-width: 352px) { .tl:has(.back:not(.hide)) + .right .skyb { display: none !important; } }
 .busy .edge, .busy .place, .busy .clim, .busy .dock { opacity: 0; pointer-events: none; transition: opacity .3s; } .dock, .clim { transition: opacity .5s; } .low .place { display: none; } .low .letter { padding: 26px 34px 20px; } .low .letter .corner { display: none; }
 @media (prefers-reduced-motion: reduce) { .app *, .app *::before { animation-duration: .01s !important; transition-duration: .01s !important; } }
+.app.desk.sz-s .right [data-a=pip] { display: grid !important; } @media (max-width: 400px) { .app.desk.sz-s .right [data-a=pip] { display: none !important; } }
+claude-share { margin-top: 10px; --claude-color: #75615c; --claude-background: #fffaf3; --claude-radius: 999px; }

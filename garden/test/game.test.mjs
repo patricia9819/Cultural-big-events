@@ -51,3 +51,7 @@ test('買賣與造景', () => { const g = empty(); assert.equal(g.buySeed('peony
 test('存檔還原後一模一樣；壞掉的存檔會重新開始', () => { const g = new Game(null, T0); g.tick(T0 + 5 * H); const a = g.json(), b = new Game(JSON.parse(a), g.s.last); assert.equal(b.json(), a); assert.ok(new Game({ v: 99 }, T0).isNew); const c = JSON.parse(a); c.cells[0] = { id: '不存在', g: 1 }; delete c.pods; const d = new Game(c, T0); assert.equal(d.s.cells[0], null); assert.deepEqual(d.s.pods, []); d.tick(T0 + 9 * H); });
 test('新花園一開始就看得到一組配種', () => { const g = new Game(null, T0); assert.ok(g.links().some((l) => l[2] && l[3] === 'scabiosa')); assert.equal(g.s.cells.filter(Boolean).length, 18); });
 test('自動天空：各種天氣與時段都會出現', () => { const w = new Set(), p = new Set(); for (let k = 0; k < 2000; k++) { w.add(R.autoWeather(T0 + k * 3 * H)); p.add(R.autoPhase(T0 + k * H)); } assert.equal(w.size, 7); assert.equal(p.size, 4); });
+test('只有親手照料才會更新 act；自然生長與每日禮物不會', () => {
+  const g = new Game(null, T0); assert.equal(g.s.act, 0); g.daily('2026-06-10'); g.tick(T0 + 9 * H); assert.ok(g.daily('2026-06-11')); assert.equal(g.s.act, 0); const i = g.s.cells.findIndex((c, k) => c && k < 32 && g.status(k).canWater); assert.ok(g.water(i).ok); assert.equal(g.s.act, T0 + 9 * H);
+  g.tick(T0 + 10 * H); assert.equal(g.s.act, T0 + 9 * H); g.setSky({ weather: 'rain' }); assert.equal(g.s.act, T0 + 10 * H); const old = JSON.parse(g.json()); delete old.act; assert.equal(new Game(old, T0 + 11 * H).s.act, 0);
+});

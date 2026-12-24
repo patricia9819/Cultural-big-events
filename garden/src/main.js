@@ -14,6 +14,7 @@ import { Game } from './game/game.js';
 import * as R from './game/rules.js';
 import { UI, pic } from './ui/ui.js';
 import { Sound } from './ui/sound.js';
+import { Claude } from './ui/claude.js';
 import { clamp, lerp } from './core/util.js';
 
 const KEY = 'paper-garden-v1', KEY_DEMO = 'paper-garden-demo-v1', KEY_OPT = 'paper-garden-opt-v1', DEMO_SPEED = 240, HOUR = R.HOUR;
@@ -31,7 +32,7 @@ class App {
   constructor(root) {
     this.root = root; this.cv = root.querySelector('canvas'); this.win = window; this.mode = null; this.fresh = new Set(); this.news = 0; this.keys = false;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.opt = { quality: 'auto', calm, badge: true, music: 0.6, amb: 0.6, tier: 'high', ...(store.get(KEY_OPT) || {}) }; this.snd = new Sound({ music: this.opt.music, amb: this.opt.amb });
-    this.tick = this.tick.bind(this); this.lastInput = performance.now(); this.soilK = new Float32Array(CELLS.length).fill(-1); this.dewAt = new Float32Array(CELLS.length).fill(-99);
+    this.tick = this.tick.bind(this); this.lastInput = performance.now(); this.soilK = new Float32Array(CELLS.length).fill(-1); this.dewAt = new Float32Array(CELLS.length).fill(-99); this.claude = new Claude(this);
   }
   get level() { return this.world.rig.tr ? this.world.rig.tr.b : this.world.rig.level; }
   get busy() { return this.world.rig.busy; }
@@ -47,7 +48,7 @@ class App {
     this._load(hot && hot.save); this.ui = new UI(this, this.root); this._resize(); this._sync(false); this.world.rig.jump('garden', 0); this._detail('garden'); await step(0.76, '替花瓣上色'); while (this.world.plants.queue.length) { for (let k = 0; k < 3 && this.world.plants.queue.length; k++) this.world.plants._step(); await step(0.76 + 0.12 * (1 - this.world.plants.queue.length / 52)); }
     await step(0.9, '等陽光進來'); this.world.focusFor('garden'); try { await this.eng.renderer.compileAsync(this.world.scene, this.world.cam); } catch { /* 直接畫也可以 */ } this.world.update(0.016); this.world.render(); await step(1);
     this._input(); this._life(); this.ui.draw(); this.last = performance.now(); this.t0 = this.last; this.win.requestAnimationFrame(this.tick); cover.classList.add('go'); setTimeout(() => cover.remove(), 1300); setTimeout(() => this._greet(), 900);
-    try { window.claude?.hot?.snapshot?.(() => ({ save: this.game.json() })); } catch { /* 不在那個環境裡 */ }
+    try { window.claude?.hot?.snapshot?.(() => (this.demo ? {} : { save: this.game.json() })); } catch { /* 不在那個環境裡 */ } this.claude.start();
   }
   _load(raw) {
     let s = null; try { s = raw ? JSON.parse(raw) : store.get(KEY); } catch { s = null; } const now = Date.now(); this.game = new Game(s, now); this.demo = null; this.savedAt = s && s.at ? s.at : 0; this.fresh = new Set(this.game.s.tips.fresh || []); const from = this.game.s.last; this.awayMs = now - from; this.game.tick(now); this.awayEv = this.game.drain(); if (this.game.isNew) { this.awayMs = 0; this.awayEv = []; }
@@ -109,14 +110,18 @@ class App {
       if (e.type === 'pod') { this.ui.toast('pod', e.comp ? `花叢旁冒出了${BY_ID[e.id].zh}的種子莢` : `${R.BED_NAME[e.a >> 3]}結出了新的種子莢`); this.snd.sfx('pod'); } if (e.type === 'nursery') this.ui.toast(pic(e.id), `育苗箱的${BY_ID[e.id].zh}長好了，可以移植了`); if (['bloom', 'omen', 'mutate', 'pod'].includes(e.type) && this.win.document.hidden) this.news++;
     } if (big.length || E.some((e) => e.type === 'pod')) this.wake(3);
   }
-  _title() { const n = this.news, th = this.game.thirsty(); this.win.document.title = this.opt.badge && this.win.document.hidden && n ? `（${n} 個好消息）紙雕小花園` : this.opt.badge && this.win.document.hidden && th ? '（花口渴了）紙雕小花園' : '紙雕小花園'; }
+  _title() { const n = this.news, th = this.game.thirsty(); this.claude.badge(this.opt.badge && this.win.document.hidden ? n : 0); this.win.document.title = this.opt.badge && this.win.document.hidden && n ? `（${n} 個好消息）紙雕小花園` : this.opt.badge && this.win.document.hidden && th ? '（花口渴了）紙雕小花園' : '紙雕小花園'; }
 
   // ---- 存檔 ----
-  save() { const g = this.game; g.s.tips.fresh = [...this.fresh]; this.saveT = performance.now(); this.savedAt = g.s.at = Date.now(); g.s.sid = this.sid ||= Math.random().toString(36).slice(2); g.dirty = false; const ok = store.set(this.demo ? KEY_DEMO : KEY, g.json()); if (!ok && !this.noStore) { this.noStore = true; this.ui.toast('help', '這個視窗不能自動存檔，記得到設定裡備份', 6000); } }
+  save() { const g = this.game; g.s.tips.fresh = [...this.fresh]; this.saveT = performance.now(); this.savedAt = g.s.at = Date.now(); g.s.sid = this.sid ||= Math.random().toString(36).slice(2); g.dirty = false; const ok = store.set(this.demo ? KEY_DEMO : KEY, g.json()); if (!ok && !this.noStore) { this.noStore = true; this.ui.toast('help', '這個視窗不能自動存檔，記得到設定裡備份', 6000); } if (!this.demo) this.claude.later(this.win.document.hidden ? 0 : undefined); }
+  // 給雲端同步用：最後一次親手照料的時間、自己的存檔、換成雲端上比較新的那份
+  get act() { return (this.demo ? 0 : this.game.s.act) || 0; }
+  mine() { return this.demo ? null : this.game.json(); }
+  adopt(raw) { let s = null; try { s = JSON.parse(raw); } catch { return; } if (!s || !Array.isArray(s.cells) || !Array.isArray(s.wet)) return; if (this.demo) { store.set(KEY, raw); return; } this.ui.closePanel(); this._swap(s, Date.now()); this.save(); this.ui.toast('heart', '接上最新的花園進度了'); }
   exportSave() { return 'PG1:' + btoa(unescape(encodeURIComponent(this.game.json()))); }
-  importSave(t) { try { const s = JSON.parse(decodeURIComponent(escape(atob(t.trim().replace(/^PG1:/, ''))))); if (!s || !Array.isArray(s.cells) || !s.wet) return false; this._swap(s); this.save(); return true; } catch { return false; } }
+  importSave(t) { try { const s = JSON.parse(decodeURIComponent(escape(atob(t.trim().replace(/^PG1:/, ''))))); if (!s || !Array.isArray(s.cells) || !s.wet) return false; this._swap(s); this.game.did(); this.save(); return true; } catch { return false; } }
   _swap(s, now = this.now()) { this.setMode(null); this.ui.closeTag(); if (this.ui.cardI !== null) this.ui.closeCard(); this.game = new Game(s, now); this.game.tick(now); this.game.drain(); this.fresh = new Set(this.game.s.tips.fresh || []); this.ui.coinsShown = null; this._sync(true); this.ui.draw(); this._detail(this.level); }
-  reset() { store.del(this.demo ? KEY_DEMO : KEY); this.ui.nextLetter(); this.ui.closePanel(); this._swap(null); this.game.s.tips.hello = 1; this.save(); this.ui.toast('seed', '新的花園準備好了'); }
+  reset() { store.del(this.demo ? KEY_DEMO : KEY); this.ui.nextLetter(); this.ui.closePanel(); this._swap(null); this.game.s.tips.hello = 1; this.game.did(); this.save(); this.ui.toast('seed', '新的花園準備好了'); }
   // 試玩花園：時間快 240 倍，存檔分開放
   toggleDemo() {
     this.save(); this.ui.closePanel(); if (this.demo) { this.demo = null; this._swap(store.get(KEY), Date.now()); this.ui.toast('back', '回到自己的花園了'); return; } const s = store.get(KEY_DEMO); this.demo = { t0: Date.now(), at: s ? s.last : Date.now() }; this._swap(s); if (!s) { const g = this.game.s; g.coins = 900; g.tips.hello = 1; for (const x of SPECIES) if (x.vol === 1) g.seeds[x.id] = 4; for (const id of ['ranunculus', 'delphinium', 'peony', 'iris', 'anemone', 'bluebell']) g.seeds[id] = 2; }
@@ -203,7 +208,7 @@ class App {
   }
   // 桌面小窗：把整座花園搬到永遠在最上層的小視窗
   async pip() {
-    if (this.pipWin) { this.pipWin.close(); return; } let w; try { w = await window.documentPictureInPicture.requestWindow({ width: 440, height: 330 }); } catch { this.ui.toast('help', '這個瀏覽器沒有同意開小窗'); return; } this.pipWin = w; const d = w.document, base = d.createElement('base'); base.href = document.baseURI; d.head.append(base); for (const l of document.querySelectorAll('link[rel=stylesheet],style')) d.head.append(l.cloneNode(true)); d.documentElement.lang = 'zh-Hant'; d.title = '紙雕小花園'; const home = this.root.parentNode, note = document.createElement('div'); note.className = 'app away'; note.innerHTML = '<div class="cover"><div class="in"><h1>花園在小窗裡</h1><p>關掉小窗，花園就會回到這裡。</p></div></div>';
+    if (this.claude.win) return this.claude.corner(); if (this.claude.install) return this.claude.get(); if (this.pipWin) { this.pipWin.close(); return; } let w; try { w = await window.documentPictureInPicture.requestWindow({ width: 440, height: 330 }); } catch { this.ui.toast('help', '這個瀏覽器沒有同意開小窗'); return; } this.pipWin = w; const d = w.document, base = d.createElement('base'); base.href = document.baseURI; d.head.append(base); for (const l of document.querySelectorAll('link[rel=stylesheet],style')) d.head.append(l.cloneNode(true)); d.documentElement.lang = 'zh-Hant'; d.title = '紙雕小花園'; const home = this.root.parentNode, note = document.createElement('div'); note.className = 'app away'; note.innerHTML = '<div class="cover"><div class="in"><h1>花園在小窗裡</h1><p>關掉小窗，花園就會回到這裡。</p></div></div>';
     window.cancelAnimationFrame(this.raf); this.root.replaceWith(note); d.body.append(this.root); this.win = w; this._bind(w); this._resize(); this.last = performance.now(); this.raf = w.requestAnimationFrame(this.tick); w.addEventListener('pagehide', () => { this.save(); this.win = window; this.pipWin = null; note.replaceWith(this.root); void home; this._resize(); this.last = performance.now(); this.raf = window.requestAnimationFrame(this.tick); this.ui.draw(); }); this.ui.draw();
   }
 }
