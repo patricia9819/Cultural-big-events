@@ -171,7 +171,8 @@ void main(){
   vec2 ao = skyAO(vW, N0); bool ins = inHouse(vW);
   if (uSnow > .001 && !ins) { float s = smoothstep(.3, .72, N0.y + (g1.r - .5) * .55 + (g2.r - .5) * .3) * uSnow * (1. - ao.y * .85); alb = mix(alb, vec3(.93, .94, .97), s); foil *= 1. - s; tr *= 1. - s * .6; }
   if (uWet > .001 && !ins) alb *= 1. - uWet * .16 * smoothstep(0., .8, N0.y) * (1. - ao.y);
-  float ndl = dot(N, uSunDir), sh = sunShadow(vW, N0);
+  float ndl = dot(N, uSunDir), sh = sunShadow(vW, N0); { vec2 qd = step(.5, fract(gl_FragCoord.xy * .5)) * 2. - 1.; sh -= .5 * qd.x * dFdx(sh); sh = clamp(sh - .5 * qd.y * dFdy(sh), 0., 1.); } // 四格平均，去掉半影的顆粒
+ 
   float dif = max(ndl, 0.) * .86 + smoothstep(-.35, 1., ndl) * .14;
   vec3 aoC = mix(uAoCol, vec3(1.), ao.x);
   vec3 sat = alb / max(max(alb.r, max(alb.g, alb.b)), .05); // 透光時顏色較飽和

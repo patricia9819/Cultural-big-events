@@ -16,7 +16,7 @@ export const PHASES = ['dawn', 'day', 'dusk', 'night'], WEATHERS = ['sunny', 'cl
 const mul = (a, k) => a.map((x, i) => x * (Array.isArray(k) ? k[i] : k)), mx = (a, b, t) => a.map((x, i) => lerp(x, b[i], t)), grey = (a, t) => { const l = a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11; return a.map((x) => lerp(x, l, t)); };
 // 天氣把時段的光再調整一次
 function weather(p, w) {
-  const o = { ...p, wet: 0, snow: 0, rain: 0, snowfall: 0, petals: 0, bow: 0, wind: 1, cloud: 0.35, shOn: 1 }, night = p.star > 0.5, L = (k) => (night ? 1 - (1 - k) * 0.6 : k);
+  const o = { ...p, nite: p.star, wet: 0, snow: 0, rain: 0, snowfall: 0, petals: 0, bow: 0, wind: 1, cloud: 0.35, shOn: 1 }, night = p.star > 0.5, L = (k) => (night ? 1 - (1 - k) * 0.6 : k);
   if (w === 'sunny') { o.petals = 0.25; }
   if (w === 'cloudy') { o.sun = mul(grey(p.sun, 0.4), L(0.5)); o.sky = mul(p.sky, 1.16); o.gnd = mul(p.gnd, 1.05); for (const k of ['top', 'mid', 'low', 'fog']) o[k] = mx(grey(p[k], 0.42), night ? [0.13, 0.13, 0.2] : [0.76, 0.77, 0.8], 0.22); o.cloud = 1; o.dens = p.dens * 1.2; o.sat = p.sat * 0.96; o.shOn = 0.75; o.star = p.star * 0.3; }
   if (w === 'rain') { o.sun = mul(grey(p.sun, 0.55), L(0.28)); o.sky = mul(mx(p.sky, [p.sky[2] * 0.86, p.sky[2] * 0.94, p.sky[2]], 0.4), 1.1); for (const k of ['top', 'mid', 'low', 'fog']) o[k] = mul(mx(grey(p[k], 0.5), night ? [0.1, 0.11, 0.18] : [0.56, 0.62, 0.68], 0.4), 0.9); o.cloud = 1; o.dens = p.dens * 1.65; o.gfd = 0.006; o.wet = 1; o.rain = 1; o.wind = 1.3; o.sat = p.sat * 0.97; o.lamp = Math.max(p.lamp, 0.55); o.glow = Math.max(p.glow, 0.45); o.star = 0; }
