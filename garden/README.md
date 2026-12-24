@@ -69,11 +69,13 @@ npm run guide   # 重新產生 FLOWERS.md
 | `src/flora/` | 60 種花的資料與模型，`vol1`～`vol4` 對應四輯 |
 | `src/world/` | 花園、花圃、花房、背景、天氣日夜、鏡頭、特效、點選判斷 |
 | `src/game/` | 遊戲規則與時間推進，不碰畫面，可以單獨測試 |
-| `src/ui/` | 介面、圖示、聲音（全部即時合成，沒有音檔）；`claude.js` 是在 Claude 裡打開時才有的同步與桌面程式功能 |
+| `src/ui/` | 介面、圖示、聲音（配樂是音檔，提示音是樂器取樣，環境音即時合成）；`claude.js` 是在 Claude 裡打開時才有的同步與桌面程式功能 |
 | `tools/dev/` | 開發用的場景檢視與縮圖產生 |
 
 改了介面文字之後，要用 `tools/fonts.py` 重新產生字型子集，新的字才會用同一套字型顯示。
 
 ## 授權
 
-3D 繪圖使用 [three.js](https://threejs.org/)（MIT）。字型授權見 `fonts/LICENSE.txt`（SIL OFL 1.1）。花的模型、圖示和聲音都由程式產生。
+3D 繪圖使用 [three.js](https://threejs.org/)（MIT）。字型授權見 `fonts/LICENSE.txt`（SIL OFL 1.1）。花的模型和圖示都由程式產生。
+
+配樂〈花園的早晨〉是原創曲子，用真實樂器的取樣演奏：[Salamander Grand Piano V3](https://github.com/sfzinstruments/SalamanderGrandPiano)（Alexander Holm，[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)）和 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)（Versilian Studios，CC0）。作曲與演奏的程式在 `tools/music/`。

@@ -1,2 +1,5 @@
 node_modules/
 .dev/
+tools/music/out/
+tools/music/scan.json
+tools/music/tune.json

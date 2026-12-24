@@ -31,7 +31,7 @@ const ORDER = ['low', 'mid', 'high'];
 class App {
   constructor(root) {
     this.root = root; this.cv = root.querySelector('canvas'); this.win = window; this.mode = null; this.fresh = new Set(); this.news = 0; this.keys = false;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.opt = { quality: 'auto', calm, badge: true, music: 0.6, amb: 0.6, tier: 'high', ...(store.get(KEY_OPT) || {}) }; this.snd = new Sound({ music: this.opt.music, amb: this.opt.amb });
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.opt = { quality: 'auto', calm, badge: true, music: 0.6, amb: 0.6, tier: 'high', ...(store.get(KEY_OPT) || {}) }; this.snd = new Sound({ music: this.opt.music, amb: this.opt.amb }); this.snd.onremote = () => this.toggleSound();
     this.tick = this.tick.bind(this); this.lastInput = performance.now(); this.soilK = new Float32Array(CELLS.length).fill(-1); this.dewAt = new Float32Array(CELLS.length).fill(-99); this.claude = new Claude(this);
   }
   get level() { return this.world.rig.tr ? this.world.rig.tr.b : this.world.rig.level; }
@@ -59,7 +59,7 @@ class App {
     if (this.awayMs > 20 * 60e3) {
       const b = cnt('bloom'), p = cnt('pod').filter((e) => g.s.pods.some((q) => q.id === e.id)), m = [...cnt('omen'), ...cnt('mutate')]; if (b.length) L.push([pic(b[0].id), `${b.length} 朵花盛開了：${list(b.map((e) => e.id))}。`]); if (m.length) L.push([pic(m[0].id), `${list(m.map((e) => e.from))}悄悄變成了${list(m.map((e) => e.id))}。`]); if (p.length) L.push(['pod', `花圃裡結出 ${p.length} 個種子莢，走近看看吧。`]); const th = g.thirsty(); if (th) L.push(['drop', `有 ${th} 株花口渴了，正在休息等你。`]); const s = cnt('stage').length; if (s && L.length < 3) L.push(['leaf', `${s} 株花又長高了一點。`]);
     }
-    if (gift) L.push(['dew', `今天的小禮物：${gift.coins} 枚露水幣，和一顆${zh(gift.id)}的種子。`]); if (L.length && this.awayMs > 20 * 60e3) this.ui.away(this.awayMs, L); else if (gift) this.ui.toast('dew', `今天的小禮物：${gift.coins} 枚露水幣和一顆${zh(gift.id)}種子`); for (const e of E) if (e.type === 'found') this._found(e, E); this.awayEv = []; this.save();
+    if (gift) L.push(['dew', `今天的小禮物：${gift.coins} 枚露水幣，和一顆${zh(gift.id)}的種子。`]); if (L.length && this.awayMs > 20 * 60e3) this.ui.away(this.awayMs, L); else if (gift) this.snd.sfx('daily'), this.ui.toast('dew', `今天的小禮物：${gift.coins} 枚露水幣和一顆${zh(gift.id)}種子`); for (const e of E) if (e.type === 'found') this._found(e, E); this.awayEv = []; this.save();
   }
   _found(e, E) { const src = E.find((q) => q.id === e.id && ['omen', 'mutate', 'bloom'].includes(q.type)), how = src && src.type === 'omen' ? `${BY_ID[src.from].zh}的特殊綻放` : src && src.type === 'mutate' ? '微氣候變異' : '第一次盛開'; this.fresh.add(e.id); this.ui.found(e.id, e.coins, how); }
 

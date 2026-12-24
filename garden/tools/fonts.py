@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""把介面用到的字抽成小字型檔。
+"""把遊戲用到的字從 Huninn（粉圓）抽成一個小字型檔 fonts/huninn.woff2。
 
-先取得開源字型（SIL OFL 1.1），再執行：
-  npm pack @fontsource/lxgw-wenkai-tc @fontsource/noto-serif-tc @fontsource/cormorant-garamond
-  （各自解壓縮到同一個資料夾底下）
+字型是 Google Fonts 上的「Huninn」（SIL OFL 1.1），先取得再執行：
+  npm pack @fontsource/huninn            （解壓縮後會有 package/files）
   pip install fonttools brotli
-  python3 tools/fonts.py <放字型套件的資料夾>
+  python3 tools/fonts.py <package/files 所在的資料夾>
 改了介面文字後要重跑一次，否則新出現的字會用系統字型顯示。
 """
 import glob, os, re, sys, tempfile
@@ -23,9 +22,58 @@ def used():
     return {ord(c) for c in s if ord(c) >= 0x20}
 
 
+# Huninn 沒有收的字：用同一套字型裡別的字的部件拼出來。(左邊取自, 第幾個輪廓, x 範圍), (右邊取自, …)
+COMPOSE = {"耬": (("耕", [0], (55, 420), (44, 388)), ("縷", [0, 2, 3, 4, 5, 6, 7, 10], (351, 946), (374, 950)))}
+
+
+def compose(font, want, find):
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+    done = set()
+    for ch, parts in COMPOSE.items():
+        if ord(ch) not in want or ord(ch) in font.getBestCmap():
+            continue
+        pen = TTGlyphPen(None)
+        for ref, pick, (a0, a1), (b0, b1) in parts:
+            f, name = find(ord(ref))
+            co, ends, flags = f["glyf"][name].getCoordinates(f["glyf"])
+            start = 0
+            for k, e in enumerate(ends):
+                pts = [(round(b0 + (x - a0) * (b1 - b0) / (a1 - a0)), y) for x, y in co[start:e + 1]]
+                fl = flags[start:e + 1]
+                start = e + 1
+                if k not in pick:
+                    continue
+                n = len(pts)
+                on = next(i for i in range(n) if fl[i] & 1)
+                pen.moveTo(pts[on])
+                off = []
+                for j in range(1, n + 1):
+                    q, o = pts[(on + j) % n], fl[(on + j) % n] & 1
+                    if not o:
+                        off.append(q)
+                    elif off:
+                        pen.qCurveTo(*off, q)
+                        off = []
+                    else:
+                        pen.lineTo(q)
+                pen.closePath()
+        name = "uni%04X" % ord(ch)
+        g, order = pen.glyph(), font.getGlyphOrder()
+        font["glyf"][name] = g
+        font.setGlyphOrder([n for n in order if n != name] + [name])
+        font["glyf"].glyphOrder = font.getGlyphOrder()
+        g.recalcBounds(font["glyf"])
+        font["hmtx"][name] = (font["head"].unitsPerEm, g.xMin)
+        for t in font["cmap"].tables:
+            if t.isUnicode():
+                t.cmap[ord(ch)] = name
+        done.add(ord(ch))
+    return done
+
+
 def options():
     o = subset.Options()
-    o.layout_features = ["kern", "mark", "mkmk", "ccmp", "locl", "liga", "lnum", "pnum"]
+    o.layout_features = ["kern", "mark", "mkmk", "ccmp", "locl", "liga"]
     o.hinting = False
     o.notdef_outline = True
     o.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
@@ -33,18 +81,15 @@ def options():
     return o
 
 
-def build(pattern, out, want, keep_layout=False):
-    files, parts, left = sorted(glob.glob(pattern)), [], set(want)
-    tmp = tempfile.mkdtemp()
-    for f in files:
+# Google Fonts 把中文字型切成一百多份，先各自抽字再合併成一個檔
+def build(pattern, out, want):
+    parts, left, tmp = [], set(want), tempfile.mkdtemp()
+    for f in sorted(glob.glob(pattern, recursive=True)):
         font = TTFont(f)
         hit = left & set(font.getBestCmap() or {})
         if not hit:
             continue
-        o = options()
-        if keep_layout:
-            o.drop_tables = [t for t in o.drop_tables if t not in ("GSUB", "GPOS", "GDEF")]
-        s = subset.Subsetter(o)
+        s = subset.Subsetter(options())
         s.populate(unicodes=hit)
         s.subset(font)
         font.flavor = None
@@ -53,16 +98,13 @@ def build(pattern, out, want, keep_layout=False):
         parts.append(p)
         left -= hit
     font = TTFont(parts[0]) if len(parts) == 1 else merge.Merger().merge(parts)
+    whole = [TTFont(f) for f in sorted(glob.glob(pattern, recursive=True))]
+    left -= compose(font, want, lambda c: next((f, f.getBestCmap()[c]) for f in whole if c in f.getBestCmap()))
     font.flavor = "woff2"
     font.save(out)
     miss = "".join(chr(c) for c in sorted(left) if c > 0x7F)
-    print(os.path.basename(out), len(font.getBestCmap()), "字", round(os.path.getsize(out) / 1024), "KB", "缺：" + miss if miss else "")
+    print(os.path.basename(out), len(font.getBestCmap()), "字", round(os.path.getsize(out) / 1024), "KB", "缺：" + miss if miss else "沒有缺字")
 
 
-want = used()
 os.makedirs(ROOT + "/fonts", exist_ok=True)
-build(src + "/*lxgw-wenkai-tc*/package/files/*-400-normal.woff2", ROOT + "/fonts/kai.woff2", want)
-build(src + "/*noto-serif-tc*/package/files/*-600-normal.woff2", ROOT + "/fonts/serif.woff2", want)
-latin = {c for c in want if c < 0x250 or 0x2000 <= c < 0x2100}
-build(src + "/*cormorant-garamond*/package/files/cormorant-garamond-latin-500-normal.woff2", ROOT + "/fonts/latin.woff2", latin, True)
-build(src + "/*cormorant-garamond*/package/files/cormorant-garamond-latin-500-italic.woff2", ROOT + "/fonts/latin-i.woff2", latin, True)
+build(os.path.join(src, "**/huninn-*-400-normal.woff2"), ROOT + "/fonts/huninn.woff2", used())
