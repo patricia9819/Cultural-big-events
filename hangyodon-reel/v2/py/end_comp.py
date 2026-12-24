@@ -59,7 +59,7 @@ def burst(im,b):
     for i in range(54):
         q=np.random.default_rng(i+880);an=q.random()*6.283;sp=q.uniform(160,620);k=1-math.exp(-u*7);px,py=x+math.cos(an)*(r+sp*k*.55),y+math.sin(an)*(r+sp*k*.55)+900*u*u;rr=q.uniform(2.5,8)*A.clamp(1-u/.5);cv2.circle(m,(int(px*8),int(py*8)),max(1,int(rr*8)),255,-1,cv2.LINE_AA,4)
     im=FL.watery(im,m.astype(np.float32)/255,th=.18,tint='#dff8ff',k=.5);q=np.hypot(XX-x,YY-y);an=np.arctan2(YY-y,XX-x);rg=np.exp(-((q-r-420*A.eo(u/.3,2)*.45-9*np.sin(an*5+1)*u*8)/(4+20*u))**2)*A.clamp(1-u/.17)*np.clip(.55+.45*np.sin(an*3+2)+.35*np.sin(an*7),0,1);return im+(rg*.55)[...,None]
-TXT=[('他',116.,-1.),('在',117.,1.),('想',117.5,-1.),('什',118.,1.),('麼',119.,-1.)]
+TXT=[('乖',116.,-1.),('乖',117.,1.),('上',117.5,-1.),('班',118.,1.),('吧',119.,-1.)]          # shave and a haircut ; the two hops at 121 and 122 are the two bits
 def words(im,b):
     if b<116:return im
     cv=np.zeros((H,W,4),np.float32);n0=196
