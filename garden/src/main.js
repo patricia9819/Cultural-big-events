@@ -57,7 +57,7 @@ class App {
   }
   // 剛回到花園：先說說離開時發生的事
   _greet() {
-    const day = new Date().toLocaleDateString('sv'), gift = this.demo ? null : this.game.daily(day), g = this.game; if (g.isNew && !g.s.tips.hello) { g.s.tips.hello = 1; this.ui.welcome(); this.save(); return; } const E = this.awayEv, L = [], cnt = (t) => E.filter((e) => e.type === t), zh = (id) => BY_ID[id].zh, list = (ids) => { const u = [...new Set(ids)]; return u.slice(0, 3).map(zh).join('、') + (u.length > 3 ? '等' : ''); };
+    const day = new Date().toLocaleDateString('sv'), gift = this.demo ? null : this.game.daily(day), g = this.game, tip = g.s.tips, old = !g.isNew && !this.demo && !tip.v2; tip.v2 = 1; if (old) this.ui.news(); if (g.isNew && !tip.hello) { tip.hello = 1; this.ui.welcome(); this.save(); return; } const E = this.awayEv, L = [], cnt = (t) => E.filter((e) => e.type === t), zh = (id) => BY_ID[id].zh, list = (ids) => { const u = [...new Set(ids)]; return u.slice(0, 3).map(zh).join('、') + (u.length > 3 ? '等' : ''); };
     if (this.awayMs > 20 * 60e3) {
       const b = cnt('bloom'), p = cnt('pod').filter((e) => g.s.pods.some((q) => q.id === e.id)), m = [...cnt('omen'), ...cnt('mutate')]; if (b.length) L.push([pic(b[0].id), `${b.length} 朵花盛開了：${list(b.map((e) => e.id))}。`]); if (m.length) L.push([pic(m[0].id), `${list(m.map((e) => e.from))}悄悄變成了${list(m.map((e) => e.id))}。`]); if (p.length) L.push(['pod', `花圃裡結出 ${p.length} 個種子莢，走近看看吧。`]); const th = g.thirsty(); if (th) L.push(['drop', `有 ${th} 株花口渴了，正在休息等你。`]); const s = cnt('stage').length; if (s && L.length < 3) L.push(['leaf', `${s} 株花又長高了一點。`]);
     }

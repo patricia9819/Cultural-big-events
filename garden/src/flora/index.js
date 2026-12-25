@@ -1,4 +1,4 @@
-// 60 種花的總表與植株產生器
+// 100 種花的總表與植株產生器
 import { Batch, seed, sprout, RY, TAU } from './kit.js';
 import { rng } from '../core/util.js';
 import { clockHands } from './heads.js';

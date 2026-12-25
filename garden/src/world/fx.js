@@ -148,7 +148,7 @@ export class Fx {
   warm(skin) { canGeo(skin); }
   // 澆水壺飛來澆一株
   pour(i, no = false, skin = 'rose') {
-    const c = CELLS[i], h = this.world.plants.height(i), in_ = c.zone !== 'out', K = CANS[skin] || CANS.rose, m = new THREE.Mesh(canGeo(skin), mat().fine), g = new THREE.Group(); g.add(m); const cam = this.world.cam, d = cam.position.distanceTo(_v.set(c.x, c.y, c.z)), s = in_ ? { table: 0.96, tray: 0.92, basket: 0.8 }[c.zone] || 0.72 : clamp(0.62 + d * 0.13, 0.95, 2); _n.set(cam.position.x - c.x, 0, cam.position.z - c.z).normalize().multiplyScalar(in_ ? 0.05 : 0.1); _v.set(1, 0, 0).applyQuaternion(cam.quaternion); g.position.set(c.x + _n.x, c.y + (in_ ? Math.max(0.16, h * 0.78) : Math.max(0.2, h * 0.92)) + 0.13 * s, c.z + _n.z); g.rotation.y = Math.atan2(_v.z, -_v.x); this.g.add(g);
+    const c = CELLS[i], h = this.world.plants.height(i), in_ = c.zone !== 'out', K = CANS[skin] || CANS.rose, m = new THREE.Mesh(canGeo(skin), mat().fine), g = new THREE.Group(); g.add(m); const cam = this.world.cam, d = cam.position.distanceTo(_v.set(c.x, c.y, c.z)), s = in_ ? { table: 0.96, nursery: 0.92, basket: 0.8 }[c.zone] || 0.72 : clamp(0.62 + d * 0.13, 0.95, 2); _n.set(cam.position.x - c.x, 0, cam.position.z - c.z).normalize().multiplyScalar(in_ ? 0.05 : 0.1); _v.set(1, 0, 0).applyQuaternion(cam.quaternion); g.position.set(c.x + _n.x, c.y + (in_ ? Math.max(0.16, h * 0.78) : Math.max(0.2, h * 0.92)) + 0.13 * s, c.z + _n.z); g.rotation.y = Math.atan2(_v.z, -_v.x); this.g.add(g);
     this.cans.push({ g, m, s, t: 0, no, c, K, h, ox: 0.05 - (K.tip[0] * Math.cos(TILT) + K.tip[1] * Math.sin(TILT)), acc: 0, ac2: 0, y0: g.position.y }); }
   // 每把壺倒出來的小驚喜
   _trail(q, p) {

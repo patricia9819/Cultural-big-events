@@ -92,17 +92,108 @@
 | 59 | <img src="img/s/fairylantern.webp" width="300" alt="精靈燈籠貝母的五個階段"> | **精靈燈籠貝母**<br>Fairy Lantern Fritillary<br><i>Fritillaria lucerna</i> | 花格貝母 ＋ 暖陽琥珀燈 ＋ 涼爽 15°C ＋ 濕潤微霧 | 調對後約 10 小時 | 替晚歸的人留燈 |
 | 60 | <img src="img/s/timepassion.webp" width="300" alt="時光西番蓮的五個階段"> | **時光西番蓮**<br>Passage Passionflower<br><i>Passiflora horologii</i> | 鐵線蓮 ＋ 暖陽琥珀燈 ＋ 暖濕 28°C ＋ 濕潤微霧 | 調對後約 12 小時 | 此刻正好 |
 
+## 第五輯　再次相遇（20 種）
+
+拿配種得到的花再配一次。親本越特別，遇見的花越少見。
+
+| 編號 | 五階段 | 名稱 | 親本（種在相鄰兩格，同時盛開） | 需要時間 | 花語 |
+|---|---|---|---|---|---|
+| 61 | <img src="img/s/carnation.webp" width="300" alt="康乃馨的五個階段"> | **康乃馨**<br>Carnation<br><i>Dianthus caryophyllus</i> | 洋牡丹 ＋ 滿天星 | 8 小時 | 溫柔的感謝、母親的愛 |
+| 62 | <img src="img/s/snapdragon.webp" width="300" alt="金魚草的五個階段"> | **金魚草**<br>Snapdragon<br><i>Antirrhinum majus</i> | 毛地黃 ＋ 香豌豆 | 7 小時 | 活潑熱鬧、有話直說 |
+| 63 | <img src="img/s/lupin.webp" width="300" alt="魯冰花的五個階段"> | **魯冰花**<br>Lupin<br><i>Lupinus polyphyllus</i> | 飛燕草 ＋ 香豌豆 | 8 小時 | 母愛、幸福的牽掛 |
+| 64 | <img src="img/s/hollyhock.webp" width="300" alt="蜀葵的五個階段"> | **蜀葵**<br>Hollyhock<br><i>Alcea rosea</i> | 毛地黃 ＋ 芍藥 | 9 小時 | 夢想、溫和 |
+| 65 | <img src="img/s/chrysanthemum.webp" width="300" alt="菊花的五個階段"> | **菊花**<br>Chrysanthemum<br><i>Chrysanthemum × morifolium</i> | 大理花 ＋ 雛菊 | 8 小時 | 高雅、長長久久 |
+| 66 | <img src="img/s/cyclamen.webp" width="300" alt="仙客來的五個階段"> | **仙客來**<br>Cyclamen<br><i>Cyclamen persicum</i> | 耬斗菜 ＋ 鈴蘭 | 8 小時 | 內向、含蓄的歡迎 |
+| 67 | <img src="img/s/muscari.webp" width="300" alt="葡萄風信子的五個階段"> | **葡萄風信子**<br>Grape Hyacinth<br><i>Muscari armeniacum</i> | 藍鈴花 ＋ 風信子 | 7 小時 | 悲傷裡的一點信心 |
+| 68 | <img src="img/s/platycodon.webp" width="300" alt="桔梗的五個階段"> | **桔梗**<br>Balloon Flower<br><i>Platycodon grandiflorus</i> | 風鈴草 ＋ 洋桔梗 | 8 小時 | 不變的心、誠實 |
+| 69 | <img src="img/s/freesia.webp" width="300" alt="小蒼蘭的五個階段"> | **小蒼蘭**<br>Freesia<br><i>Freesia refracta</i> | 鳶尾花 ＋ 香豌豆 | 8 小時 | 純真、幸福正在路上 |
+| 70 | <img src="img/s/amaryllis.webp" width="300" alt="孤挺花的五個階段"> | **孤挺花**<br>Amaryllis<br><i>Hippeastrum × hortorum</i> | 百合 ＋ 芍藥 | 9 小時 | 渴望被愛、抬頭挺胸 |
+| 71 | <img src="img/s/gloriosa.webp" width="300" alt="嘉蘭的五個階段"> | **嘉蘭**<br>Flame Lily<br><i>Gloriosa superba</i> | 百合 ＋ 鐵線蓮 | 9 小時 | 熱情、照亮榮光 |
+| 72 | <img src="img/s/protea.webp" width="300" alt="帝王花的五個階段"> | **帝王花**<br>King Protea<br><i>Protea cynaroides</i> | 大理花 ＋ 松蟲草 | 10 小時 | 勇敢、從容的王者 |
+| 73 | <img src="img/s/strelitzia.webp" width="300" alt="天堂鳥的五個階段"> | **天堂鳥**<br>Bird of Paradise<br><i>Strelitzia reginae</i> | 鳶尾花 ＋ 金盞花 | 9 小時 | 自由、展翅高飛 |
+| 74 | <img src="img/s/lotus.webp" width="300" alt="蓮花的五個階段"> | **蓮花**<br>Sacred Lotus<br><i>Nelumbo nucifera</i> | 睡蓮 ＋ 芍藥 | 10 小時 | 清淨、溫柔而堅定 |
+| 75 | <img src="img/s/magnolia.webp" width="300" alt="木蘭的五個階段"> | **木蘭**<br>Magnolia<br><i>Magnolia × soulangeana</i> | 山茶花 ＋ 鬱金香 | 10 小時 | 高潔的靈魂、天生自信 |
+| 76 | <img src="img/s/cherry.webp" width="300" alt="櫻花的五個階段"> | **櫻花**<br>Cherry Blossom<br><i>Prunus × yedoensis</i> | 木蘭 ＋ 波斯菊 | 10 小時 | 短暫卻燦爛的美好 |
+| 77 | <img src="img/s/fuchsia.webp" width="300" alt="倒掛金鐘的五個階段"> | **倒掛金鐘**<br>Fuchsia<br><i>Fuchsia magellanica</i> | 花格貝母 ＋ 荷包牡丹 | 9 小時 | 優雅的品味、溫柔信賴 |
+| 78 | <img src="img/s/eryngium.webp" width="300" alt="海冬青的五個階段"> | **海冬青**<br>Sea Holly<br><i>Eryngium planum</i> | 大花蔥 ＋ 松蟲草 | 8 小時 | 獨立、低調的吸引力 |
+| 79 | <img src="img/s/calla.webp" width="300" alt="海芋的五個階段"> | **海芋**<br>Calla Lily<br><i>Zantedeschia aethiopica</i> | 百合 ＋ 洋桔梗 | 9 小時 | 純潔的愛、內斂的美 |
+| 80 | <img src="img/s/gardenia.webp" width="300" alt="梔子花的五個階段"> | **梔子花**<br>Gardenia<br><i>Gardenia jasminoides</i> | 山茶花 ＋ 鈴蘭 | 9 小時 | 守候一生、說不出的喜歡 |
+
+## 第六輯　隱藏花朵（20 種）
+
+花譜上找不到的花，每一朵都只留下一句謎語。
+
+| 編號 | 五階段 | 名稱 | 怎麼遇見它 | 需要時間 | 花語 |
+|---|---|---|---|---|---|
+| 81 | <img src="img/s/rainbowrose.webp" width="300" alt="彩虹玫瑰的五個階段"> | **彩虹玫瑰**<br>Rainbow Rose<br><i>Rosa iridis</i> | 彩虹掛在天上時，照料盛開的庭園玫瑰<br><small>圖鑑裡的謎語：雨過天晴的橋下，最經典的那一朵，把整座橋都喝進了花瓣裡。</small> | 照料後約 4 小時 | 雨停了，好事正在發生 |
+| 82 | <img src="img/s/pawflower.webp" width="300" alt="貓掌花的五個階段"> | **貓掌花**<br>Kitty Paw<br><i>Pawsonia mollis</i> | 摸摸花園裡睡午覺的貓咪，累計 7 次<br><small>圖鑑裡的謎語：有位客人總是在石椅旁打盹。多摸摸牠幾次，牠會把口袋裡的東西送給你。</small> | 收到種子後 8 小時 | 你摸摸牠，牠也摸摸你 |
+| 83 | <img src="img/s/poinsettia.webp" width="300" alt="聖誕紅的五個階段"> | **聖誕紅**<br>Poinsettia<br><i>Euphorbia pulcherrima</i> | 下雪天，在月光提燈旁照料盛開的聖誕玫瑰（十二月時不需要提燈和雪）<br><small>圖鑑裡的謎語：雪地裡有一盞溫暖的燈，冬天的玫瑰會為了團圓換上紅衣裳。</small> | 照料後約 4 小時 | 祝福、團圓的燭光 |
+| 84 | <img src="img/s/bookrose.webp" width="300" alt="書頁玫瑰的五個階段"> | **書頁玫瑰**<br>Storybook Rose<br><i>Rosa litterarum</i> | 圖鑑收集滿 45 種花<br><small>圖鑑裡的謎語：當這本圖鑑越來越厚，厚到快要闔不起來的時候，書頁自己會開出一朵花。</small> | 收到種子後 12 小時 | 翻到下一頁，還有故事 |
+| 85 | <img src="img/s/melodybell.webp" width="300" alt="音符鈴蘭的五個階段"> | **音符鈴蘭**<br>Melody of the Valley<br><i>Convallaria musicalis</i> | 開著配樂 5 分鐘以上，照料盛開的鈴蘭<br><small>圖鑑裡的謎語：把音樂打開，讓小鈴鐺慢慢聽完一首歌。它聽懂了，就會自己開始唱。</small> | 照料後約 4 小時 | 把今天哼成一首歌 |
+| 86 | <img src="img/s/honeysun.webp" width="300" alt="蜂蜜向日葵的五個階段"> | **蜂蜜向日葵**<br>Honeycomb Sunflower<br><i>Helianthus mellifer</i> | 在草編蜂箱旁照料盛開的向日葵<br><small>圖鑑裡的謎語：最愛太陽的那一朵，和嗡嗡嗡的鄰居當了室友，花心裡就住滿了甜味。</small> | 照料後約 5 小時 | 日子甜甜的，慢慢滴下來 |
+| 87 | <img src="img/s/teacup.webp" width="300" alt="茶杯山茶的五個階段"> | **茶杯山茶**<br>Teacup Camellia<br><i>Camellia theiera</i> | 在下午茶桌旁照料盛開的山茶<br><small>圖鑑裡的謎語：擺好一桌下午茶，最端莊的那位客人，會自己帶著杯子來。</small> | 照料後約 5 小時 | 坐下來，喝杯茶再走 |
+| 88 | <img src="img/s/ballerina.webp" width="300" alt="舞伶吊鐘的五個階段"> | **舞伶吊鐘**<br>Prima Ballerina<br><i>Fuchsia saltatrix</i> | 在芭蕾音樂盒旁照料盛開的倒掛金鐘<br><small>圖鑑裡的謎語：穿蓬蓬裙的小舞者們一直在練習，她們只缺一個會轉圈圈的音樂盒。</small> | 照料後約 5 小時 | 為自己跳一支舞 |
+| 89 | <img src="img/s/balloon.webp" width="300" alt="熱氣球花的五個階段"> | **熱氣球花**<br>Sky Balloon<br><i>Platycodon aeronauta</i> | 在熱氣球旁照料盛開的桔梗<br><small>圖鑑裡的謎語：愛鼓著臉的那朵花，一直很羨慕能飛上天的大傢伙。讓它們當鄰居看看。</small> | 照料後約 5 小時 | 跟我去遠一點的地方 |
+| 90 | <img src="img/s/snowcrystal.webp" width="300" alt="雪晶花的五個階段"> | **雪晶花**<br>Snow Crystal<br><i>Galanthus crystallinus</i> | 下雪的夜晚，照料盛開的雪花蓮<br><small>圖鑑裡的謎語：雪夜裡最安靜的時刻，低頭的小白花會把落下來的那一片，留在自己身上。</small> | 照料後約 4 小時 | 世上沒有第二個你 |
+| 91 | <img src="img/s/crescent.webp" width="300" alt="月牙花的五個階段"> | **月牙花**<br>Crescent Bloom<br><i>Selenicereus lunula</i> | 夜裡，在月光提燈旁照料盛開的曇花<br><small>圖鑑裡的謎語：只在夜裡開的那位小姐，遇見了花圃裡的小月亮。那一晚，天上的月亮就下來坐了一會兒。</small> | 照料後約 5 小時 | 月亮也有想休息的晚上 |
+| 92 | <img src="img/s/fairyslipper.webp" width="300" alt="仙履蘭的五個階段"> | **仙履蘭**<br>Fairy's Slipper<br><i>Paphiopedilum fatuae</i> | 在蘑菇仙子圈旁照料盛開的蜂蘭<br><small>圖鑑裡的謎語：會假扮成小蜜蜂的那朵花，在蘑菇圈裡跳了一整晚的舞，還掉了一隻鞋。</small> | 照料後約 5 小時 | 午夜以後，魔法還在 |
+| 93 | <img src="img/s/crowndaisy.webp" width="300" alt="皇冠雛菊的五個階段"> | **皇冠雛菊**<br>Crown Daisy<br><i>Bellis coronaria</i> | 同一座花圃裡同時盛開 8 株雛菊，繼續照料其中一株<br><small>圖鑑裡的謎語：最平凡的小白花，如果有一整圃的朋友陪它一起開，就會選出一位小國王。</small> | 照料後約 3 小時 | 普通的日子也值得加冕 |
+| 94 | <img src="img/s/physalis.webp" width="300" alt="酸漿燈籠的五個階段"> | **酸漿燈籠**<br>Lantern Berry<br><i>Physalis lucerna</i> | 黃昏，在街燈旁照料盛開的金盞花<br><small>圖鑑裡的謎語：黃昏的街燈剛亮，橘色的小花也想幫忙，於是學著把自己折成了燈籠。</small> | 照料後約 5 小時 | 留一盞燈，等你回家 |
+| 95 | <img src="img/s/parasol.webp" width="300" alt="雨傘花的五個階段"> | **雨傘花**<br>Parasol Flower<br><i>Hydrangea umbraculum</i> | 下雨天，在蘑菇小屋旁照料盛開的繡球花<br><small>圖鑑裡的謎語：雨越下越大，蘑菇小屋的房客出不了門。愛雨的繡球花，替大家撐起了傘。</small> | 照料後約 5 小時 | 下雨的時候，我有兩把傘 |
+| 96 | <img src="img/s/ghostpipe.webp" width="300" alt="水晶蘭的五個階段"> | **水晶蘭**<br>Ghost Pipe<br><i>Monotropa crystallina</i> | 在玻璃花房裡替花擦葉片，累計 12 次<br><small>圖鑑裡的謎語：花房裡的葉子蒙了灰。一片一片替它們擦乾淨的人，會遇見森林裡最透明的那位居民。</small> | 收到種子後 11 小時 | 安靜，也是一種陪伴 |
+| 97 | <img src="img/s/goldfish.webp" width="300" alt="金魚花的五個階段"> | **金魚花**<br>Goldfish Flower<br><i>Nematanthus carassius</i> | 在錦鯉池塘旁照料盛開的金魚草<br><small>圖鑑裡的謎語：一張一合像在說話的那朵花，搬到池塘旁邊以後，學會了游泳。</small> | 照料後約 5 小時 | 記性不好，只記得開心的事 |
+| 98 | <img src="img/s/crane.webp" width="300" alt="紙鶴花的五個階段"> | **紙鶴花**<br>Paper Crane<br><i>Strelitzia origami</i> | 累計造訪花園 7 天以後，照料盛開的天堂鳥<br><small>圖鑑裡的謎語：像鳥一樣的花很想真的飛起來。來花園看它第七天的時候，它學會了摺自己。</small> | 照料後約 5 小時 | 每摺一隻，就許一個願 |
+| 99 | <img src="img/s/constellation.webp" width="300" alt="星座花的五個階段"> | **星座花**<br>Constellation Allium<br><i>Allium sidereum</i> | 晴朗的夜裡，在黃銅望遠鏡旁照料盛開的大花蔥<br><small>圖鑑裡的謎語：晴朗的夜裡，圓圓的紫色花球透過黃銅鏡筒，第一次看清楚了自己的樣子。</small> | 照料後約 5 小時 | 抬頭的時候，我們看著同一片天空 |
+| 100 | <img src="img/s/forgetmenot.webp" width="300" alt="勿忘我的五個階段"> | **勿忘我**<br>Forget-me-not<br><i>Myosotis epistola</i> | 離開花園兩天半以上再回來<br><small>圖鑑裡的謎語：有一封信，只寄給很久沒回家的人。別擔心，花園不會生氣，它只是想你了。</small> | 收到種子後 8 小時 | 你不在的時候，花園替你記得 |
+
 ## 造景的效果
 
-每座花圃可以擺兩件造景。
+每座花圃後方可以擺四件造景，四座花圃一共 16 件。同一座花圃的生長加成最多 60%。
 
-| 造景 | 價格 | 效果 |
+| 造景 | 名稱 | 分類 | 價格 | 效果 |
+|---|---|---|---|---|
+| <img src="img/d/pinwheel.webp" width="96" alt="紙風車花束"> | **紙風車花束**<br>風把陽光轉進花圃，花兒長得更快一些。 | 燈光天空 | 80 | 這座花圃生長 +12% |
+| <img src="img/d/bunny.webp" width="96" alt="抱花石兔"> | **抱花石兔**<br>牠會悄悄把露水推到花瓣上。 | 小動物 | 90 | 這座花圃的露水幣 +50% |
+| <img src="img/d/mailbox.webp" width="96" alt="花信信箱"> | **花信信箱**<br>收到的信都是花瓣寫的，郵票是一片小葉子。 | 小屋花架 | 110 | 每天的小禮物多 10 枚露水幣 |
+| <img src="img/d/birdbath.webp" width="96" alt="石雕鳥浴盆"> | **石雕鳥浴盆**<br>小鳥戲水濺起的水珠，讓四周總是潤潤的。 | 水景雕像 | 120 | 這座花圃土壤乾得慢 25% |
+| <img src="img/d/hedgehog.webp" width="96" alt="刺蝟一家"> | **刺蝟一家**<br>媽媽走在前面，兩個小的抱著草莓跟在後頭。 | 小動物 | 130 | 這座花圃土壤乾得慢 12% |
+| <img src="img/d/weathercock.webp" width="96" alt="公雞風向儀"> | **公雞風向儀**<br>風往哪裡走，花粉就往哪裡飛。 | 燈光天空 | 140 | 微風時這座花圃配種機率 ×1.8 |
+| <img src="img/d/sundial.webp" width="96" alt="太陽日晷"> | **太陽日晷**<br>金色晷針追著太陽走，白天的時光格外飽滿。 | 燈光天空 | 150 | 白天時這座花圃生長 +20% |
+| <img src="img/d/skep.webp" width="96" alt="草編蜂箱"> | **草編蜂箱**<br>圓滾滾的蜜蜂在花間替花粉搬家。 | 小屋花架 | 160 | 這座花圃配種機率 ×1.5 |
+| <img src="img/d/birdcage.webp" width="96" alt="鳥籠花架"> | **鳥籠花架**<br>籠門一直開著，小鳥只是喜歡住在花裡。 | 小屋花架 | 170 | 清晨時這座花圃生長 +25% |
+| <img src="img/d/frogprince.webp" width="96" alt="青蛙王子"> | **青蛙王子**<br>他戴好王冠，等一場雨，也等一個吻。 | 小動物 | 170 | 下雨天這座花圃生長 +35% |
+| <img src="img/d/streetlamp.webp" width="96" alt="維多利亞街燈"> | **維多利亞街燈**<br>天色一暗就自己亮起來，兩邊還掛著花籃。 | 燈光天空 | 180 | 黃昏與夜晚時這座花圃生長 +15% |
+| <img src="img/d/swan.webp" width="96" alt="天鵝花盆"> | **天鵝花盆**<br>用翅膀圍成花盆，把小苗護在懷裡。 | 小動物 | 190 | 這座花圃的小苗在 50% 以前長得快 25% |
+| <img src="img/d/fairyring.webp" width="96" alt="蘑菇仙子圈"> | **蘑菇仙子圈**<br>住在蘑菇裡的小仙子，喜歡把好運藏進花叢。 | 小屋花架 | 200 | 這座花圃採收時更容易多得一顆種子 |
+| <img src="img/d/bicycle.webp" width="96" alt="花籃腳踏車"> | **花籃腳踏車**<br>前後都載滿了花，正要騎去市集。 | 午後時光 | 200 | 採收這座花圃的花，露水幣 +20% |
+| <img src="img/d/arch.webp" width="96" alt="鍛鐵玫瑰花架"> | **鍛鐵玫瑰花架**<br>藤蔓喜歡沿著白色鐵藝往上爬。 | 小屋花架 | 220 | 這座花圃生長 +8%，土壤乾得慢 10% |
+| <img src="img/d/flowercart.webp" width="96" alt="條紋花車"> | **條紋花車**<br>每天早上第一個到市集的那一臺。 | 小屋花架 | 220 | 這座花圃採收時容易多得一顆種子 |
+| <img src="img/d/teatable.webp" width="96" alt="下午茶桌"> | **下午茶桌**<br>三層點心架、熱紅茶，還多擺了一張椅子。 | 午後時光 | 240 | 採收這座花圃的花，露水幣 +30% |
+| <img src="img/d/lantern.webp" width="96" alt="月光提燈"> | **月光提燈**<br>夜裡替花兒留一盞月亮。 | 燈光天空 | 260 | 黃昏與夜晚時這座花圃生長 +25% |
+| <img src="img/d/swing.webp" width="96" alt="花藤鞦韆"> | **花藤鞦韆**<br>風坐了上去，輕輕盪了一個下午。 | 午後時光 | 260 | 這座花圃的露水幣 +30% |
+| <img src="img/d/snowglobe.webp" width="96" alt="雪花水晶球"> | **雪花水晶球**<br>裡面一年四季都在下雪，外面的花就不怕冷了。 | 燈光天空 | 260 | 飄雪時這座花圃生長 +40% |
+| <img src="img/d/mushhouse.webp" width="96" alt="蘑菇小屋"> | **蘑菇小屋**<br>煙囪冒煙的時候，就是有人在煮湯。 | 小屋花架 | 280 | 薄霧與雨天時這座花圃生長 +25% |
+| <img src="img/d/musicbox.webp" width="96" alt="芭蕾音樂盒"> | **芭蕾音樂盒**<br>盒蓋一打開，小舞者就會轉圈圈。 | 午後時光 | 280 | 這座花圃的特殊綻放快 40% |
+| <img src="img/d/airballoon.webp" width="96" alt="紙雕熱氣球"> | **紙雕熱氣球**<br>綁著一條繩子，每天都想飛高一點點。 | 燈光天空 | 300 | 微風與彩虹時這座花圃生長 +30% |
+| <img src="img/d/angel.webp" width="96" alt="祈禱天使"> | **祈禱天使**<br>張開翅膀，替花圃擋住冷雨和雪。 | 水景雕像 | 300 | 雨天與下雪時，這座花圃不會長得比較慢 |
+| <img src="img/d/telescope.webp" width="96" alt="黃銅望遠鏡"> | **黃銅望遠鏡**<br>對準一朵花，也能看見一整片星空。 | 燈光天空 | 320 | 晴朗的夜裡這座花圃生長 +35% |
+| <img src="img/d/wishwell.webp" width="96" alt="許願井"> | **許願井**<br>丟一枚露水幣下去，會聽見很小聲的「收到」。 | 水景雕像 | 330 | 這座花圃的金色露水早 30% 出現 |
+| <img src="img/d/deer.webp" width="96" alt="花角小鹿"> | **花角小鹿**<br>角上開滿了花，所以走路特別小心。 | 小動物 | 340 | 這座花圃的花苞長得快 30% |
+| <img src="img/d/pond.webp" width="96" alt="錦鯉池塘"> | **錦鯉池塘**<br>三隻錦鯉、一座小橋，水面映著花影。 | 水景雕像 | 360 | 這座花圃土壤乾得慢 35% |
+| <img src="img/d/piano.webp" width="96" alt="白色小鋼琴"> | **白色小鋼琴**<br>琴蓋裡長出了花，每個音都有香味。 | 午後時光 | 380 | 這座花圃配種機率 ×1.35 |
+| <img src="img/d/windmill.webp" width="96" alt="荷蘭風車"> | **荷蘭風車**<br>風車轉呀轉，磨的是陽光。 | 小屋花架 | 400 | 這座花圃生長 +5%，微風時再 +30% |
+| <img src="img/d/gazebo.webp" width="96" alt="白色小涼亭"> | **白色小涼亭**<br>藤蔓替它蓋了屋頂，剛好坐得下一個下午。 | 小屋花架 | 420 | 這座花圃生長 +10%，土壤乾得慢 15% |
+| <img src="img/d/carousel.webp" width="96" alt="旋轉木馬"> | **旋轉木馬**<br>四匹小馬繞著燈光轉，永遠不會頭暈。 | 午後時光 | 480 | 這座花圃生長 +15% |
+
+## 澆水壺的外觀
+
+只換樣子，不影響澆水量。買過就能隨時更換。
+
+| 外觀 | 名稱 | 價格 |
 |---|---|---|
-| 紙風車花束 | 80 | 這座花圃生長 +12% |
-| 抱花石兔 | 90 | 這座花圃的露水幣 +50% |
-| 石雕鳥浴盆 | 120 | 這座花圃土壤乾得慢 25% |
-| 太陽日晷 | 150 | 白天時這座花圃生長 +20% |
-| 草編蜂箱 | 160 | 這座花圃配種機率 ×1.5 |
-| 蘑菇仙子圈 | 200 | 這座花圃採收時更容易多得一顆種子 |
-| 鍛鐵玫瑰花架 | 220 | 這座花圃生長 +8%，土壤乾得慢 10% |
-| 月光提燈 | 260 | 黃昏與夜晚時這座花圃生長 +25% |
+| <img src="img/c/rose.webp" width="120" alt="玫瑰瓷壺"> | **玫瑰瓷壺**<br>金邊骨瓷，畫滿了庭園玫瑰，水裡飄著花瓣。 | 一開始就有 |
+| <img src="img/c/mint.webp" width="120" alt="薄荷小壺"> | **薄荷小壺**<br>陪你種下第一朵花的那一把。 | 一開始就有 |
+| <img src="img/c/shell.webp" width="120" alt="貝殼珍珠壺"> | **貝殼珍珠壺**<br>從海邊帶回來的，倒出來的水有珍珠光。 | 80 |
+| <img src="img/c/swan.webp" width="120" alt="天鵝壺"> | **天鵝壺**<br>彎彎的脖子就是壺嘴，低頭的時候最優雅。 | 120 |
+| <img src="img/c/star.webp" width="120" alt="星月琉璃壺"> | **星月琉璃壺**<br>裝著一小片夜空，水滴落下來像流星。 | 160 |
+| <img src="img/c/elephant.webp" width="120" alt="小象壺"> | **小象壺**<br>用鼻子澆花，澆完會冒出小愛心。 | 200 |
