@@ -833,33 +833,64 @@
     const sp = x.split; return !!(sp && ((sp.payer && sp.payer !== 'me') || (sp.among || []).some((i) => i !== 'me')));
   }
   const ledgerHasMates = (lt) => (lt.members || []).some((m) => m.id !== 'me');
+  // 分帳用的台幣金額：帳本同步時算好帶過來（外幣＝當地幣 × 消費當天匯率 × 1.015）；舊資料沒有就用紀錄的台幣
+  const ledgerTwd = (x) => Number(x.splitTwd != null ? x.splitTwd : x.twd) || 0;
+  // 最少轉帳次數：和紙旅帳本的 minTransfers 同一套算法，兩邊要一起改（bal 是整數元，14 人以內為最佳解）
+  function minTransfers(bal) {
+    const ids = Object.keys(bal).filter((k) => bal[k] !== 0), n = ids.length, v = ids.map((k) => bal[k]);
+    const settleGroup = (idx) => {
+      const g = idx.map((i) => ({ id: ids[i], v: v[i] })), out = [];
+      for (;;) {
+        g.sort((a, b) => a.v - b.v); const d = g[0], c = g[g.length - 1]; if (!d || d.v >= 0 || c.v <= 0) break;
+        const amt = Math.min(-d.v, c.v); out.push({ from: d.id, to: c.id, v: amt }); d.v += amt; c.v -= amt;
+      }
+      return out;
+    };
+    if (!n) return [];
+    if (n > 14) return settleGroup(ids.map((_, i) => i));
+    const N = 1 << n, sum = new Array(N).fill(0), dp = new Array(N).fill(0);
+    for (let m = 1; m < N; m++) {
+      const low = m & -m; sum[m] = sum[m ^ low] + v[31 - Math.clz32(low)];
+      let best = -1; for (let j = 0; j < n; j++) if (m & (1 << j)) best = Math.max(best, dp[m ^ (1 << j)]);
+      dp[m] = best + (sum[m] === 0 ? 1 : 0);
+    }
+    const groups = []; let m = N - 1, cur = [];
+    while (m) {
+      let bj = -1, bv = -1; for (let j = 0; j < n; j++) if ((m & (1 << j)) && dp[m ^ (1 << j)] > bv) { bv = dp[m ^ (1 << j)]; bj = j; }
+      cur.push(bj); m ^= 1 << bj; if (sum[m] === 0) { groups.push(cur); cur = []; }
+    }
+    return groups.flatMap(settleGroup);
+  }
+  // 和紙旅帳本的 settle 同一套算法：每一筆除以人數後無條件進位到整數元，零頭由先付的人少負擔
   function ledgerCalc(lt, L) {
     const meName = L.me || '我', fix = (m) => (m.id === 'me' ? { ...m, name: meName } : m);
     const ms = (lt.members && lt.members.length ? lt.members : [{ id: 'me' }]).map(fix);
     const members = ms.some((m) => m.id === 'me') ? ms : [fix({ id: 'me' }), ...ms];
     const name = (id) => (members.find((m) => m.id === id) || {}).name || meName;
     const tx = L.tx.filter((x) => x.tripId === lt.id && ledgerShared(x));
-    const bal = {}, paid = {}, share = {}; members.forEach((m) => { bal[m.id] = 0; paid[m.id] = 0; share[m.id] = 0; });
+    const ids = members.map((m) => m.id), bal = {}, paid = {}, share = {}, back = {}; // 都以「分」計算
+    ids.forEach((id) => { paid[id] = 0; share[id] = 0; back[id] = 0; });
     let total = 0; const cats = {};
     tx.forEach((x) => {
-      const v = +x.twd || 0;
-      if (x.type === 'income') {
-        if (x.repay && x.repay.from) { const to = x.repay.to || 'me'; bal[x.repay.from] = (bal[x.repay.from] || 0) + v; bal[to] = (bal[to] || 0) - v; }
-        else { total -= v; cats[x.category || '其他'] = (cats[x.category || '其他'] || 0) - v; share.me -= v; } // 退款
+      if (x.type === 'income') { // 朋友還款：還錢的人差額加回、收錢的人差額扣掉
+        const from = x.repay.from, to = x.repay.to || 'me', c = Math.round((Number(x.twd) || 0) * 100);
+        if (ids.includes(from) && ids.includes(to) && from !== to) { back[from] += c; back[to] -= c; }
         return;
       }
+      const v = ledgerTwd(x), cents = Math.round(v * 100);
       total += v; cats[x.category || '其他'] = (cats[x.category || '其他'] || 0) + v;
-      const sp = x.split && x.split.payer ? x.split : { payer: 'me', among: ['me'] };
-      const among = (sp.among || []).filter((id) => id in bal); const who = among.length ? among : [sp.payer];
-      paid[sp.payer] = (paid[sp.payer] || 0) + v; bal[sp.payer] = (bal[sp.payer] || 0) + v;
-      who.forEach((id) => { share[id] = (share[id] || 0) + v / who.length; bal[id] = (bal[id] || 0) - v / who.length; });
+      const sp = x.split || {}, payer = ids.includes(sp.payer) ? sp.payer : 'me';
+      let among = (sp.among || []).filter((id) => ids.includes(id)); if (!among.length) among = [payer];
+      const each = Math.ceil(cents / (100 * among.length)) * 100;
+      paid[payer] += cents; share[payer] += cents;
+      among.forEach((id) => { if (id !== payer) { share[id] += each; share[payer] -= each; } });
     });
-    // 誰該給誰：欠錢最多的先還給被欠最多的
-    const pos = [], neg = []; Object.entries(bal).forEach(([id, v]) => { if (v > 0.5) pos.push([id, v]); else if (v < -0.5) neg.push([id, -v]); });
-    pos.sort((a, b) => b[1] - a[1]); neg.sort((a, b) => b[1] - a[1]);
-    const transfers = []; let i = 0, j = 0;
-    while (i < neg.length && j < pos.length) { const m = Math.min(neg[i][1], pos[j][1]); transfers.push({ from: neg[i][0], to: pos[j][0], v: m }); neg[i][1] -= m; pos[j][1] -= m; if (neg[i][1] < 0.5) i++; if (pos[j][1] < 0.5) j++; }
-    return { members, name, meName, tx, total, cats: Object.entries(cats).filter((c) => c[1] > 0).sort((a, b) => b[1] - a[1]), paid, share, bal, transfers };
+    let drift = 0; ids.forEach((id) => { bal[id] = Math.round((paid[id] - share[id] + back[id]) / 100); drift += bal[id]; });
+    if (drift) { const k = ids.reduce((p, q) => (Math.abs(bal[p]) >= Math.abs(bal[q]) ? p : q)); bal[k] -= drift; } // 差額加總一定是 0
+    ids.forEach((id) => { paid[id] /= 100; share[id] /= 100; });
+    const transfers = minTransfers(bal);
+    const stale = tx.some((x) => x.type !== 'income' && x.currency && x.currency !== 'TWD' && x.splitTwd == null);
+    return { members, name, meName, tx, total, cats: Object.entries(cats).filter((c) => c[1] > 0).sort((a, b) => b[1] - a[1]), paid, share, bal, transfers, stale };
   }
   // 紙旅帳本按「同步到旅帖」會複製一段資料；這裡讀剪貼簿（不行就讓使用者貼進框裡）存回私人專案
   function parseLedger(txt) {
@@ -910,8 +941,8 @@
         ${shared ? `<section class="lg-card"><h5>分帳結算</h5>
           <div class="lg-tbl"><div class="lg-th"><span>成員</span><span>已付</span><span>應分攤</span><span>差額</span></div>${c.members.map((m) => { const d = c.bal[m.id] || 0, n = (v) => Math.round(v).toLocaleString('en-US'); return `<div><span>${esc(m.name)}</span><span>${n(c.paid[m.id] || 0)}</span><span>${n(c.share[m.id] || 0)}</span><span class="${d < -0.5 ? 'neg' : d > 0.5 ? 'pos' : ''}">${d > 0.5 ? '+' : ''}${n(d)}</span></div>`; }).join('')}</div>
           ${c.transfers.length ? c.transfers.map((x) => `<div class="lg-tr"><b>${esc(c.name(x.from))}</b>${icon('chev')}<b>${esc(c.name(x.to))}</b><span>${ntd(x.v)}</span></div>`).join('') : '<p class="lg-ok">已經結清，沒有人需要再轉帳</p>'}
-          <p class="lg-note">金額為新台幣；差額已扣掉帳本裡記錄的還款，正數是要收回、負數是要付出。</p></section>` : ''}
-        <section class="lg-card"><h5>明細</h5>${Object.entries(byDate).map(([d, xs]) => `<h6 class="lg-day">${U.fmtMD(d)}（${U.weekday(d)}）<span>${ntd(xs.reduce((a, x) => a + (x.type === 'income' ? 0 : +x.twd || 0), 0))}</span></h6>${xs.map((x) => `<div class="lg-row"><span class="lg-m"><b>${esc(x.merchant || x.category || '')}</b><small>${[x.category, x.pay, splitTxt(x), x.note].filter(Boolean).map(esc).join('・')}</small></span><span class="lg-a ${x.type === 'income' ? 'inc' : ''}"><b>${x.type === 'income' ? '+' : ''}${amt(x)}</b>${x.currency && x.currency !== 'TWD' ? `<small>約 ${ntd(x.twd)}</small>` : ''}</span></div>`).join('')}`).join('')}</section>
+          <p class="lg-note">金額為新台幣，外幣以消費當天匯率加 1.5% 海外手續費換算。每一筆除以人數後無條件進位到整數元，零頭由先付的人少負擔。差額已扣掉帳本裡記錄的還款，正數是要收回、負數是要付出。</p>${c.stale ? '<p class="lg-note">這份資料是舊格式，外幣還沒加上手續費。請到紙旅帳本重新按「同步到旅帖」，再回來「貼上更新」。</p>' : ''}</section>` : ''}
+        <section class="lg-card"><h5>明細</h5>${Object.entries(byDate).map(([d, xs]) => `<h6 class="lg-day">${U.fmtMD(d)}（${U.weekday(d)}）<span>${ntd(xs.reduce((a, x) => a + (x.type === 'income' ? 0 : ledgerTwd(x)), 0))}</span></h6>${xs.map((x) => `<div class="lg-row"><span class="lg-m"><b>${esc(x.merchant || x.category || '')}</b><small>${[x.category, x.pay, splitTxt(x), x.note].filter(Boolean).map(esc).join('・')}</small></span><span class="lg-a ${x.type === 'income' ? 'inc' : ''}"><b>${x.type === 'income' ? '+' : ''}${amt(x)}</b>${x.currency && x.currency !== 'TWD' ? `<small>約 ${ntd(ledgerTwd(x))}</small>` : ''}</span></div>`).join('')}`).join('')}</section>
         ${pick}${foot}
       </div>`;
     };
