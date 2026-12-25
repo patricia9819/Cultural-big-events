@@ -133,6 +133,21 @@ void paperPattern(int id, vec2 q, inout float h, inout vec3 alb, inout float gl,
   } else if (id == 17) { // 泥土：耙過的淺溝、紙漿顆粒與碎屑
     float R = length(op.xz), fw = fwidth(R) + 1e-5, k1 = smoothstep(.02, .006, fw); float wob = texture2D(uGrain, op.xz * .9).g - .5; float fu = sin((R + wob * .03) * 104.); h += fu * .0011 * k1; alb *= 1. + fu * .055 * k1;
     for (int j = 0; j < 2; j++) { float sz = j == 0 ? .031 : .0125; vec2 c = op.xz / sz + float(j) * 13.7, i = floor(c), f = fract(c) - .5; float r = hash12(i + 4.1), r2 = hash12(i + 19.3); vec2 o = (vec2(r, r2) - .5) * .62; vec2 e = f - o; float an = r2 * 6.283; e = vec2(cos(an) * e.x - sin(an) * e.y, sin(an) * e.x + cos(an) * e.y) * vec2(1., 1.45); float d = length(e), rad = .1 + .17 * r2; float q = smoothstep(1.4, .5, (fw * 2.) / sz) * step(j == 0 ? .5 : .42, r); float m = smoothstep(rad, rad * .55, d) * q; alb = mix(alb, alb * (r2 > .45 ? 1.3 : .68), m * .8); h += m * (j == 0 ? .0024 : .0011); alb *= 1. - smoothstep(rad * 1.7, rad, d) * (1. - m) * .16 * q; }
+  } else if (id == 18) { // 書頁：一行一行的小字
+    float L = t * 17., row = floor(L), f = fract(L), x = (v * .5 + .5) * 24. + hash12(vec2(row, 3.7)) * 9.; float r = hash12(vec2(floor(x), row) + 5.1), g = hash12(vec2(floor(x * 3.), row) + 1.3); float k = smoothstep(.14, .24, f) * smoothstep(.72, .6, f) * step(.2, r) * smoothstep(.93, .84, av) * smoothstep(.05, .1, t) * (.45 + .55 * step(.3, g)) * smoothstep(1., .4, fwidth(L)); alb = mix(alb, alb * vec3(.5, .43, .42), k * .72); h -= k * .00012;
+  } else if (id == 19) { // 蜂巢：六角格（v 不分方向，以公尺計）
+    vec2 s = vec2(1., 1.7320508), p = gQ / .0068; vec4 hc = floor(vec4(p, p - vec2(.5, 1.)) / s.xyxy) + .5; vec4 hh = vec4(p - hc.xy * s, p - (hc.zw + .5) * s); vec2 e = abs(dot(hh.xy, hh.xy) < dot(hh.zw, hh.zw) ? hh.xy : hh.zw); float d = max(dot(e, s * .5), e.x), k = smoothstep(.36, .46, d) * smoothstep(1.2, .5, fwidth(p.x) + fwidth(p.y)); alb = mix(alb, alb * 1.18 + .06, k * .8); h += k * .0007; alb *= 1. - (1. - k) * .06;
+  } else if (id == 20) { // 仙客來葉：銀色大理石環紋＋葉脈
+    float n = texture2D(uGrain, vec2(v * .5 + op.x * 2., t * .45 + op.z * 2.)).g - .5, an = atan(v * .8, t - .42); float b = abs(length(vec2(v * .82, (t - .45) * 1.55)) - .47 - n * .3 - .045 * cos(an * 11.)); float k = smoothstep(.2, .08, b) * smoothstep(1., .9, av); alb = mix(alb, vec3(.70, .78, .70), k * .62);
+    float s = t * 7. - av * 2.8, q2 = lineAA(s, .06) * smoothstep(.95, .7, av), m = exp(-pow(v / .05, 2.)); alb = mix(alb, alb * 1.22 + .02, clamp(q2 * .5 + m * .7, 0., 1.)); h += q2 * .0003 + m * .0005;
+  } else if (id == 21) { // 只剩葉脈的紙網（酸漿的燈籠）
+    vec2 c = vec2(v * 3.1, t * 11. - av * 2.2), f = abs(fract(c) - .5); float d = .5 - max(f.x, f.y), wob = texture2D(uGrain, vec2(v, t) * .8 + op.xz).g * .08; if (d > .075 + wob && av < .9 && t > .07 && t < .95) discard; h += .0004 * smoothstep(.1, .0, d); alb *= 1. + .12 * smoothstep(.06, .0, d);
+  } else if (id == 22) { // 瓷器上的手繪小花
+    vec2 c = vec2(v * 4., t * 2.6 + .2); c.x += mod(floor(c.y), 2.) * .5; vec2 i = floor(c), f = (fract(c) - .5) * vec2(1., 1.); float r = hash12(mod(i, 8.) + 2.7), d = length(f), a = atan(f.y, f.x) + r * 6.28; float fl = .17 + .045 * cos(a * 5.), aa = fwidth(d) * 1.2 + .004; float k = smoothstep(fl + aa, fl - aa, d);
+    vec2 g1 = vec2(f.x * .8 + f.y * .6, f.y * .8 - f.x * .6), g2 = vec2(f.x * .8 - f.y * .6, f.y * .8 + f.x * .6); float lf = min(length((g1 - vec2(.27, 0.)) * vec2(1., 2.3)), length((g2 + vec2(.27, 0.)) * vec2(1., 2.3))); alb = mix(alb, vec3(.42, .56, .43), smoothstep(.1 + aa, .1 - aa, lf) * .8);
+    alb = mix(alb, r > .62 ? vec3(.86, .5, .56) : r > .3 ? vec3(.5, .56, .8) : vec3(.88, .66, .38), k * .82); alb = mix(alb, vec3(.97, .88, .6), smoothstep(.055 + aa, .055 - aa, d)); alb *= 1. - .16 * smoothstep(.03, .0, abs(d - .1)) * k;
+  } else if (id == 23) { // 格紋布
+    vec2 c = gQ / .03, f = abs(fract(c) - .5), aa = fwidth(c) + .02; float a = smoothstep(.25 - aa.x, .25 + aa.x, f.x), b = smoothstep(.25 - aa.y, .25 + aa.y, f.y); alb = mix(alb, vec3(.97, .94, .91), (a + b) * .42); h += (sin(gQ.x * 2600.) + sin(gQ.y * 2600.)) * .00004 * smoothstep(.0016, .0006, fwidth(gQ.x));
   }
 }
 `;
@@ -215,7 +230,7 @@ void main(){ mat4 m = modelMatrix;
   vec4 w = m * vec4(position, 1.); vY = w.y; vQ = puv; vId = aux.x; gl_Position = projectionMatrix * viewMatrix * w; vD = gl_Position.z * .5 + .5; }`;
 const cut = /* glsl */`
 varying vec2 vQ; varying float vId; varying float vY; varying float vD;
-void cutout(){ if (abs(vId - 5.) < .5) { float av = abs(vQ.x), t = vQ.y; vec2 c = vec2(vQ.x * 3.2, t * 7.); c.x += mod(floor(c.y), 2.) * .5; if (length((fract(c) - .5) * vec2(1., 1.15)) < .27 && av < .82 && t > .2 && t < .9) discard; } }`;
+void cutout(){ if (abs(vId - 5.) < .5) { float av = abs(vQ.x), t = vQ.y; vec2 c = vec2(vQ.x * 3.2, t * 7.); c.x += mod(floor(c.y), 2.) * .5; if (length((fract(c) - .5) * vec2(1., 1.15)) < .27 && av < .82 && t > .2 && t < .9) discard; } if (abs(vId - 21.) < .5) { float av = abs(vQ.x), t = vQ.y; vec2 f = abs(fract(vec2(vQ.x * 3.1, t * 11. - av * 2.2)) - .5); if (.5 - max(f.x, f.y) > .12 && av < .9 && t > .07 && t < .95) discard; } }`;
 export const shadowMat = new THREE.ShaderMaterial({ vertexShader: casterVert, fragmentShader: cut + 'void main(){ cutout(); gl_FragColor = vec4(vD, 0., 0., 1.); }', side: THREE.DoubleSide });
 export const heightMat = new THREE.ShaderMaterial({ vertexShader: casterVert, fragmentShader: cut + 'void main(){ cutout(); gl_FragColor = vec4(max(vY, 0.), 0., 0., 1.); }', side: THREE.DoubleSide });
 
