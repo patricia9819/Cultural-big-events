@@ -294,6 +294,8 @@ export class Batch {
 
   geometry() {
     const g = new THREE.BufferGeometry(), n = this.count;
+    // 算不出方向的法線（例如圓心那一點）改成朝上，不然畫面會出現黑點
+    const N = this.N.a; for (let i = 0; i < n * 3; i += 3) if (!(N[i] * N[i] + N[i + 1] * N[i + 1] + N[i + 2] * N[i + 2] > 0.01)) { N[i] = N[i + 2] = 0; N[i + 1] = 1; }
     g.setAttribute('position', new THREE.BufferAttribute(this.P.a.slice(0, n * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(this.N.a.slice(0, n * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.K.a.slice(0, n * 3), 3));

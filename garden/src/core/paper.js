@@ -177,7 +177,7 @@ uniform float uOpacity; uniform vec2 uGS; uniform vec3 uTint; uniform float uGra
 ${LIGHT_GLSL}
 ${PATTERN_GLSL}
 void main(){
-  vec3 N0 = normalize(vN); if (!gl_FrontFacing) N0 = -N0;
+  vec3 N0 = dot(vN, vN) > 1e-6 ? normalize(vN) : vec3(0., 1., 0.); if (!gl_FrontFacing) N0 = -N0;
   vec3 alb = vCol * uTint, an = abs(N0); float tr = vAux.z, gl = max(vAux.w, 0.), foil = max(-vAux.w, 0.), h = 0.;
   vec2 gq = an.y > an.x && an.y > an.z ? vO.xz : (an.x > an.z ? vO.zy : vO.xy);
   vec4 g1 = texture2D(uGrain, gq * uGS.x), g2 = texture2D(uGrain, gq * uGS.y + .37);

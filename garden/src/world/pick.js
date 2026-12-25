@@ -25,6 +25,8 @@ export class Picker {
   _bed(a, pad = 0) { let b = -1, m = HALF + pad; BED_ANG.forEach((q, i) => { const e = Math.abs(a - q); if (e < m) { m = e; b = i; } }); return b; }
   // 花的外圍大小：[半徑, 高]
   _size(i) { const s = this.w.plants.slots[i]; if (!s.mesh || s.leaving) return null; const b = s.mesh.geometry.boundingBox, z = s.mesh.scale.x; return [clamp(Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z) * z * 0.78, 0.09, 0.27), Math.max(0.12, b.max.y * z)]; }
+  // 視線有沒有穿過這座花圃裡的花
+  _flower(b) { for (let i = b * 8; i < b * 8 + 8; i++) { const q = CELLS[i], s = this._size(i); if (s && this._cyl(q.x, q.z, q.y, q.y + s[1] + 0.03, s[0] * 1.15)) return true; } return false; }
   // 花瓣、花莖離游標多近：把頂點投影到畫面上比對（隔著花莖間的空隙也能點到後面的土）
   _near(i, px, py, W, H, R) {
     const s = this.w.plants.slots[i], cam = this.w.cam, P = s.mesh.geometry.attributes.position.array, m = _m.copy(cam.projectionMatrix).multiply(cam.matrixWorldInverse).multiply(s.mesh.matrixWorld).elements, st = P.length > 60000 ? 6 : 3; let best = R * R, z = 0;
@@ -41,7 +43,7 @@ export class Picker {
     if (lv === 'garden') {
       add(this._cyl(SIGN[0], SIGN[2], 0, 1.75, 0.42), { type: 'sign' }); add(this._cyl(FOUNTAIN[0], FOUNTAIN[2], 0, 2.1, 1.5), { type: 'fountain' });
       const t = (ZF - this.o.z) / this.d.z; if (t > 0) { const x = this.o.x + this.d.x * t, y = this.o.y + this.d.y * t; if (Math.abs(x) < HX + 0.15 && y > 0 && y < 4.6) L.push({ t, type: 'door' }); }
-      for (const y of [1.0, 0.72, Y1, Y0]) { const p = this._plane(y); if (!p) continue; const [r, a] = this._polar(p), b = this._bed(a, 0.02); if (b >= 0 && r > R0 - 0.05 && r < R2 + (y > 0.6 ? 0.1 : 0.25)) { L.push({ t: p[2], type: 'bed', b }); break; } }
+      for (const y of [1.0, 0.72, Y1, Y0]) { const p = this._plane(y); if (!p) continue; const [r, a] = this._polar(p), b = this._bed(a, 0.02); if (b >= 0 && r > R0 - 0.05 && r < R2 + (y > 0.6 ? 0.1 : 0.25)) { L.push({ t: p[2], type: 'bed', b, air: y > 0.6 && !this._flower(b) }); break; } }
     } else {
       for (let i = inn ? 32 : 0; i < (inn ? CELLS.length : 32); i++) {
         const q = CELLS[i], s = this._size(i), v = { type: 'cell', i }, box = q.zone === 'nursery';
@@ -54,8 +56,8 @@ export class Picker {
         if (o.decor) for (const s of DECOR_SPOTS) add(this._cyl(s.x, s.z, 0, 0.9, 0.5), { type: 'spot', i: s.i }, 6);
       }
     }
-    // 擺好的造景：點一下會動
-    if (!inn && !o.soil && !o.decor) for (const s of w.decor.slots) if (s.id) add(this._cyl(s.s.x, s.s.z, 0, s.h || 1, 0.42), { type: 'decor', i: s.s.i });
+    // 擺好的造景：點一下會動。花圃上方只是空氣的時候，讓給後面的造景
+    if (!inn && !o.soil && !o.decor) { const n = L.length; for (const s of w.decor.slots) if (s.id) add(this._cyl(s.s.x, s.s.z, 0, s.h || 1, 0.42), { type: 'decor', i: s.s.i }); if (L.length > n) for (const h of L) if (h.air) h.t = 1e6; }
     let best = null; for (const h of L) if (!best || h.t < best.t) best = h; return best;
   }
   // 畫面上離游標最近的金色露珠
