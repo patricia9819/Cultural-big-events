@@ -152,7 +152,7 @@ export const VOL6 = [
   },
   {
     id: 'fairyslipper', zh: '仙履蘭', en: "Fairy's Slipper", la: 'Paphiopedilum fatuae', lang: '午夜以後，魔法還在', hours: 12, base: 'beeorchid', cond: { decor: 'fairyring' }, need: 5, tone: '#f1dcd8',
-    riddle: '會假扮成小蜜蜂的那朵花，在蘑菇圈裡跳了一整晚的舞，還掉了一隻鞋。', how: '在精靈蘑菇圈旁照料盛開的蜂蘭',
+    riddle: '會假扮成小蜜蜂的那朵花，在蘑菇圈裡跳了一整晚的舞，還掉了一隻鞋。', how: '在蘑菇仙子圈旁照料盛開的蜂蘭',
     desc: '玫瑰金的小鞋子繫著蝴蝶結，尺寸剛好是仙女的腳。早上如果鞋裡有露水，表示她昨晚回來過。',
     seed: { type: 'pearl', c: '#dba79a', c2: '#f9e6dc', n: 5, s: 0.72, glow: -0.4 }, sprout: { type: 'spear', g: G.deep, tint: '#d3a59c', n: 3, s: 0.95 },
     build(b, st, r) {
