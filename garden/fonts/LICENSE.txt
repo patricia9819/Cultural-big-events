@@ -1,12 +1,9 @@
-這個資料夾的字型都是開源字型，只留下遊戲用到的字（用 tools/fonts.py 產生）：
+這個資料夾的字型是 Google Fonts 上的「Huninn」（粉圓），只留下遊戲用到的字（用 tools/fonts.py 產生）。
+原字型沒有「耬」，這個字是用同一套字型裡「耕」和「縷」的筆畫拼出來的。
 
-kai.woff2       LXGW WenKai TC（霞鶩文楷）
-serif.woff2     Noto Serif TC（思源宋體）
-latin*.woff2    Cormorant Garamond
+huninn.woff2    Huninn（https://fonts.google.com/specimen/Huninn）
 
-Copyright 2024 The LXGW WenKai Project Authors (https://github.com/lxgw/LxgwWenkaiTC)
-Copyright Google Inc. (Noto Serif TC)
-Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
+Copyright 2025 The Huninn Project Authors (https://github.com/justfont/Huninn)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

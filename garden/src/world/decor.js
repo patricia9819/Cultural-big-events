@@ -1,17 +1,20 @@
 // 造景擺件：放在花圃後方，會影響前面那座花圃裡的花
-import { THREE, Batch, PAT, P, C, W, mix, lighten, darken, vary, TAU, PI, GOLDEN, lerp, smooth, clamp, M, T, RX, RY, RZ, S, rng, mesh, mat, polar, Scatter, both, leafBall, leafVine, boss, acanthus, spiral, bez, arc, cScroll, shapeFrom, scallop, roundRect } from './craft.js';
+import { THREE, Batch, PAT, P, C, W, mix, lighten, darken, vary, TAU, PI, GOLDEN, lerp, smooth, clamp, M, T, RX, RY, RZ, S, rng, mesh, mat, polar, Scatter, both, leafBall, leafVine, boss, acanthus, spiral, bez, arc, cScroll, shapeFrom, scallop, roundRect, LAYER } from './craft.js';
 import { bead } from '../flora/kit.js';
 import { easeOutBack } from '../core/util.js';
 import { BED_ANG } from './beds.js';
 import { bird } from './garden.js';
+import { glassMaterial } from './house.js';
+import { IV, IVE, ST, STL, STD, tuft, goldRing, starShape } from './decorkit.js';
+import { TEA } from './decor2.js';
+import { ZOO } from './decor3.js';
+import { HOUSE } from './decor4.js';
+import { SKY } from './decor5.js';
 
-const D2R = PI / 180, IV = '#f7f4ec', IVE = '#ffffff', ST = '#ece5da', STL = '#faf6ee', STD = '#d8cec2';
-// 每座花圃後方左右各一處（畫面上不標示，點草地就能擺）
-export const DECOR_SPOTS = BED_ANG.flatMap((a, bed) => [-1, 1].map((s, k) => { const an = a + s * 8 * D2R, [x, z] = polar(7.42, an); return { i: bed * 2 + k, bed, side: s, a: an, x, z, rot: -an }; }));
-
-const tuft = (sc, r, R, n = 18, cols = ['#a9c19b', '#c1d3ac', '#b6caa2']) => { for (let i = 0; i < n; i++) { const a = r() * TAU, d = R * r.r(0.85, 1.25); sc.on('leaf', [Math.cos(a) * d, 0.02, Math.sin(a) * d], [Math.cos(a) * 0.6, 1, Math.sin(a) * 0.6], r.r(0.06, 0.1), vary(r.pick(cols), r, 0.08), r, 0.3); } for (let i = 0; i < n / 3; i++) { const a = r() * TAU, d = R * r.r(1.0, 1.3); sc.on('blossom', [Math.cos(a) * d, r.r(0.05, 0.1), Math.sin(a) * d], [Math.cos(a) * 0.4, 1, Math.sin(a) * 0.4], 0.03, r.pick(['#fdf3e6', '#d5c7ec', '#f8d6da', '#fbe7b4']), r, 0.2); } };
-const goldRing = (b, R, y, t = 0.007, d = 0.01, n = 40) => b.set({ pat: 0, glow: -0.9 }, () => b.at(M(T(0, y, 0), RX(-PI / 2)), () => { const p = []; for (let i = 0; i < n; i++) { const a = (i / n) * TAU; p.push([Math.cos(a) * R, Math.sin(a) * R]); } b.ribbon(p, t, d, W.gold, W.goldL, true); }));
-const starShape = (R, k = 0.45, n = 5) => shapeFrom([...Array(n * 2)].map((_, i) => { const a = PI / 2 + (i / (n * 2)) * TAU, q = i % 2 ? R * k : R; return [Math.cos(a) * q, Math.sin(a) * q]; }));
+const D2R = PI / 180;
+// 每座花圃後方左右各一處，再往外的草地上左右各一處（畫面上不標示，點草地就能擺）
+const BACK = [[-64.5, -51.5], [-38.5, -25.5], [25.5, 38.5], [51.5, 64.5]], spotAt = (i, bed, side, R, an, row) => { const [x, z] = polar(R, an); return { i, bed, side, row, a: an, x, z, rot: -an }; };
+export const DECOR_SPOTS = [...BED_ANG.flatMap((a, bed) => [-1, 1].map((s, k) => spotAt(bed * 2 + k, bed, s, 7.42, a + s * 8 * D2R, 0))), ...BED_ANG.flatMap((a, bed) => [-1, 1].map((s, k) => spotAt(8 + bed * 2 + k, bed, s, 9.25, BACK[bed][k] * D2R, 1)))];
 
 export const BUILD = {
   // 石雕鳥浴盆
@@ -20,7 +23,7 @@ export const BUILD = {
       b.lathe([[0.1, 0.67, 0], [0.2, 0.695, 0.7], [0.32, 0.755, 1], [0.375, 0.815, 1], [0.39, 0.835, 0.8], [0.38, 0.845, 0.7], [0.35, 0.82, 0.6], [0.26, 0.775, 0.3], [0.001, 0.765, 0]], 72, (t) => mix(STD, '#fdfaf4', smooth(0, 0.6, t)), { flute: 12, fluteA: 0.045 }); });
     b.at(T(0, 0.2, 0), () => { for (let i = 0; i < 6; i++) b.at(RY(i * TAU / 6), () => b.at(T(0.09, 0, 0), () => acanthus(b, 0.15, 0.045, ST, { tilt: 0.0, bend: 0.7, trans: 0 }))); });
     b.set({ pat: 0, glow: -0.4 }, () => b.lathe([[0.0001, 0.808], [0.16, 0.808], [0.332, 0.807]], 40, (t) => mix('#b7dbe6', '#9cc8dc', t))); b.set({ pat: 0 }, () => { for (const [x, z, R] of [[-0.09, 0.05, 0.1], [-0.09, 0.05, 0.06], [0.12, -0.08, 0.07], [0.12, -0.08, 0.035]]) b.at(M(T(x, 0.81, z), RX(-PI / 2)), () => { const p = []; for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; p.push([Math.cos(a) * R, Math.sin(a) * R]); } b.ribbon(p, 0.005, 0.003, '#e9f5f7', '#ffffff', true); }); });
-    goldRing(b, 0.107, 0.612); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; bead(b, Math.cos(a) * 0.345, 0.742, Math.sin(a) * 0.345, 0.012, STL); }
+    goldRing(b, 0.107, 0.612); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; bead(b, Math.cos(a) * 0.304, 0.742, Math.sin(a) * 0.304, 0.0135, STL); }
     b.at(M(T(0.24, 0.835, 0.26), RY(-2.2)), () => bird(b, '#a9c4e0', '#fdf3e6')); b.at(M(T(-0.33, 0.835, 0.12), RY(1.5), S(0.88)), () => bird(b, '#f0b9bd', '#fff4ec')); for (let i = 0; i < 3; i++) sc.put('rosette', M(T([-0.05, 0.03, 0.09][i], 0.815, [-0.16, -0.19, 0.1][i]), S(0.045 - i * 0.006)), ['#f7c8d2', '#fdeeea', '#dccff0'][i]);
     const v = []; for (let i = 0; i <= 18; i++) { const t = i / 18, a = t * 7; v.push([Math.cos(a) * (0.13 - 0.03 * t), 0.14 + t * 0.44, Math.sin(a) * (0.13 - 0.03 * t)]); } leafVine(sc, v, 0.02, 52, 0.05, ['#a9c19d', '#c1d3ac'], r); tuft(sc, r, 0.26, 26);
   },
@@ -48,6 +51,7 @@ export const BUILD = {
     const wd = '#d3b28e', wl = '#e9d0b0'; b.set({ pat: PAT.wood }, () => { for (const x of [-0.3, 0.3]) for (const z of [-0.2, 0.2]) b.at(T(x, z < 0 ? 0.665 : 0.24, z), () => b.box(0.05, z < 0 ? 1.33 : 0.48, 0.05, wd, { bevel: 0.01 })); for (let i = 0; i < 4; i++) b.at(T(0, 0.49, lerp(-0.2, 0.2, i / 3)), () => b.box(0.76, 0.035, 0.125, i % 2 ? wd : wl, { bevel: 0.008 })); b.at(T(0, 0.17, 0), () => b.box(0.66, 0.025, 0.4, wl)); for (const x of [-0.3, 0.3]) b.at(T(x, 0.92, 0.2), () => b.box(0.045, 0.84, 0.045, wd, { bevel: 0.01 }));
       for (const s of [-1, 1]) b.at(M(T(s * 0.225, 1.45, 0), RZ(-s * 0.62)), () => { for (let i = 0; i < 3; i++) b.at(T((i - 1) * 0.17, 0.0 + (1 - i) * 0.004 * s, 0), () => b.set({ pat: PAT.scale }, () => b.box(0.18, 0.018, 0.62, i % 2 ? '#eebfbd' : '#f5d3cf', { bevel: 0.005, edge: '#fdeeea' }))); }); });
     b.set({ pat: 0 }, () => { b.at(T(0, 1.4, 0.24), () => { b.slab(shapeFrom([[-0.36, -0.08], [0.36, -0.08], [0.0, 0.17]]), 0.014, '#fdf4e4', { edge: '#ffffff' }); b.at(M(T(0, 0.0, 0.02), RX(PI / 2)), () => { b.ring(6, { L: 0.05, W: 0.021, prof: P.round, tilt: 1.42, c0: '#f7d58c', c1: '#fdf0c8', nu: 3, nv: 2, pat: 0 }); b.ball(0, 0.006, 0, 0.012, W.gold); }); }); for (let i = 0; i < 15; i++) { const t = i / 14, s = t < 0.5 ? -1 : 1, u = Math.abs(t - 0.5) * 2, x = s * u * 0.43, y = 1.585 - u * 0.3; b.at(M(T(x, y - 0.02, 0.312), RZ(-s * 0.62 * (u > 0.02 ? 1 : 0))), () => b.slab(shapeFrom(arc(0, 0, 0.033, PI, TAU, 7)), 0.008, i % 2 ? '#fffaf2' : '#f6d9c0')); } });
+    b.set({ pat: 0 }, () => b.at(M(T(0, 1.602, 0), RX(PI / 2)), () => b.lathe([[0.0001, -0.32], [0.026, -0.32], [0.026, 0.32], [0.0001, 0.32]], 14, '#fdf4e4')));
     // 草編蜂巢
     b.at(T(-0.06, 0.508, 0.01), () => { const pr = []; for (let i = 0; i <= 44; i++) { const t = i / 44, a = t * PI / 2, k = 0.012 * Math.abs(Math.sin(t * PI * 11)); pr.push([(0.225 + k) * Math.pow(Math.cos(a), 0.62) + 0.0001, 0.39 * Math.sin(a) + k * 0.4]); } b.set({ pat: PAT.weave }, () => b.lathe(pr, 34, (t) => mix('#d9b178', '#f6e0ae', 0.35 + 0.5 * Math.abs(Math.sin(t * PI * 11))), { hard: false })); b.set({ pat: 0 }, () => { b.at(M(T(0, 0.085, 0.222), RX(-0.13)), () => { b.slab(shapeFrom([...arc(0, 0, 0.05, 0, PI, 12), [-0.05, -0.05], [0.05, -0.05]]), 0.008, '#7d6350'); b.ribbon([[0.056, -0.05], ...arc(0, 0, 0.056, 0, PI, 14), [-0.056, -0.05]], 0.014, 0.022, '#e9c98f', '#fbeac2'); }); b.at(T(0, 0.02, 0.27), () => b.box(0.17, 0.012, 0.08, wl)); b.lathe([[0.03, 0.385], [0.035, 0.4], [0.02, 0.42], [0.0001, 0.44]], 12, '#e9c98f', { hard: false }); }); });
     b.at(T(0.24, 0.508, 0.1), () => b.set({ pat: 0 }, () => { b.lathe([[0.045, 0], [0.056, 0.012], [0.056, 0.08], [0.044, 0.1], [0.044, 0.108]], 16, (t) => mix('#efb765', '#f9d692', t)); b.lathe([[0.052, 0.104], [0.054, 0.12], [0.03, 0.132], [0.0001, 0.136]], 16, '#f4c6cb'); for (let i = 0; i < 12; i++) { const a = i * TAU / 12; b.at(M(RY(-a), T(0.052, 0.106, 0), RZ(-2.2)), () => b.petal({ L: 0.024, W: 0.015, prof: P.round, tilt: 1.5, c0: '#f4c6cb', c1: '#fdeeea', nu: 2, nv: 2, pat: 0 })); } b.at(T(0, 0.05, 0.055), () => b.slab(shapeFrom(scallop(0, 0, 0.024, 0.024, 6, 0.14)), 0.003, '#fffaf0')); }));
@@ -90,15 +94,35 @@ const PIN = [[0, 0.02, 1.2, 0], [-0.15, 0.05, 0.86, 0.12], [0.16, 0.03, 0.96, -0
 function vane(R, cs) { const b = new Batch(1200), n = 8; b.set({ pat: 0, trans: 0.4 }, () => { for (let i = 0; i < n; i++) b.at(RZ((i / n) * TAU), () => { const c = C(cs[i % cs.length]), l = lighten(c, 0.45); b.surf(5, 4, (u, v) => { const a = v * 0.72, q = R * u, lift = Math.sin(v * PI * 0.62) * R * 0.2 * Math.sin(u * PI * 0.85 + 0.2); return [Math.cos(a) * q * (1 - 0.13 * v), Math.sin(a) * q, 0.01 + lift, mix(c, l, v), v * 2 - 1, u]; }); }); }); b.set({ pat: 0, glow: -0.8 }, () => { b.at(M(T(0, 0, R * 0.12), RX(PI / 2)), () => { b.lathe([[0.001, -0.01], [R * 0.13, -0.008], [R * 0.13, 0.004], [R * 0.06, 0.016], [0.0001, 0.02]], 14, W.goldL); }); }); return b.geometry(); }
 const VCOL = [['#f5bcc6', '#fdf0dc'], ['#cbbde8', '#fdf4ea'], ['#b9d6cc', '#fbe5b0']];
 
+
+/* 造景定義：
+   build(b, sc, r) 不動的部分；glass(b) 玻璃；lamp 燈光（本地座標）
+   move[] 會動的零件：n 個複本、at(k) 放置矩陣、build 建模（原點＝轉軸）、run(o, q, k) 每格更新
+   q = { t 時間, dt, w 風, p 被點一下之後的活力 0..1, s 這件造景自己的狀態 }；far＝會大幅移動，不畫影子 */
+const VANE = PIN.map(([x, z, h, rz], k) => ({ at: () => T(x - Math.sin(rz) * h, Math.cos(rz) * h - 0.02, z + 0.03), geo: () => vane([0.24, 0.17, 0.19][k], VCOL[k]), run: (o, q) => { o.rotation.z -= q.dt * (0.35 + q.w * 1.1 + q.p * 9) * (1 + k * 0.23) * (0.7 + 0.3 * Math.sin(q.t * 0.5 + k)); } }));
+export const DEF = { ...Object.fromEntries(Object.entries(BUILD).map(([k, build]) => [k, { build }])), ...TEA, ...ZOO, ...HOUSE, ...SKY };
+Object.assign(DEF.pinwheel, { move: VANE }); Object.assign(DEF.lantern, { lamp: [{ p: [0.36, 1.1, 0], r: 3.4, c: [1.0, 0.86, 0.55], k: 0.9 }] }); Object.assign(DEF.fairyring, { lamp: [{ p: [0, 0.75, 0], r: 2.2, c: [1.0, 0.72, 0.6], k: 0.45 }] });
+
 const cache = {};
 export class DecorSet {
-  constructor(world) { this.world = world; this.g = new THREE.Group(); world.scene.add(this.g); this.slots = DECOR_SPOTS.map((s) => { const g = new THREE.Group(); g.position.set(s.x, 0, s.z); g.rotation.y = s.rot; this.g.add(g); return { s, g, id: null, k: 1, spin: [] }; }); this.t = 0; }
-  _geo(id) { if (cache[id]) return cache[id]; const b = new Batch(30000), sc = new Scatter(), r = rng('decor' + id); BUILD[id](b, sc, r); return (cache[id] = { geo: b.geometry(), sc }); }
+  constructor(world) { this.world = world; this.g = new THREE.Group(); world.scene.add(this.g); this.slots = DECOR_SPOTS.map((s) => { const g = new THREE.Group(); g.position.set(s.x, 0, s.z); g.rotation.y = s.rot; this.g.add(g); return { s, g, id: null, k: 1, mv: [], p: 0, st: {} }; }); this.t = 0; }
+  _geo(id) {
+    if (cache[id]) return cache[id]; const D = DEF[id], b = new Batch(30000), sc = new Scatter(), r = rng('decor' + id); D.build(b, sc, r); const c = (cache[id] = { geo: b.geometry(), sc, mv: [], glass: null }); if (D.glass) { const q = new Batch(2000); D.glass(q); c.glass = q.geometry(); }
+    for (const d of D.move || []) { const n = d.n || 1, G = d.vary ? null : this._part(d, r, 0); for (let k = 0; k < n; k++) c.mv.push({ ...(G || this._part(d, r, k)), at: d.at ? d.at(k) : T(0, 0, 0), run: d.run, far: d.far, k }); } c.h = c.geo.boundingBox.max.y; for (const m of c.mv) c.h = Math.max(c.h, new THREE.Vector3().setFromMatrixPosition(m.at).y + (m.far ? 0 : m.geo.boundingBox.max.y)); return c;
+  }
+  _part(d, r, k) { if (d.geo) return { geo: d.geo(k), sc: null }; const b = new Batch(4000), sc = new Scatter(); d.build(b, sc, r, k); return { geo: b.geometry(), sc }; }
   set(i, id, anim = true) {
-    const s = this.slots[i]; if (s.id === id) return; s.id = id; s.g.clear(); s.spin = []; if (id) { const c = this._geo(id); s.g.add(mesh(c.geo, 'fine'), ...c.sc.build(0.1)); s.h = c.geo.boundingBox.max.y; if (id === 'pinwheel') PIN.forEach(([x, z, h, rz], k) => { const m = mesh(cache['v' + k] || (cache['v' + k] = vane([0.24, 0.17, 0.19][k], VCOL[k])), 'fine'); m.position.set(x - Math.sin(rz) * h, Math.cos(rz) * h - 0.02, z + 0.03); s.g.add(m); s.spin.push(m); }); s.k = anim ? 0 : 1; }
+    const s = this.slots[i]; if (s.id === id) return; s.id = id; s.g.clear(); s.mv = []; s.st = {}; s.p = 0; if (id) {
+      const c = this._geo(id); s.g.add(mesh(c.geo, 'fine'), ...c.sc.build(0.1)); s.h = c.h;
+      for (const m of c.mv) { const a = new THREE.Group(), o = new THREE.Group(), L = [mesh(m.geo, 'fine', { shadow: !m.far, height: false }), ...(m.sc ? m.sc.build(0.05, { noHeight: true }) : [])]; if (m.far && m.sc) for (const q of L) q.layers.disable(LAYER.shadow); a.applyMatrix4(m.at); o.add(...L); a.add(o); s.g.add(a); s.mv.push({ o, run: m.run, k: m.k }); }
+      if (c.glass) { const g = new THREE.Mesh(c.glass, glassMaterial()); g.renderOrder = 6; s.g.add(g); } this._run(s, 0, 0.3); s.k = anim ? 0 : 1; s.g.scale.setScalar(anim ? 0.001 : 1);
+    }
     this.world.dirty(anim ? 0.9 : 0.05); this._lights();
   }
-  _lights() { const L = (this.world.extraLights = []); for (const s of this.slots) { if (s.id === 'lantern') { const c = Math.cos(s.s.rot), n = Math.sin(s.s.rot); L.push({ p: [s.s.x + c * 0.36, 1.1, s.s.z - n * 0.36], r: 3.4, c: [1.0, 0.86, 0.55], k: 0.9 }); } else if (s.id === 'fairyring') L.push({ p: [s.s.x, 0.75, s.s.z], r: 2.2, c: [1.0, 0.72, 0.6], k: 0.45 }); } }
+  _lights() { const L = (this.world.extraLights = []); for (const s of this.slots) for (const l of (s.id && DEF[s.id].lamp) || []) { const c = Math.cos(s.s.rot), n = Math.sin(s.s.rot), [x, y, z] = l.p; L.push({ ...l, p: [s.s.x + c * x + n * z, y, s.s.z - n * x + c * z] }); } }
   has(bed, id) { return this.slots.some((s) => s.s.bed === bed && s.id === id); }
-  update(dt, wind) { this.t += dt; for (const s of this.slots) { if (s.k < 1) { s.k = Math.min(1, s.k + dt / 0.8); s.g.scale.setScalar(Math.max(0.001, easeOutBack(s.k))); } s.spin.forEach((m, k) => { m.rotation.z -= dt * (0.35 + wind * 1.1) * (1 + k * 0.23) * (0.7 + 0.3 * Math.sin(this.t * 0.5 + k)); }); } }
+  // 點一下：讓會動的零件更有活力
+  poke(i) { const s = this.slots[i]; if (s && s.id) s.p = 1; }
+  _run(s, dt, wind) { const q = { t: this.t + s.s.i * 1.7, dt, w: wind, p: s.p, s: s.st }; for (const m of s.mv) m.run(m.o, q, m.k); }
+  update(dt, wind) { this.t += dt; for (const s of this.slots) { if (!s.id) continue; if (s.k < 1) { s.k = Math.min(1, s.k + dt / 0.8); s.g.scale.setScalar(Math.max(0.001, easeOutBack(s.k))); } if (s.p > 0) { s.p = Math.max(0, s.p - dt / 3.2); if (s.k >= 1) { const e = Math.sin((1 - s.p) * 22) * Math.exp(-(1 - s.p) * 9) * 0.05; s.g.scale.set(1 + e, 1 - e, 1 + e); } } if (s.mv.length) this._run(s, dt, wind); } }
 }

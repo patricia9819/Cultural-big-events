@@ -12,10 +12,12 @@ import { FOUNTAIN } from './world/ground.js';
 import { BY_ID, SPECIES } from './flora/index.js';
 import { Game } from './game/game.js';
 import * as R from './game/rules.js';
-import { UI, pic } from './ui/ui.js';
+import { UI, pic, dpic, cpic, nameOf } from './ui/ui.js';
 import { Sound } from './ui/sound.js';
 import { Claude } from './ui/claude.js';
 import { clamp, lerp } from './core/util.js';
+
+const POKE = { water: 'splash', animal: 'pod', house: 'grow', tea: 'bloom', sky: 'grow' };
 
 const KEY = 'paper-garden-v1', KEY_DEMO = 'paper-garden-demo-v1', KEY_OPT = 'paper-garden-opt-v1', DEMO_SPEED = 240, HOUR = R.HOUR;
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch { return false; } }, del(k) { try { localStorage.removeItem(k); } catch { /* 沒有儲存空間就算了 */ } } };
@@ -31,7 +33,7 @@ const ORDER = ['low', 'mid', 'high'];
 class App {
   constructor(root) {
     this.root = root; this.cv = root.querySelector('canvas'); this.win = window; this.mode = null; this.fresh = new Set(); this.news = 0; this.keys = false;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.opt = { quality: 'auto', calm, badge: true, music: 0.6, amb: 0.6, tier: 'high', ...(store.get(KEY_OPT) || {}) }; this.snd = new Sound({ music: this.opt.music, amb: this.opt.amb });
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.opt = { quality: 'auto', calm, badge: true, music: 0.6, amb: 0.6, tier: 'high', ...(store.get(KEY_OPT) || {}) }; this.snd = new Sound({ music: this.opt.music, amb: this.opt.amb }); this.snd.onremote = () => this.toggleSound();
     this.tick = this.tick.bind(this); this.lastInput = performance.now(); this.soilK = new Float32Array(CELLS.length).fill(-1); this.dewAt = new Float32Array(CELLS.length).fill(-99); this.claude = new Claude(this);
   }
   get level() { return this.world.rig.tr ? this.world.rig.tr.b : this.world.rig.level; }
@@ -47,7 +49,7 @@ class App {
     this.picker = new Picker(this.world); this.world.rig.onArrive = (lv) => this._arrive(lv); const mid = this.world.rig.onMid; this.world.rig.onMid = (b, a) => { mid(b, a); this._detail(b); }; this.world.rig.calm = this.opt.calm;
     this._load(hot && hot.save); this.ui = new UI(this, this.root); this._resize(); this._sync(false); this.world.rig.jump('garden', 0); this._detail('garden'); await step(0.76, '替花瓣上色'); while (this.world.plants.queue.length) { for (let k = 0; k < 3 && this.world.plants.queue.length; k++) this.world.plants._step(); await step(0.76 + 0.12 * (1 - this.world.plants.queue.length / 52)); }
     await step(0.9, '等陽光進來'); this.world.focusFor('garden'); try { await this.eng.renderer.compileAsync(this.world.scene, this.world.cam); } catch { /* 直接畫也可以 */ } this.world.update(0.016); this.world.render(); await step(1);
-    this._input(); this._life(); this.ui.draw(); this.last = performance.now(); this.t0 = this.last; this.win.requestAnimationFrame(this.tick); cover.classList.add('go'); setTimeout(() => cover.remove(), 1300); setTimeout(() => this._greet(), 900);
+    this._input(); this._life(); this.ui.draw(); this.last = performance.now(); this.t0 = this.last; this.win.requestAnimationFrame(this.tick); cover.classList.add('go'); setTimeout(() => cover.remove(), 1300); setTimeout(() => this._greet(), 900); setTimeout(() => this.world.fx.warm(this.game.s.skin), 2600);
     try { window.claude?.hot?.snapshot?.(() => (this.demo ? {} : { save: this.game.json() })); } catch { /* 不在那個環境裡 */ } this.claude.start();
   }
   _load(raw) {
@@ -55,13 +57,13 @@ class App {
   }
   // 剛回到花園：先說說離開時發生的事
   _greet() {
-    const day = new Date().toLocaleDateString('sv'), gift = this.demo ? null : this.game.daily(day), g = this.game; if (g.isNew && !g.s.tips.hello) { g.s.tips.hello = 1; this.ui.welcome(); this.save(); return; } const E = this.awayEv, L = [], cnt = (t) => E.filter((e) => e.type === t), zh = (id) => BY_ID[id].zh, list = (ids) => { const u = [...new Set(ids)]; return u.slice(0, 3).map(zh).join('、') + (u.length > 3 ? '等' : ''); };
+    const day = new Date().toLocaleDateString('sv'), gift = this.demo ? null : this.game.daily(day), g = this.game, tip = g.s.tips, old = !g.isNew && !this.demo && !tip.v2; tip.v2 = 1; if (old) this.ui.news(); if (g.isNew && !tip.hello) { tip.hello = 1; this.ui.welcome(); this.save(); return; } const E = this.awayEv, L = [], cnt = (t) => E.filter((e) => e.type === t), zh = (id) => BY_ID[id].zh, list = (ids) => { const u = [...new Set(ids)]; return u.slice(0, 3).map(zh).join('、') + (u.length > 3 ? '等' : ''); };
     if (this.awayMs > 20 * 60e3) {
       const b = cnt('bloom'), p = cnt('pod').filter((e) => g.s.pods.some((q) => q.id === e.id)), m = [...cnt('omen'), ...cnt('mutate')]; if (b.length) L.push([pic(b[0].id), `${b.length} 朵花盛開了：${list(b.map((e) => e.id))}。`]); if (m.length) L.push([pic(m[0].id), `${list(m.map((e) => e.from))}悄悄變成了${list(m.map((e) => e.id))}。`]); if (p.length) L.push(['pod', `花圃裡結出 ${p.length} 個種子莢，走近看看吧。`]); const th = g.thirsty(); if (th) L.push(['drop', `有 ${th} 株花口渴了，正在休息等你。`]); const s = cnt('stage').length; if (s && L.length < 3) L.push(['leaf', `${s} 株花又長高了一點。`]);
     }
-    if (gift) L.push(['dew', `今天的小禮物：${gift.coins} 枚露水幣，和一顆${zh(gift.id)}的種子。`]); if (L.length && this.awayMs > 20 * 60e3) this.ui.away(this.awayMs, L); else if (gift) this.ui.toast('dew', `今天的小禮物：${gift.coins} 枚露水幣和一顆${zh(gift.id)}種子`); for (const e of E) if (e.type === 'found') this._found(e, E); this.awayEv = []; this.save();
+    if (gift) L.push(['dew', `今天的小禮物：${gift.coins} 枚露水幣，和一顆${zh(gift.id)}的種子。`]); if (L.length && this.awayMs > 20 * 60e3) this.ui.away(this.awayMs, L); else if (gift) this.snd.sfx('daily'), this.ui.toast('dew', `今天的小禮物：${gift.coins} 枚露水幣和一顆${zh(gift.id)}種子`); for (const e of E) if (e.type === 'found') this._found(e, E); else if (e.type === 'secret') this.ui.secret(e.id); this.awayEv = []; this.save();
   }
-  _found(e, E) { const src = E.find((q) => q.id === e.id && ['omen', 'mutate', 'bloom'].includes(q.type)), how = src && src.type === 'omen' ? `${BY_ID[src.from].zh}的特殊綻放` : src && src.type === 'mutate' ? '微氣候變異' : '第一次盛開'; this.fresh.add(e.id); this.ui.found(e.id, e.coins, how); }
+  _found(e, E) { const src = E.find((q) => q.id === e.id && ['omen', 'mutate', 'bloom'].includes(q.type)), how = src && src.type === 'omen' ? `${BY_ID[src.from].zh}的${BY_ID[e.id].vol === 6 ? '祕密' : '特殊綻放'}` : src && src.type === 'mutate' ? '微氣候變異' : BY_ID[e.id].vol === 6 ? '隱藏花朵' : '第一次盛開'; this.fresh.add(e.id); this.ui.found(e.id, e.coins, how); const t = this.game.s.tips; if (!t.full && this.game.count() === SPECIES.length) { t.full = 1; this.ui.full(); } }
 
   // ---- 畫面大小與畫質 ----
   _tier() { return this.opt.quality === 'auto' ? this.opt.tier || 'high' : this.opt.quality; }
@@ -92,7 +94,9 @@ class App {
     for (let i = 0; i < 2; i++) { o[i] += (to[i] - o[i]) * k; if (Math.abs(o[i]) > 0.5 || to[i]) on = true; else o[i] = 0; } if (on) c.setViewOffset(this.W, this.H, o[0], o[1], this.W, this.H); else if (c.view && c.view.enabled) c.clearViewOffset();
   }
   // 每秒整理一次：時間前進、事件、天氣
-  _second() { const g = this.game; g.tick(this.now()); this._events(g.drain()); this._sync(true); this.ui.draw(); this.snd.env({ ...g.sky(), lv: this.level, yaw: this.world.rig.yaw, mist: g.s.clim.mist }); this._title(); if (g.dirty && performance.now() - (this.saveT || 0) > 8000) this.save(); if (g.s.sky.weather === 'auto' || g.s.sky.phase === 'auto') this.ui.panel === 'sky' && this._skyKey !== JSON.stringify(g.sky()) && this.ui.drawSky(); this._skyKey = JSON.stringify(g.sky()); this.root.classList.toggle('zen', performance.now() - this.lastInput > 50000 && !this.ui.open && !this.mode); }
+  _second() { const g = this.game; g.tick(this.now()); this._listen(); this._events(g.drain()); this._sync(true); this.ui.draw(); this.snd.env({ ...g.sky(), lv: this.level, yaw: this.world.rig.yaw, mist: g.s.clim.mist }); this._title(); if (g.dirty && performance.now() - (this.saveT || 0) > 8000) this.save(); if (g.s.sky.weather === 'auto' || g.s.sky.phase === 'auto') this.ui.panel === 'sky' && this._skyKey !== JSON.stringify(g.sky()) && this.ui.drawSky(); this._skyKey = JSON.stringify(g.sky()); this.root.classList.toggle('zen', performance.now() - this.lastInput > 50000 && !this.ui.open && !this.mode); }
+  // 配樂開著的時候，記下一共聽了多久
+  _listen() { const t = performance.now(), d = (t - (this.songT || t)) / 1000; this.songT = t; if (this.snd.on && this.opt.music > 0) this.game.listen(Math.min(d, 30)); }
   // 把遊戲狀態放進花園
   _sync(anim) {
     const g = this.game, s = g.s, w = this.world, sky = g.sky(); w.env.set(sky, !anim); w.setClimate(s.clim, !anim); s.cells.forEach((c, i) => { if (c) { const st = R.stageOf(c.g); w.plants.set(i, { id: c.id, stage: st, seed: c.k, prog: st === 4 ? 1 : (c.g - st * 0.25) * 4 }, anim); } else if (w.plants.slots[i].cur) w.plants.set(i, null, anim); w.fx.dew.want[i] = g.dewReady(i); });
@@ -106,8 +110,8 @@ class App {
     const w = this.world, big = E.filter((e) => ['bloom', 'omen', 'mutate'].includes(e.type)); for (const e of E) {
       const c = e.i !== undefined ? CELLS[e.i] : null, h = c ? w.plants.height(e.i) : 0, near = c && this.here(e.i) && !this.win.document.hidden;
       if (e.type === 'stage' && near) { w.fx.burst(c.x, c.y + h * 0.7 + 0.05, c.z, 'spark'); this.snd.sfx('grow'); } if (e.type === 'bloom') { if (near) w.fx.burst(c.x, c.y + h + 0.05, c.z, 'petal', [BY_ID[e.id].tone || '#f7c6cf', '#fbe3e4', '#fff3d6']); if (!e.first) this.ui.toast(pic(e.id), `${BY_ID[e.id].zh}盛開了`); this.snd.sfx('bloom'); }
-      if (e.type === 'omen' || e.type === 'mutate') { if (near) w.fx.burst(c.x, c.y + 0.2, c.z, 'magic'); if (!e.first) this.ui.toast(pic(e.id), `${BY_ID[e.from].zh}變成了${BY_ID[e.id].zh}`); } if (e.type === 'found') this._found(e, E);
-      if (e.type === 'pod') { this.ui.toast('pod', e.comp ? `花叢旁冒出了${BY_ID[e.id].zh}的種子莢` : `${R.BED_NAME[e.a >> 3]}結出了新的種子莢`); this.snd.sfx('pod'); } if (e.type === 'nursery') this.ui.toast(pic(e.id), `育苗箱的${BY_ID[e.id].zh}長好了，可以移植了`); if (['bloom', 'omen', 'mutate', 'pod'].includes(e.type) && this.win.document.hidden) this.news++;
+      if (e.type === 'omen' || e.type === 'mutate') { if (near) w.fx.burst(c.x, c.y + 0.2, c.z, 'magic'); if (!e.first) this.ui.toast(pic(e.id), `${BY_ID[e.from].zh}變成了${BY_ID[e.id].zh}`); } if (e.type === 'found') this._found(e, E); if (e.type === 'secret') this.ui.secret(e.id);
+      if (e.type === 'pod') { this.ui.toast('pod', e.comp ? `花叢旁冒出了${BY_ID[e.id].zh}的種子莢` : `${R.BED_NAME[e.a >> 3]}結出了新的種子莢`); this.snd.sfx('pod'); } if (e.type === 'nursery') this.ui.toast(pic(e.id), `育苗箱的${BY_ID[e.id].zh}長好了，可以移植了`); if (['bloom', 'omen', 'mutate', 'pod', 'secret'].includes(e.type) && this.win.document.hidden) this.news++;
     } if (big.length || E.some((e) => e.type === 'pod')) this.wake(3);
   }
   _title() { const n = this.news, th = this.game.thirsty(); this.claude.badge(this.opt.badge && this.win.document.hidden ? n : 0); this.win.document.title = this.opt.badge && this.win.document.hidden && n ? `（${n} 個好消息）紙雕小花園` : this.opt.badge && this.win.document.hidden && th ? '（花口渴了）紙雕小花園' : '紙雕小花園'; }
@@ -124,7 +128,7 @@ class App {
   reset() { store.del(this.demo ? KEY_DEMO : KEY); this.ui.nextLetter(); this.ui.closePanel(); this._swap(null); this.game.s.tips.hello = 1; this.game.did(); this.save(); this.ui.toast('seed', '新的花園準備好了'); }
   // 試玩花園：時間快 240 倍，存檔分開放
   toggleDemo() {
-    this.save(); this.ui.closePanel(); if (this.demo) { this.demo = null; this._swap(store.get(KEY), Date.now()); this.ui.toast('back', '回到自己的花園了'); return; } const s = store.get(KEY_DEMO); this.demo = { t0: Date.now(), at: s ? s.last : Date.now() }; this._swap(s); if (!s) { const g = this.game.s; g.coins = 900; g.tips.hello = 1; for (const x of SPECIES) if (x.vol === 1) g.seeds[x.id] = 4; for (const id of ['ranunculus', 'delphinium', 'peony', 'iris', 'anemone', 'bluebell']) g.seeds[id] = 2; }
+    this.save(); this.ui.closePanel(); if (this.demo) { this.demo = null; this._swap(store.get(KEY), Date.now()); this.ui.toast('back', '回到自己的花園了'); return; } const s = store.get(KEY_DEMO); this.demo = { t0: Date.now(), at: s ? s.last : Date.now() }; this._swap(s); if (!s) { const g = this.game.s; g.coins = 3000; g.tips.hello = 1; for (const x of SPECIES) if (x.vol === 1) g.seeds[x.id] = 4; for (const id of ['ranunculus', 'delphinium', 'peony', 'iris', 'anemone', 'bluebell', 'dahlia', 'foxglove', 'camellia', 'gypsophila']) g.seeds[id] = 2; }
     this.save(); this.ui.draw(); this.ui.toast('clock', '試玩花園：1 分鐘等於 4 小時', 5200);
   }
 
@@ -140,28 +144,35 @@ class App {
   // ---- 照料 ----
   setMode(m) { this.mode = m; const fx = this.world.fx; fx.spots(m && m.type === 'decor' ? DECOR_SPOTS : null); this.ui.closeTag(); if (m && this.ui.cardI !== null) this.ui.closeCard(); if (m) this.ui.closePanel(); if (m && (m.type === 'decor' || m.type === 'plant') && this.level === 'garden') this.go('beds'); if (m && m.type === 'decor' && this.level === 'house') this.go('beds'); this.ui.modeBar(); this.ui.draw(); this.root.classList.toggle('watering', !!m && m.type === 'water'); }
   water(i, quiet) {
-    const r = this.game.water(i), w = this.world; if (!r.ok) { if (quiet) return false; w.fx.pour(i, true); this.snd.sfx('no'); this.ui.toast('drop', r.in > 0.05 ? `土壤還很濕潤，大約 ${R.fmtHours(r.in)}後再來澆水吧` : '土壤還很濕潤，再等一下下'); return false; }
-    r.cells.forEach((k, n) => setTimeout(() => w.fx.pour(k), n * 110)); this.snd.sfx('water'); this.wake(3.5); if (r.om.length) setTimeout(() => { for (const o of r.om) { const c = CELLS[o.i]; w.fx.burst(c.x, c.y + w.plants.height(o.i), c.z, 'magic'); } this.ui.toast('star', `${BY_ID[this.game.s.cells[r.om[0].i].id].zh}對現在的天色有了反應，再等等看`, 4600); }, 1500); this.refresh(); return true;
+    const r = this.game.water(i), w = this.world; const skin = this.game.s.skin; if (!r.ok) { if (quiet) return false; w.fx.pour(i, true, skin); this.snd.sfx('no'); this.ui.toast('drop', r.in > 0.05 ? `土壤還很濕潤，大約 ${R.fmtHours(r.in)}後再來澆水吧` : '土壤還很濕潤，再等一下下'); return false; }
+    r.cells.forEach((k, n) => setTimeout(() => w.fx.pour(k, false, skin), n * 110)); this.snd.sfx('water'); this.wake(3.5); if (r.om.length) setTimeout(() => { for (const o of r.om) { const c = CELLS[o.i]; w.fx.burst(c.x, c.y + w.plants.height(o.i), c.z, 'magic'); } const c0 = this.game.s.cells[r.om[0].i]; if (c0) this.ui.toast('star', `${BY_ID[c0.id].zh}${r.om[0].sp.vol === 6 ? '好像想起了什麼祕密' : '對現在的天色有了反應'}，再等等看`, 4600); }, 1500); this.refresh(); return true;
   }
   wipe(i) { const r = this.game.wipe(i); if (!r.ok) { this.snd.sfx('no'); this.ui.toast('wipe', r.why === 'shiny' ? `葉片還亮晶晶的，${R.fmtHours(r.in)}後再擦` : '還太小了，等長出葉子再擦'); return; } this.world.fx.wipe(i); this.snd.sfx('wipe'); this.wake(3); this.ui.toast('wipe', '葉片亮晶晶，接下來三小時會長得快一點'); this.refresh(); }
   cut(i) { const c = CELLS[i], id = this.game.s.cells[i].id, h = this.world.plants.height(i), r = this.game.cut(i); if (!r) return; this.world.fx.burst(c.x, c.y + h * 0.85, c.z, 'petal', [BY_ID[id].tone || '#f7c6cf', '#fbe3e4', '#fff3d6']); this.snd.sfx('cut'); this.snd.sfx('coin'); this.ui.toast(pic(id), `採收了${BY_ID[id].zh}：${r.coins} 枚露水幣、${r.seeds} 顆種子`); this.wake(2); this.refresh(); }
   remove(i) { const c = CELLS[i]; this.ui.ask = null; if (!this.game.remove(i)) return; this.world.fx.burst(c.x, c.y + 0.05, c.z, 'soil'); this.snd.sfx('dig'); this.ui.closeTag(); if (this.ui.cardI !== null) this.ui.closeCard(); this.refresh(); }
   dew(i) { const n = this.game.dew(i); if (!n) return; const p = this.world.fx.dew.cpos[i]; this.world.fx.burst(p.x, p.y, p.z, 'coin'); this.snd.sfx('coin'); this.world.fx.dew.want[i] = false; this.wake(1); this.ui.draw(); }
   pick(key) { const q = this.world.fx.pods.get(key), p = q && q.m.position.clone(), r = this.game.pick(key); if (!r) return; if (p) this.world.fx.burst(p.x, p.y + 0.08, p.z, 'magic'); this.snd.sfx('pod'); this.ui.toast(pic(r.id), r.first ? `得到新品種「${BY_ID[r.id].zh}」的種子，種下去看看吧` : `得到 1 顆${BY_ID[r.id].zh}種子`, r.first ? 5200 : 0); this.wake(2); this.refresh(); }
-  _plant(i, id) { if (!this.game.plant(i, id)) return false; const c = CELLS[i]; this.world.fx.burst(c.x, c.y + 0.03, c.z, 'soil'); this.snd.sfx('plant'); this.wake(2); const s = this.game.status(i); this.ui.toast(pic(id), s.thirsty ? `種下${BY_ID[id].zh}了，土有點乾，記得澆水` : `種下${BY_ID[id].zh}了，約 ${R.fmtHours(s.toBloom)}後盛開`); return true; }
+  _plant(i, id) { if (!this.game.plant(i, id)) return false; const c = CELLS[i]; this.world.fx.burst(c.x, c.y + 0.03, c.z, 'soil'); this.snd.sfx('plant'); this.wake(2); const s = this.game.status(i), zh = nameOf(this.game, id); this.ui.toast(zh === BY_ID[id].zh ? pic(id) : 'seed', s.thirsty ? `種下${zh}了，土有點乾，記得澆水` : `種下${zh}了，約 ${R.fmtHours(s.toBloom)}後盛開`); return true; }
   chooseSeed(id, target) { if (target !== null && target !== undefined) { this.ui.closePanel(); if (this._plant(target, id)) this.refresh(); return; } this.setMode({ type: 'plant', id }); }
   buySeed(id, target) { if (!this.game.buySeed(id)) { this.snd.sfx('no'); this.ui.toast('dew', '露水幣不夠。收集花上的金色露水，或採收盛開的花'); return; } this.snd.sfx('coin'); if (target !== null && target !== undefined) { this.ui.closePanel(); if (this._plant(target, id)) this.refresh(); return; } this.ui.toast(pic(id), `買了一包${BY_ID[id].zh}種子`); this.ui.drawSeeds(); this.ui.draw(); }
   buyDecor(id) { if (!this.game.buyDecor(id)) return; this.snd.sfx('coin'); this.setMode({ type: 'decor', id }); }
   storeDecor(i) { if (this.game.storeDecor(i)) { this._sync(true); this.ui.drawDecor(); } }
-  buyCan() { if (!this.game.buyCan()) return; this.snd.sfx('found'); this.ui.toast('can', `換上${R.CAN[this.game.s.can].name}了：${R.CAN[this.game.s.can].desc}`); this.ui.drawDecor(); this.ui.draw(); }
+  // 換水壺的外觀：先把模型摺好，第一次澆水才不會頓
+  _wear(id) { this.snd.sfx('found'); this.world.fx.warm(id); this.ui.toast(cpic(id), `換上${R.SKIN[id].name}了：${R.SKIN[id].desc}`, 4600); this.ui.drawDecor(); this.ui.draw(); }
+  buySkin(id) { if (this.game.buySkin(id)) this._wear(id); }
+  setSkin(id) { if (this.game.setSkin(id)) this._wear(id); }
+  buyCan() { if (!this.game.buyCan()) return; this.snd.sfx('found'); this.ui.toast(this.ui.can, `換上${R.CAN[this.game.s.can].name}了：${R.CAN[this.game.s.can].desc}`); this.ui.drawDecor(); this.ui.draw(); }
   setSky(o) { this.game.setSky(o); this._sync(true); this.wake(3.5); this.ui.drawSky(); this.ui.draw(); }
   setClimate(o) { this.game.setClimate(o); this.world.setClimate(this.game.s.clim); this.snd.sfx(o.mist ? 'mist' : 'click'); this.wake(3); this.ui.draw(); this._sync(true); }
   toggleSound() { const on = this.snd.toggle(); this.ui.sound(on); this._second(); }
 
+  // 摸摸造景：動一動、冒出一點星光
+  poke(i) { const id = this.game.s.decor[i], s = DECOR_SPOTS[i]; if (!id) return; const d = R.DECOR[id], D = this.world.decor; D.poke(i); this.world.fx.burst(s.x, Math.min(1.3, (D.slots[i].h || 1) * 0.7), s.z, d.cat === 'animal' || d.cat === 'tea' ? 'heart' : d.cat === 'water' ? 'coin' : 'spark'); this.snd.sfx(POKE[d.cat]); this.wake(3.6); this.ui.toast(dpic(id), d.desc, 3600); }
+
   // 點到東西時該做什麼
   tap(h) {
     const g = this.game, m = this.mode; if (!h) { if (this.ui.cardI !== null) this.ui.closeCard(); else if (this.ui.tagI !== null) this.ui.closeTag(); else if (this.ui.panel && this.ui.panel !== 'book') this.ui.closePanel(); return; }
-    if (h.type === 'cat') { this.world.critters.pet(); this.snd.sfx('purr'); this.wake(3); return; } if (h.type === 'fountain') { this.snd.sfx('splash'); this.wake(2); for (let k = 0; k < 5; k++) this.world.fx.burst(FOUNTAIN[0] + (Math.random() - 0.5), 1.0 + Math.random() * 0.5, FOUNTAIN[2] + (Math.random() - 0.5), 'coin', 1); return; } if (h.type === 'door') return this.go('house'); if (h.type === 'sign') return this.go('beds', BED_ANG[1]); if (h.type === 'bed') return this.go('beds', BED_ANG[h.b]); if (h.type === 'dew') return this.dew(h.i); if (h.type === 'pod') return this.pick(h.key);
+    if (h.type === 'cat') { this.world.critters.pet(); this.snd.sfx('purr'); this.wake(3); g.pet(); return; } if (h.type === 'decor') return this.poke(h.i); if (h.type === 'fountain') { this.snd.sfx('splash'); this.wake(2); for (let k = 0; k < 5; k++) this.world.fx.burst(FOUNTAIN[0] + (Math.random() - 0.5), 1.0 + Math.random() * 0.5, FOUNTAIN[2] + (Math.random() - 0.5), 'coin', 1); return; } if (h.type === 'door') return this.go('house'); if (h.type === 'sign') return this.go('beds', BED_ANG[1]); if (h.type === 'bed') return this.go('beds', BED_ANG[h.b]); if (h.type === 'dew') return this.dew(h.i); if (h.type === 'pod') return this.pick(h.key);
     if (h.type === 'spot') { if (m && m.type === 'decor') { g.placeDecor(h.i, m.id); const s = DECOR_SPOTS[h.i]; this.world.fx.burst(s.x, 0.4, s.z, 'magic'); this.snd.sfx('plant'); this.ui.toast(`img/d/${m.id}.webp`, `${R.DECOR[m.id].name}擺好了：${R.DECOR[m.id].eff}`, 4600); this.setMode(null); this.refresh(); } return; }
     const i = h.i, c = g.s.cells[i]; if (m && m.type === 'water') { this.water(i); return; }
     if (m && m.type === 'plant') { if (c) return this.ui.toast('seed', '這裡已經有花了，找一格空的泥土'); if (this._plant(i, m.id)) { if (!g.s.seeds[m.id]) this.setMode(null); else this.ui.modeBar(); this.refresh(); } return; }
@@ -170,7 +181,7 @@ class App {
   }
   // 游標旁的小字（空的泥土不提示，只換游標）
   hint(h) {
-    if (!h) return null; const g = this.game; if (h.type === 'cell') { const c = g.s.cells[h.i]; if (this.mode && this.mode.type === 'water' && c) { const s = g.status(h.i); return `${BY_ID[c.id].zh}・${s.thirsty ? '土乾了' : s.canWater ? '可以澆水' : '還很濕潤'}`; } return c ? `${BY_ID[c.id].zh}・${R.STAGE_DESC[R.stageOf(c.g)]}` : null; }
+    if (!h) return null; const g = this.game; if (h.type === 'cell') { const c = g.s.cells[h.i]; if (this.mode && this.mode.type === 'water' && c) { const s = g.status(h.i); return `${nameOf(g, c.id)}・${s.thirsty ? '土乾了' : s.canWater ? '可以澆水' : '還很濕潤'}`; } return c ? `${nameOf(g, c.id)}・${R.STAGE_DESC[R.stageOf(c.g)]}` : null; } if (h.type === 'decor') return g.s.decor[h.i] ? R.DECOR[g.s.decor[h.i]].name : null;
     return { door: '推門走進玻璃花房', sign: '走近花圃', bed: `走近${R.BED_NAME[h.b]}`, cat: '睡著的貓', pod: '種子莢，點一下採收', dew: null, fountain: null }[h.type] || null;
   }
 
@@ -203,7 +214,7 @@ class App {
   // 分頁切走、關閉、再回來
   _life() {
     const doc = document; doc.addEventListener('visibilitychange', () => { if (doc.hidden) { this.save(); this._title(); return; } this.news = 0; const s = this.demo ? null : store.get(KEY); if (s && s.sid !== this.sid && s.at > this.savedAt + 500) this._swap(s, Date.now()); this.last = performance.now(); this._second(); this.wake(1); }); window.addEventListener('pagehide', () => this.save()); new ResizeObserver(() => this._resize()).observe(this.root);
-    setInterval(() => { if (doc.hidden && !this.pipWin) { const g = this.game; g.tick(this.now()); this._events(g.drain()); this._title(); if (g.dirty) this.save(); } }, 20000); let day = new Date().toLocaleDateString('sv'); setInterval(() => { const d = new Date().toLocaleDateString('sv'); if (d !== day) { day = d; const q = !this.demo && this.game.daily(d); if (q) this.ui.toast('dew', `今天的小禮物：${q.coins} 枚露水幣和一顆${BY_ID[q.id].zh}種子`); } }, 60000);
+    setInterval(() => { if (doc.hidden && !this.pipWin) { const g = this.game; g.tick(this.now()); this._listen(); this._events(g.drain()); this._title(); if (g.dirty) this.save(); } }, 20000); let day = new Date().toLocaleDateString('sv'); setInterval(() => { const d = new Date().toLocaleDateString('sv'); if (d !== day) { day = d; const q = !this.demo && this.game.daily(d); if (q) this.ui.toast('dew', `今天的小禮物：${q.coins} 枚露水幣和一顆${BY_ID[q.id].zh}種子`); } }, 60000);
     let top = false; try { top = window.top === window; } catch { top = false; } if (top && 'documentPictureInPicture' in window) this.ui.canPip();
   }
   // 桌面小窗：把整座花園搬到永遠在最上層的小視窗

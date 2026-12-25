@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { C, mix, lighten, TAU, PI, clamp, smooth } from './util.js';
 
 // 花紋編號（在著色器裡畫出來的壓紋）
-export const PAT = { none: 0, crepe: 1, vein: 2, para: 3, check: 4, lace: 5, rays: 6, speck: 7, stars: 8, scale: 9, stripe: 10, feather: 11, wood: 12, stone: 13, weave: 14, foliage: 15, spots: 16, soil: 17 };
+export const PAT = { none: 0, crepe: 1, vein: 2, para: 3, check: 4, lace: 5, rays: 6, speck: 7, stars: 8, scale: 9, stripe: 10, feather: 11, wood: 12, stone: 13, weave: 14, foliage: 15, spots: 16, soil: 17, print: 18, honey: 19, marble: 20, net: 21, china: 22, gingham: 23 };
 
 class Buf {
   constructor(size, cap) { this.a = new Float32Array(cap * size); this.size = size; this.n = 0; }
@@ -294,6 +294,8 @@ export class Batch {
 
   geometry() {
     const g = new THREE.BufferGeometry(), n = this.count;
+    // 算不出方向的法線（例如圓心那一點）改成朝上，不然畫面會出現黑點
+    const N = this.N.a; for (let i = 0; i < n * 3; i += 3) if (!(N[i] * N[i] + N[i + 1] * N[i + 1] + N[i + 2] * N[i + 2] > 0.01)) { N[i] = N[i + 2] = 0; N[i + 1] = 1; }
     g.setAttribute('position', new THREE.BufferAttribute(this.P.a.slice(0, n * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(this.N.a.slice(0, n * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.K.a.slice(0, n * 3), 3));
