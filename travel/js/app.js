@@ -915,6 +915,7 @@
       },
     });
   }
+  // 分帳結算下面的說明（lg-note「金額為新台幣…」）是使用者定稿的文字：改算法或同步紙旅帳本時都不要改它，也不要加回進位、零頭的說明
   async function renderLedger(t, body) {
     const pasteBtn = `<button class="btn ghost lg-paste-btn" data-lg-paste>${icon('ticket')}貼上更新（從紙旅帳本）</button>`;
     const draw = (L) => {
