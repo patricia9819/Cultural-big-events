@@ -8,7 +8,7 @@
 
 | 漫步花圃 | 玻璃花房 | 夜晚 |
 |---|---|---|
-| ![花圃近景](img/shots/beds.webp) | ![花房右側的陽光](img/shots/house.webp) | ![夜晚的花園](img/shots/night.webp) |
+| ![花圃近景](img/shots/beds.webp) | ![花房的培育桌](img/shots/house.webp) | ![夜晚的花園](img/shots/night.webp) |
 
 ## 三層視角
 
