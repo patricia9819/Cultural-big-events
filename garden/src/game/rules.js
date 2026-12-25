@@ -59,7 +59,7 @@ export const DECOR = {
   piano: { cat: 'tea', name: '白色小鋼琴', price: 380, desc: '琴蓋裡長出了花，每個音都有香味。', eff: '這座花圃配種機率 ×1.35', bee: 1.35 },
   windmill: { cat: 'house', name: '荷蘭風車', price: 400, desc: '風車轉呀轉，磨的是陽光。', eff: '這座花圃生長 +5%，微風時再 +30%', grow: 1.05, wind: 1.3 },
   gazebo: { cat: 'house', name: '白色小涼亭', price: 420, desc: '藤蔓替它蓋了屋頂，剛好坐得下一個下午。', eff: '這座花圃生長 +10%，土壤乾得慢 15%', grow: 1.1, dry: 0.85 },
-  carousel: { cat: 'tea', name: '旋轉木馬', price: 480, desc: '三匹小馬繞著燈光轉，永遠不會頭暈。', eff: '這座花圃生長 +15%', grow: 1.15 },
+  carousel: { cat: 'tea', name: '旋轉木馬', price: 480, desc: '四匹小馬繞著燈光轉，永遠不會頭暈。', eff: '這座花圃生長 +15%', grow: 1.15 },
 };
 // 擺放的位置：每座花圃後方前排兩處（0～7）、後排兩處（8～15）
 export const DECOR_N = 16, bedSpots = (b) => [b * 2, b * 2 + 1, 8 + b * 2, 9 + b * 2], spotBed = (i) => (i % 8) >> 1, DECOR_CAP = 1.6;

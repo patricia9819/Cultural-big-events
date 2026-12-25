@@ -54,6 +54,8 @@ export class Picker {
         if (o.decor) for (const s of DECOR_SPOTS) add(this._cyl(s.x, s.z, 0, 0.9, 0.5), { type: 'spot', i: s.i }, 6);
       }
     }
+    // 擺好的造景：點一下會動
+    if (!inn && !o.soil && !o.decor) for (const s of w.decor.slots) if (s.id) add(this._cyl(s.s.x, s.s.z, 0, s.h || 1, 0.42), { type: 'decor', i: s.s.i });
     let best = null; for (const h of L) if (!best || h.t < best.t) best = h; return best;
   }
   // 畫面上離游標最近的金色露珠

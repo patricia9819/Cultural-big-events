@@ -8,6 +8,9 @@ import { rng, C, mix } from '../../src/core/util.js';
 import { DecorSet, DEF } from '../../src/world/decor.js';
 import { Scatter } from '../../src/world/craft.js';
 import { Env } from '../../src/world/env.js';
+import { CANS } from '../../src/world/cans.js';
+// 澆水壺也能預覽：can-rose、can-swan…
+for (const k in CANS) DEF['can-' + k] = { build: (b, sc, r) => b.at(new THREE.Matrix4().makeScale(3.4, 3.4, 3.4), () => CANS[k].build(b, r)) };
 
 const q = new URLSearchParams(location.search), ids = (q.get('ids') || Object.keys(DEF).join(',')).split(','), W = +(q.get('w') || 700), H = +(q.get('h') || 700), cols = +(q.get('cols') || Math.min(3, ids.length)), night = !!q.get('night'), SS = +(q.get('ss') || 1.5);
 const gl = document.createElement('canvas'), cv = document.getElementById('c'); cv.width = W * cols; cv.height = H * Math.ceil(ids.length / cols); cv.style.width = cv.width + 'px'; const X = cv.getContext('2d'); X.imageSmoothingQuality = 'high'; X.font = '16px sans-serif';
