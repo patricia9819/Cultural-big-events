@@ -936,7 +936,6 @@
       body.innerHTML = `<div class="lg-wrap">
         <section class="lg-card lg-hero">
           <div><small>分帳總花費</small><b>${ntd(c.total)}</b><em>${esc(lt.name)}・${c.tx.length} 筆・平均每天 ${ntd(c.total / days)}</em></div>
-          ${shared ? `<div class="lg-mine"><small>${esc(c.meName)}的分攤</small><b>${ntd(c.share.me || 0)}</b></div>` : ''}
         </section>
         ${c.cats.length ? `<section class="lg-card"><h5>分類</h5><div class="lg-cats">${c.cats.map(([k, v], i) => `<div><span class="lg-cn"><i style="background:${LG_COLORS[i % LG_COLORS.length]}"></i>${esc(k)}</span><span class="lg-bar"><i style="width:${Math.max(4, v / catMax * 100)}%;background:${LG_COLORS[i % LG_COLORS.length]}"></i></span><b>${ntd(v)}</b><em>${Math.round(v / c.total * 100)}%</em></div>`).join('')}</div></section>` : ''}
         ${shared ? `<section class="lg-card"><h5>分帳結算</h5>
