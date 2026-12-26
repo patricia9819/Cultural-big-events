@@ -20,6 +20,6 @@ for (let v = 1; v <= 6; v++) {
   const L = SPECIES.filter((s) => s.vol === v); o += `\n## ${R.VOL[v].t}　${R.VOL[v].n}（${L.length} 種）\n\n${R.VOL[v].d}\n\n| 編號 | 五階段 | 名稱 | ${COL[v]} | 需要時間 | 花語 |\n|---|---|---|---|---|---|\n`;
   for (const s of L) o += `| ${pad(s.no)} | <img src="img/s/${s.id}.webp" width="300" alt="${s.zh}的五個階段"> | **${s.zh}**<br>${s.en}<br><i>${s.la}</i> | ${esc(HOW[v](s))} | ${TIME[v](s)} | ${esc(s.lang)} |\n`;
 }
-o += `\n## 造景的效果\n\n每座花圃後方可以擺四件造景，四座花圃一共 16 件。同一座花圃的生長加成最多 60%。\n\n| 造景 | 名稱 | 分類 | 價格 | 效果 |\n|---|---|---|---|---|\n`; for (const [id, d] of Object.entries(R.DECOR)) o += `| <img src="img/d/${id}.webp" width="96" alt="${d.name}"> | **${d.name}**<br>${d.desc} | ${R.DECOR_CAT[d.cat]} | ${d.price} | ${d.eff} |\n`;
+o += `\n## 造景的效果\n\n花圃後方的草地一共能擺 16 件造景，位置隨你喜歡，效果給離它最近的那座花圃。同一座花圃的生長加成最多 60%。\n\n| 造景 | 名稱 | 分類 | 價格 | 效果 |\n|---|---|---|---|---|\n`; for (const [id, d] of Object.entries(R.DECOR)) o += `| <img src="img/d/${id}.webp" width="96" alt="${d.name}"> | **${d.name}**<br>${d.desc} | ${R.DECOR_CAT[d.cat]} | ${d.price} | ${d.eff} |\n`;
 o += `\n## 澆水壺的外觀\n\n只換樣子，不影響澆水量。買過就能隨時更換。\n\n| 外觀 | 名稱 | 價格 |\n|---|---|---|\n`; for (const [id, k] of Object.entries(R.SKIN)) o += `| <img src="img/c/${id}.webp" width="120" alt="${k.name}"> | **${k.name}**<br>${k.desc} | ${k.price || '一開始就有'} |\n`;
 writeFileSync(new URL('../FLOWERS.md', import.meta.url), o); console.log('FLOWERS.md', SPECIES.length, '種');

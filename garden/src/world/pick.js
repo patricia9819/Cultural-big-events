@@ -1,7 +1,6 @@
 // 點擊判定：用簡單的圓柱、圓球與平面判斷滑鼠指到什麼，不必逐面計算
 import * as THREE from 'three';
 import { BED_ANG, HALF, R0, R1, R2, Y0, Y1, CELL_DA } from './beds.js';
-import { DECOR_SPOTS } from './decor.js';
 import { FOUNTAIN } from './ground.js';
 import { HX, ZF, EAVE } from './house.js';
 import { CELLS } from './plants.js';
@@ -19,6 +18,13 @@ export class Picker {
     const s = Math.sqrt(h), t0 = (-b - s) / a, t1 = (-b + s) / a; if (t1 < 0) return null; const ya = o.y + d.y * t0, yb = o.y + d.y * t1; if (Math.max(ya, yb) < y0 || Math.min(ya, yb) > y1) return null;
     return { t: Math.max(0, t0), e: Math.sqrt(Math.max(0, 1 - h / (a * r * r))) };
   }
+  // 造景的外框（會跟著轉向）；pad 放寬多少，f 外框縮成幾倍
+  _box(s, pad = 0, f = 0.94) {
+    const { o, d } = this, c = Math.cos(s.rot), n = Math.sin(s.rot), X = o.x - s.x, Z = o.z - s.z, O = [c * X - n * Z, o.y - s.y, n * X + c * Z], D = [c * d.x - n * d.z, d.y, n * d.x + c * d.z], b = s.box, A = [b.min.x * f - pad, 0, b.min.z * f - pad], B = [b.max.x * f + pad, s.h, b.max.z * f + pad]; let t0 = 0, t1 = 1e9;
+    for (let k = 0; k < 3; k++) { if (Math.abs(D[k]) < 1e-9) { if (O[k] < A[k] || O[k] > B[k]) return null; continue; } const a = (A[k] - O[k]) / D[k], e = (B[k] - O[k]) / D[k]; t0 = Math.max(t0, Math.min(a, e)); t1 = Math.min(t1, Math.max(a, e)); } return t0 <= t1 ? { t: t0, t1, O, D } : null;
+  }
+  // 視線真的碰到這件造景的地方：v 是 2 碰到、1 從旁邊擦過；從洞裡、欄杆間穿過去就不算
+  _solid(s) { const h = this._box(s, 0.05, 1); if (!h) return null; const { a, lo, n, q } = this.w.decor.shape(s), { O, D } = h; let g = null; for (let t = h.t; t <= h.t1; t += q * 0.5) { const i = Math.floor((O[0] + D[0] * t - lo[0]) / q), j = Math.floor((O[1] + D[1] * t - lo[1]) / q), k = Math.floor((O[2] + D[2] * t - lo[2]) / q); if (i < 0 || j < 0 || k < 0 || i >= n[0] || j >= n[1] || k >= n[2]) continue; const v = a[(i * n[1] + j) * n[2] + k]; if (v === 2) return { t, v }; if (v && !g) g = { t, v }; } return g; }
   _ball(x, y, z, r) { _v.set(x, y, z).sub(this.o); const t = _v.dot(this.d); if (t < 0) return null; const q = _v.lengthSq() - t * t; return q < r * r ? { t, e: Math.sqrt(Math.max(0, q)) / r } : null; }
   _plane(y) { const t = (y - this.o.y) / this.d.y; return t > 0 ? [this.o.x + this.d.x * t, this.o.z + this.d.z * t, t] : null; }
   _polar(p) { return [Math.hypot(p[0], p[1]), Math.atan2(p[0], -p[1])]; }
@@ -35,7 +41,7 @@ export class Picker {
     for (let k = 0; k < P.length; k += st) { const X = P[k], Y = P[k + 1], Z = P[k + 2], w = m[3] * X + m[7] * Y + m[11] * Z + m[15]; if (w <= 0) continue; const dx = (((m[0] * X + m[4] * Y + m[8] * Z + m[12]) / w) * 0.5 + 0.5) * W - px; if (dx > R || dx < -R) continue; const dy = (0.5 - ((m[1] * X + m[5] * Y + m[9] * Z + m[13]) / w) * 0.5) * H - py, d = dx * dx + dy * dy; if (d < best) { best = d; z = w; } }
     return z ? { d: Math.sqrt(best) / R, z } : null;
   }
-  // px, py 是畫面座標。touch：放寬範圍；soil：只看泥土（播種、移植時）；decor：只看可以擺造景的草地；shut：先不理會遠處的花房
+  // px, py 是畫面座標。touch：放寬範圍；soil：只看泥土（播種、移植時）；shut：先不理會遠處的花房
   at(px, py, W, H, o = {}) {
     const w = this.w, cam = w.cam, lv = w.rig.level, inn = lv === 'house', L = [];
     this.o.copy(cam.position); this.d.set((px / W) * 2 - 1, 1 - (py / H) * 2, 0.5).unproject(cam).sub(cam.position).normalize();
@@ -50,20 +56,21 @@ export class Picker {
       const G = inn ? 1 : 2.2; let by = false; // by：游標就在花的旁邊。多半是想點花，這時不要走進花房
       for (let i = inn ? 32 : 0; i < (inn ? CELLS.length : 32); i++) {
         const q = CELLS[i], s = this._size(i), v = { type: 'cell', i }, box = q.zone === 'nursery';
-        if (inn) add(this._cyl(q.x, q.z, q.y - POT[q.zone], q.y + 0.03, q.R * (box ? 0.95 : 1.12)), v); if (!s || o.decor || (inn && o.soil)) continue; const c = this._cyl(q.x, q.z, q.y, q.y + s[1] + 0.1, s[0] * 1.5 + 0.07); if (!c) continue;
+        if (inn) add(this._cyl(q.x, q.z, q.y - POT[q.zone], q.y + 0.03, q.R * (box ? 0.95 : 1.12)), v); if (!s || (inn && o.soil)) continue; const c = this._cyl(q.x, q.z, q.y, q.y + s[1] + 0.1, s[0] * 1.5 + 0.07); if (!c) continue;
         const n = this._near(i, px, py, W, H, (o.touch ? 20 : 11) * (H > 900 ? 1.25 : 1) * G); if (!n) continue; by = true; if (!o.soil && n.d * G < 1) add({ t: n.z, e: n.d * G * 0.8 }, v, 0.12);
       }
       if (!inn) {
         for (const [key, q] of w.fx.pods) { const p = q.m.position; add(this._ball(p.x, p.y + 0.05, p.z, 0.105), { type: 'pod', key }, 0.5); }
         for (const [y, row, lo, hi] of [[Y1 + 0.015, 1, R1 - 0.02, R2 - 0.1], [Y0 + 0.015, 0, R0 + 0.1, R1 - 0.02]]) { const p = this._plane(y); if (!p) continue; const [r, a] = this._polar(p), b = this._bed(a); if (b < 0 || r < lo || r > hi) continue; const col = Math.floor((a - BED_ANG[b]) / CELL_DA + 2); if (col >= 0 && col < 4) L.push({ t: p[2] + 0.05, type: 'cell', i: b * 8 + row * 4 + col }); }
-        if (!by && !o.decor && !o.shut && !o.plain && this._house()) L.push({ t: 1e5, type: 'door' }); // 漫步時也能直接點花房，花和造景都排在它前面
-        if (o.decor) for (const s of DECOR_SPOTS) add(this._cyl(s.x, s.z, 0, 0.9, 0.5), { type: 'spot', i: s.i }, 6);
+        if (!by && !o.shut && !o.plain && this._house()) L.push({ t: 1e5, type: 'door' }); // 漫步時也能直接點花房，花和造景都排在它前面
       }
     }
-    // 擺好的造景：點一下會動。花圃上方只是空氣的時候，讓給後面的造景
-    if (!inn && !o.soil && !o.decor) { const n = L.length; for (const s of w.decor.slots) if (s.id) add(this._cyl(s.s.x, s.s.z, 0, s.h || 1, 0.42), { type: 'decor', i: s.s.i }); if (L.length > n) for (const h of L) if (h.air) h.t = 1e6; }
+    // 擺好的造景：先看真的指到哪一件，再看擦過的，都沒有才看外框（從拱門的洞裡點也算點到拱門）。花圃上方只是空氣的時候，讓給後面的造景
+    if (!inn && !o.soil && !o.plain) { const n = L.length, D = [...w.decor.items.values()].filter((s) => !s.gone); const T = D.map((s) => this._solid(s)), m = T.reduce((q, h) => (h && h.v > q ? h.v : q), 0); if (m) D.forEach((s, i) => T[i] && T[i].v === m && add({ t: T[i].t }, { type: 'decor', id: s.id })); else for (const s of D) add(this._box(s, o.touch ? 0.06 : 0), { type: 'decor', id: s.id }); if (L.length > n) for (const h of L) if (h.air) h.t = 1e6; }
     let best = null; for (const h of L) if (!best || h.t < best.t) best = h; return best;
   }
+  // 游標有沒有指著某一件造景
+  on(px, py, W, H, s, pad = 0) { const cam = this.w.cam; this.o.copy(cam.position); this.d.set((px / W) * 2 - 1, 1 - (py / H) * 2, 0.5).unproject(cam).sub(cam.position).normalize(); return !!this._box(s, pad); }
   // 畫面上離游標最近的金色露珠
   dew(px, py, W, H, R) {
     const D = this.w.fx.dew, inn = this.w.rig.level === 'house'; let best = -1, m = R;

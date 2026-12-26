@@ -1,8 +1,7 @@
-// 造景擺件：放在花圃後方，會影響前面那座花圃裡的花
-import { THREE, Batch, PAT, P, C, W, mix, lighten, darken, vary, TAU, PI, GOLDEN, lerp, smooth, clamp, M, T, RX, RY, RZ, S, rng, mesh, mat, polar, Scatter, both, leafBall, leafVine, boss, acanthus, spiral, bez, arc, cScroll, shapeFrom, scallop, roundRect, LAYER } from './craft.js';
+// 造景擺件：放在花圃後方的草地上，會影響最近的那座花圃
+import { THREE, Batch, PAT, P, C, W, mix, lighten, darken, vary, TAU, PI, GOLDEN, lerp, smooth, clamp, M, T, RX, RY, RZ, S, rng, mesh, Scatter, both, leafVine, boss, acanthus, spiral, bez, arc, cScroll, shapeFrom, scallop, roundRect, LAYER } from './craft.js';
 import { bead } from '../flora/kit.js';
 import { easeOutBack } from '../core/util.js';
-import { BED_ANG } from './beds.js';
 import { bird } from './garden.js';
 import { glassMaterial } from './house.js';
 import { IV, IVE, ST, STL, STD, tuft, goldRing, starShape } from './decorkit.js';
@@ -10,11 +9,6 @@ import { TEA } from './decor2.js';
 import { ZOO } from './decor3.js';
 import { HOUSE } from './decor4.js';
 import { SKY } from './decor5.js';
-
-const D2R = PI / 180;
-// 每座花圃後方左右各一處，再往外的草地上左右各一處（畫面上不標示，點草地就能擺）
-const BACK = [[-64.5, -51.5], [-38.5, -25.5], [25.5, 38.5], [51.5, 64.5]], spotAt = (i, bed, side, R, an, row) => { const [x, z] = polar(R, an); return { i, bed, side, row, a: an, x, z, rot: -an }; };
-export const DECOR_SPOTS = [...BED_ANG.flatMap((a, bed) => [-1, 1].map((s, k) => spotAt(bed * 2 + k, bed, s, 7.42, a + s * 8 * D2R, 0))), ...BED_ANG.flatMap((a, bed) => [-1, 1].map((s, k) => spotAt(8 + bed * 2 + k, bed, s, 9.25, BACK[bed][k] * D2R, 1)))];
 
 export const BUILD = {
   // 石雕鳥浴盆
@@ -103,26 +97,74 @@ const VANE = PIN.map(([x, z, h, rz], k) => ({ at: () => T(x - Math.sin(rz) * h, 
 export const DEF = { ...Object.fromEntries(Object.entries(BUILD).map(([k, build]) => [k, { build }])), ...TEA, ...ZOO, ...HOUSE, ...SKY };
 Object.assign(DEF.pinwheel, { move: VANE }); Object.assign(DEF.lantern, { lamp: [{ p: [0.36, 1.1, 0], r: 3.4, c: [1.0, 0.86, 0.55], k: 0.9 }] }); Object.assign(DEF.fairyring, { lamp: [{ p: [0, 0.75, 0], r: 2.2, c: [1.0, 0.72, 0.6], k: 0.45 }] });
 
-const cache = {};
+const cache = {}, KEYS = Object.keys(DEF), UP = new THREE.Vector3(0, 1, 0), _ax = new THREE.Vector3(), _q = new THREE.Quaternion(), LIFT = 0.17, VQ = 0.05;
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// 拿在手上的時候，草地上只留一圈軟軟的影子（真正的影子等放下來再畫）
+let blobG = null; const blob = () => { if (!blobG) { blobG = new THREE.PlaneGeometry(1, 1); blobG.rotateX(-PI / 2); } const m = new THREE.Mesh(blobG, new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, vertexShader: 'varying vec2 vQ; void main(){ vQ = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 vQ; uniform float uK; void main(){ gl_FragColor = vec4(0., 0., 0., uK * smoothstep(1., .1, length(vQ))); }' })); m.renderOrder = 2; return m; };
+
+/* 草地上的造景。每一件記著：x, z, rot 現在的位置；tx, tz, tr 要去的位置；y 離地多高；
+   held 拿在手上、fly 在半空中（拿著，或正要落地）、k 大小（長出來 0→1、收起來 1→0）、p 被點一下的活力、q 落地的彈跳 */
 export class DecorSet {
-  constructor(world) { this.world = world; this.g = new THREE.Group(); world.scene.add(this.g); this.slots = DECOR_SPOTS.map((s) => { const g = new THREE.Group(); g.position.set(s.x, 0, s.z); g.rotation.y = s.rot; this.g.add(g); return { s, g, id: null, k: 1, mv: [], p: 0, st: {} }; }); this.t = 0; }
+  constructor(world) { this.world = world; this.g = new THREE.Group(); world.scene.add(this.g); this.items = new Map(); this.t = 0; this.onLand = null; }
   _geo(id) {
     if (cache[id]) return cache[id]; const D = DEF[id], b = new Batch(30000), sc = new Scatter(), r = rng('decor' + id); D.build(b, sc, r); const c = (cache[id] = { geo: b.geometry(), sc, mv: [], glass: null }); if (D.glass) { const q = new Batch(2000); D.glass(q); c.glass = q.geometry(); }
-    for (const d of D.move || []) { const n = d.n || 1, G = d.vary ? null : this._part(d, r, 0); for (let k = 0; k < n; k++) c.mv.push({ ...(G || this._part(d, r, k)), at: d.at ? d.at(k) : T(0, 0, 0), run: d.run, far: d.far, k }); } c.h = c.geo.boundingBox.max.y; for (const m of c.mv) c.h = Math.max(c.h, new THREE.Vector3().setFromMatrixPosition(m.at).y + (m.far ? 0 : m.geo.boundingBox.max.y)); return c;
+    for (const d of D.move || []) { const n = d.n || 1, G = d.vary ? null : this._part(d, r, 0); for (let k = 0; k < n; k++) c.mv.push({ ...(G || this._part(d, r, k)), at: d.at ? d.at(k) : T(0, 0, 0), run: d.run, far: d.far, k }); } c.h = c.geo.boundingBox.max.y; for (const m of c.mv) c.h = Math.max(c.h, new THREE.Vector3().setFromMatrixPosition(m.at).y + (m.far ? 0 : m.geo.boundingBox.max.y));
+    // 外框（含會動的零件）：點選和占地都用它
+    const B = (c.box = c.geo.boundingBox.clone()); if (c.glass) { c.glass.computeBoundingBox(); B.union(c.glass.boundingBox); c.h = Math.max(c.h, B.max.y); } for (const m of c.mv) if (!m.far) B.union(m.geo.boundingBox.clone().applyMatrix4(m.at)); c.foot = { cx: (B.min.x + B.max.x) / 2, cz: (B.min.z + B.max.z) / 2, hx: (B.max.x - B.min.x) * 0.47, hz: (B.max.z - B.min.z) * 0.47 }; return c;
   }
   _part(d, r, k) { if (d.geo) return { geo: d.geo(k), sc: null }; const b = new Batch(4000), sc = new Scatter(); d.build(b, sc, r, k); return { geo: b.geometry(), sc }; }
-  set(i, id, anim = true) {
-    const s = this.slots[i]; if (s.id === id) return; s.id = id; s.g.clear(); s.mv = []; s.st = {}; s.p = 0; if (id) {
-      const c = this._geo(id); s.g.add(mesh(c.geo, 'fine'), ...c.sc.build(0.1)); s.h = c.h;
-      for (const m of c.mv) { const a = new THREE.Group(), o = new THREE.Group(), L = [mesh(m.geo, 'fine', { shadow: !m.far, height: false }), ...(m.sc ? m.sc.build(0.05, { noHeight: true }) : [])]; if (m.far && m.sc) for (const q of L) q.layers.disable(LAYER.shadow); a.applyMatrix4(m.at); o.add(...L); a.add(o); s.g.add(a); s.mv.push({ o, run: m.run, k: m.k }); }
-      if (c.glass) { const g = new THREE.Mesh(c.glass, glassMaterial()); g.renderOrder = 6; s.g.add(g); } this._run(s, 0, 0.3); s.k = anim ? 0 : 1; s.g.scale.setScalar(anim ? 0.001 : 1);
-    }
-    this.world.dirty(anim ? 0.9 : 0.05); this._lights();
+  _make(id) {
+    const c = this._geo(id), g = new THREE.Group(), s = { id, g, h: c.h, box: c.box, foot: c.foot, ph: KEYS.indexOf(id) * 1.7, mv: [], st: {}, p: 0, q: 0, k: 1, y: 0, vy: 0, vx: 0, vz: 0, held: false, fly: false, gone: false }; g.add(mesh(c.geo, 'fine'), ...c.sc.build(0.1));
+    for (const m of c.mv) { const a = new THREE.Group(), o = new THREE.Group(), L = [mesh(m.geo, 'fine', { shadow: !m.far, height: false }), ...(m.sc ? m.sc.build(0.05, { noHeight: true }) : [])]; if (m.far && m.sc) for (const q of L) q.layers.disable(LAYER.shadow); a.applyMatrix4(m.at); o.add(...L); a.add(o); g.add(a); s.mv.push({ o, run: m.run, k: m.k }); }
+    if (c.glass) { const q = new THREE.Mesh(c.glass, glassMaterial()); q.renderOrder = 6; g.add(q); } this.g.add(g); this._run(s, 0, 0.3); return s;
   }
-  _lights() { const L = (this.world.extraLights = []); for (const s of this.slots) for (const l of (s.id && DEF[s.id].lamp) || []) { const c = Math.cos(s.s.rot), n = Math.sin(s.s.rot), [x, y, z] = l.p; L.push({ ...l, p: [s.s.x + c * x + n * z, y, s.s.z - n * x + c * z] }); } }
-  has(bed, id) { return this.slots.some((s) => s.s.bed === bed && s.id === id); }
+  _del(s) { this.g.remove(s.g); if (s.blob) this.g.remove(s.blob); for (const o of [s.g, s.blob]) if (o) o.traverse((m) => { if (m.isInstancedMesh) m.dispose(); }); if (this.items.get(s.id) === s) this.items.delete(s.id); this._lights(); }
+  get(id) { return this.items.get(id) || null; }
+  foot(id) { return this._geo(id).foot; }
+  /* 真正的形狀：切成 5 公分的小方塊，記下哪些格子有東西（2 有、1 就在旁邊）；會動的零件，動得到的地方都算。
+     前後交錯擺放時，靠它分辨游標指的是哪一件 */
+  shape(s) {
+    const c = cache[s.id]; if (c.vox) return c.vox; const B = c.box, lo = [B.min.x - VQ, -VQ, B.min.z - VQ], n = [B.max.x, c.h, B.max.z].map((v, k) => Math.ceil((v - lo[k]) / VQ) + 2), [nx, ny, nz] = n, a = new Uint8Array(nx * ny * nz), m = new THREE.Matrix4(), one = new THREE.Matrix4(), X = new Float32Array(9);
+    const dot = (x, y, z) => { const i = Math.floor((x - lo[0]) / VQ), j = Math.floor((y - lo[1]) / VQ), k = Math.floor((z - lo[2]) / VQ); if (i < 1 || j < 1 || k < 1 || i > nx - 2 || j > ny - 2 || k > nz - 2) return; const o = (i * ny + j) * nz + k; if (a[o] === 2) return; a[o] = 2; for (const q of [1, -1, nz, -nz, ny * nz, -ny * nz]) a[o + q] ||= 1; };
+    const fill = (g, M) => { const P = g.attributes.position.array, I = g.index && g.index.array, N = I ? I.length : P.length / 3, e = M.elements; for (let i = 0; i < N; i += 3) {
+      for (let k = 0; k < 3; k++) { const j = (I ? I[i + k] : i + k) * 3, x = P[j], y = P[j + 1], z = P[j + 2]; for (let r = 0; r < 3; r++) X[k * 3 + r] = e[r] * x + e[4 + r] * y + e[8 + r] * z + e[12 + r]; }
+      const [x, y, z, ux, uy, uz, vx, vy, vz] = X, L = Math.max(Math.hypot(ux - x, uy - y, uz - z), Math.hypot(vx - x, vy - y, vz - z), Math.hypot(ux - vx, uy - vy, uz - vz)), K = Math.ceil(L / VQ); if (K < 2) { dot(x, y, z); continue; } for (let p = 0; p <= K; p++) for (let q = 0; q <= K - p; q++) dot(x + ((ux - x) * p + (vx - x) * q) / K, y + ((uy - y) * p + (vy - y) * q) / K, z + ((uz - z) * p + (vz - z) * q) / K);
+    } }, mark = (o, M) => { if (!o.isMesh) return; if (!o.isInstancedMesh) return fill(o.geometry, M); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); fill(o.geometry, m.premultiply(M)); } };
+    for (const o of s.g.children) mark(o, one); const st = {}, D = c.mv.map((v) => ({ o: new THREE.Object3D(), b: [v.geo.boundingBox.min, v.geo.boundingBox.max], at: [] }));
+    for (let j = 0; j < 9; j++) c.mv.forEach((v, i) => { if (v.far) return; const { o, b, at } = D[i]; v.run(o, { t: j * 0.77, dt: j ? 0.65 : 0, w: 0.4, p: 0, s: st }, v.k); o.updateMatrix(); const E = b.map((e) => e.clone().applyMatrix4(o.matrix)); if (at.some((A) => A.every((e, k) => e.distanceTo(E[k]) < VQ))) return; at.push(E); const M = v.at.clone().multiply(o.matrix); for (const q of s.mv[i].o.children) mark(q, M); }); // 動得很少的零件，算過一次就夠了
+    return (c.vox = { a, lo, n, q: VQ });
+  }
+  // 擺上去，或換到新的位置。anim：新來的慢慢長出來，搬家的輕輕跳過去
+  put(id, x, z, rot, anim = true) {
+    let s = this.items.get(id); if (s && s.gone) { this._del(s); s = null; } if (s && Math.abs(s.tx - x) + Math.abs(s.tz - z) + Math.abs(wrap(s.tr - rot)) < 0.003) return s;
+    if (!s) { this.items.set(id, (s = this._make(id))); Object.assign(s, { x, z, rot, k: anim ? 0 : 1 }); this.world.dirty(anim ? 0.9 : 0.05); } else if (anim) this._up(s); else { Object.assign(s, { x, z, rot }); this.world.dirty(0.05); }
+    Object.assign(s, { tx: x, tz: z, tr: rot }); this._pose(s); this._lights(); return s;
+  }
+  // 收起來
+  drop(id, anim = true) { const s = this.items.get(id); if (!s || s.gone) return; if (!anim) { this._del(s); this.world.dirty(0.05); return; } s.gone = true; s.held = false; this._cast(s, false); this.world.dirty(0); }
+  // 拿在手上，跟著走；放手以後會自己落到最後指定的位置
+  hold(id, x, z, rot) { const s = this.items.get(id); if (!s || s.gone) return; this._up(s); s.held = s.byHand = true; s.tx = x; s.tz = z; s.tr = rot; }
+  release(id) { const s = this.items.get(id); if (s) s.held = false; }
+  _up(s) { if (s.fly) return; s.fly = true; s.byHand = false; s.vy = s.vx = s.vz = 0; this._cast(s, false); this.world.dirty(0); this.g.add((s.blob = blob())); }
+  // 要不要出現在影子和地面暗部的貼圖裡
+  _cast(s, on) { s.g.traverse((m) => { if (!m.isMesh) return; const k = (m.userData.mask ??= m.layers.mask); m.layers.mask = k; if (!on) { m.layers.disable(LAYER.shadow); m.layers.disable(LAYER.height); } }); }
+  _fly(s, dt) {
+    const dx = s.tx - s.x, dz = s.tz - s.z, D = Math.hypot(dx, dz), v = Math.min(1 - Math.exp(-dt * (s.held ? 14 : 9)), ((s.held ? 16 : 6.5) * dt) / (D || 1)), k = 1 - Math.exp(-dt * 9); s.x += dx * v; s.z += dz * v; s.rot += wrap(s.tr - s.rot) * (1 - Math.exp(-dt * 11)); s.vx += ((dx * v) / dt - s.vx) * k; s.vz += ((dz * v) / dt - s.vz) * k;
+    if (s.held || D > 0.045 || Math.abs(wrap(s.tr - s.rot)) > 0.09) { s.y += (LIFT + (s.held ? 0 : Math.min(0.42, D * 0.2)) - s.y) * (1 - Math.exp(-dt * 11)); s.vy = 0; } else { s.vy -= 7.5 * dt; s.y += s.vy * dt; if (s.y <= 0) return this._land(s); }
+    const b = s.blob, f = s.foot, c = Math.cos(s.rot), n = Math.sin(s.rot); b.position.set(s.x + f.cx * c + f.cz * n, 0.014, s.z - f.cx * n + f.cz * c); b.rotation.y = s.rot; b.scale.set(f.hx * 2 + 0.34, 1, f.hz * 2 + 0.34); b.material.uniforms.uK.value = 0.4 * smooth(0, 0.05, s.y) * (1 - 0.35 * smooth(LIFT, 0.6, s.y)) * Math.min(1, s.k);
+  }
+  _land(s) { Object.assign(s, { x: s.tx, z: s.tz, rot: s.tr, y: 0, fly: false, q: 1 }); this.g.remove(s.blob); s.blob.material.dispose(); s.blob = null; this._cast(s, true); this.world.dirty(0.05); if (this.onLand) this.onLand(s); }
+  _pose(s) {
+    const g = s.g, v = Math.hypot(s.vx, s.vz), t = s.fly ? Math.min(0.2, v * 0.055) : 0, bob = s.held ? Math.sin(this.t * 2.5) * 0.013 : 0; g.position.set(s.x, s.y + bob * Math.min(1, s.y / LIFT), s.z); g.quaternion.setFromAxisAngle(UP, s.rot); if (t > 0.002) g.quaternion.premultiply(_q.setFromAxisAngle(_ax.set(s.vz / v, 0, -s.vx / v), t));
+    const u = 1 - s.p, w = 1 - s.q, e = (s.p > 0 ? Math.sin(u * 22) * Math.exp(-u * 9) * 0.05 : 0) + (s.q > 0 ? Math.cos(w * 17) * Math.exp(-w * 5) * 0.085 : 0), z = Math.max(0.001, s.gone ? smooth(0, 1, s.k) : easeOutBack(s.k)); g.scale.set(z * (1 + e * 0.75), z * (1 - e), z * (1 + e * 0.75));
+  }
+  _lights() { const L = (this.world.extraLights = []); for (const s of this.items.values()) for (const l of DEF[s.id].lamp || []) { const c = Math.cos(s.rot), n = Math.sin(s.rot), [x, y, z] = l.p; L.push({ ...l, k: l.k * clamp(s.k), p: [s.x + c * x + n * z, y + s.y, s.z - n * x + c * z] }); } }
   // 點一下：讓會動的零件更有活力
-  poke(i) { const s = this.slots[i]; if (s && s.id) s.p = 1; }
-  _run(s, dt, wind) { const q = { t: this.t + s.s.i * 1.7, dt, w: wind, p: s.p, s: s.st }; for (const m of s.mv) m.run(m.o, q, m.k); }
-  update(dt, wind) { this.t += dt; for (const s of this.slots) { if (!s.id) continue; if (s.k < 1) { s.k = Math.min(1, s.k + dt / 0.8); s.g.scale.setScalar(Math.max(0.001, easeOutBack(s.k))); } if (s.p > 0) { s.p = Math.max(0, s.p - dt / 3.2); if (s.k >= 1) { const e = Math.sin((1 - s.p) * 22) * Math.exp(-(1 - s.p) * 9) * 0.05; s.g.scale.set(1 + e, 1 - e, 1 + e); } } if (s.mv.length) this._run(s, dt, wind); } }
+  poke(id) { const s = this.items.get(id); if (s) s.p = 1; }
+  _run(s, dt, wind) { const q = { t: this.t + s.ph, dt, w: wind, p: s.p, s: s.st }; for (const m of s.mv) m.run(m.o, q, m.k); }
+  update(dt, wind) {
+    this.t += dt; let go = false; for (const s of [...this.items.values()]) {
+      if (s.gone) { s.k -= dt / 0.36; if (s.k <= 0) { this._del(s); continue; } go = true; } else if (s.k < 1) s.k = Math.min(1, s.k + dt / 0.8); if (s.fly && dt > 0) { if (!s.gone) this._fly(s, dt); else s.blob.material.uniforms.uK.value *= 0.8; go = true; } if (s.p > 0) s.p = Math.max(0, s.p - dt / 3.2); if (s.q > 0) s.q = Math.max(0, s.q - dt / 0.8); this._pose(s); if (s.mv.length) this._run(s, dt, wind);
+    } if (go) this._lights();
+  }
 }

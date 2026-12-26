@@ -7,12 +7,13 @@ import { Picker } from './world/pick.js';
 import { CELLS } from './world/plants.js';
 import { STOPS } from './world/rig.js';
 import { BED_ANG } from './world/beds.js';
-import { DECOR_SPOTS } from './world/decor.js';
 import { FOUNTAIN } from './world/ground.js';
 import { BY_ID, SPECIES } from './flora/index.js';
 import { Game } from './game/game.js';
 import * as R from './game/rules.js';
+import { facing, fit } from './game/lawn.js';
 import { UI, pic, dpic, cpic, nameOf } from './ui/ui.js';
+import { Hand, TURN } from './ui/hand.js';
 import { Sound } from './ui/sound.js';
 import { Claude } from './ui/claude.js';
 import { clamp, lerp } from './core/util.js';
@@ -34,7 +35,7 @@ class App {
   constructor(root) {
     this.root = root; this.cv = root.querySelector('canvas'); this.win = window; this.mode = null; this.fresh = new Set(); this.news = 0; this.keys = false;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.opt = { quality: 'auto', calm, badge: true, music: 0.6, amb: 0.6, tier: 'high', ...(store.get(KEY_OPT) || {}) }; this.snd = new Sound({ music: this.opt.music, amb: this.opt.amb }); this.snd.onremote = () => this.toggleSound();
-    this.tick = this.tick.bind(this); this.lastInput = performance.now(); this.soilK = new Float32Array(CELLS.length).fill(-1); this.dewAt = new Float32Array(CELLS.length).fill(-99); this.claude = new Claude(this);
+    this.tick = this.tick.bind(this); this.lastInput = performance.now(); this.soilK = new Float32Array(CELLS.length).fill(-1); this.dewAt = new Float32Array(CELLS.length).fill(-99); this.claude = new Claude(this); this.hand = new Hand(this);
   }
   get level() { return this.world.rig.tr ? this.world.rig.tr.b : this.world.rig.level; }
   get busy() { return this.world.rig.busy; }
@@ -46,7 +47,7 @@ class App {
     const bar = this.root.querySelector('.pgb i'), say = this.root.querySelector('.cover p'), cover = this.root.querySelector('.cover'); const step = async (k, t) => { bar.style.width = Math.round(k * 100) + '%'; if (t) say.textContent = t; await sleep(16); };
     try { await step(0.06, '裁紙中'); this.eng = new Engine(this.cv, { quality: this._quality() }); } catch (e) { console.error(e); say.innerHTML = '這個瀏覽器沒有開啟 3D 繪圖（WebGL 2）。<br>請用新版的 Chrome、Edge、Safari 或 Firefox，並確認硬體加速有打開。'; bar.parentNode.style.display = 'none'; return; }
     this.world = new World(this.eng, { lazy: true }); const T = ['折遠山與天空', '鋪草地與石板', '修剪樹籬', '釘上小路牌', '組裝玻璃花房', '種花', '放蝴蝶出來'], n = this.world.steps.length; for (let i = 0; i < n; i++) { await step(0.1 + (i / n) * 0.62, T[i]); this.world.buildStep(); }
-    this.picker = new Picker(this.world); this.world.rig.onArrive = (lv) => this._arrive(lv); const mid = this.world.rig.onMid; this.world.rig.onMid = (b, a) => { mid(b, a); this._detail(b); }; this.world.rig.calm = this.opt.calm;
+    this.picker = new Picker(this.world); this.world.decor.onLand = (s) => this._landed(s); this.world.rig.onArrive = (lv) => this._arrive(lv); const mid = this.world.rig.onMid; this.world.rig.onMid = (b, a) => { mid(b, a); this._detail(b); }; this.world.rig.calm = this.opt.calm;
     this._load(hot && hot.save); this.ui = new UI(this, this.root); this._resize(); this._sync(false); this.world.rig.jump('garden', 0); this._detail('garden'); await step(0.76, '替花瓣上色'); while (this.world.plants.queue.length) { for (let k = 0; k < 3 && this.world.plants.queue.length; k++) this.world.plants._step(); await step(0.76 + 0.12 * (1 - this.world.plants.queue.length / 52)); }
     await step(0.9, '等陽光進來'); this.world.focusFor('garden'); try { await this.eng.renderer.compileAsync(this.world.scene, this.world.cam); } catch { /* 直接畫也可以 */ } this.world.update(0.016); this.world.render(); await step(1);
     this._input(); this._life(); this.ui.draw(); this.last = performance.now(); this.t0 = this.last; this.win.requestAnimationFrame(this.tick); cover.classList.add('go'); setTimeout(() => cover.remove(), 1300); setTimeout(() => this._greet(), 900); setTimeout(() => this.world.fx.warm(this.game.s.skin), 2600);
@@ -61,7 +62,7 @@ class App {
     if (this.awayMs > 20 * 60e3) {
       const b = cnt('bloom'), p = cnt('pod').filter((e) => g.s.pods.some((q) => q.id === e.id)), m = [...cnt('omen'), ...cnt('mutate')]; if (b.length) L.push([pic(b[0].id), `${b.length} 朵花盛開了：${list(b.map((e) => e.id))}。`]); if (m.length) L.push([pic(m[0].id), `${list(m.map((e) => e.from))}悄悄變成了${list(m.map((e) => e.id))}。`]); if (p.length) L.push(['pod', `花圃裡結出 ${p.length} 個種子莢，走近看看吧。`]); const th = g.thirsty(); if (th) L.push(['drop', `有 ${th} 株花口渴了，正在休息等你。`]); const s = cnt('stage').length; if (s && L.length < 3) L.push(['leaf', `${s} 株花又長高了一點。`]);
     }
-    if (gift) L.push(['dew', `今天的小禮物：${gift.coins} 枚露水幣，和一顆${zh(gift.id)}的種子。`]); if (L.length && this.awayMs > 20 * 60e3) this.ui.away(this.awayMs, L); else if (gift) this.snd.sfx('daily'), this.ui.toast('dew', `今天的小禮物：${gift.coins} 枚露水幣和一顆${zh(gift.id)}種子`); for (const e of E) if (e.type === 'found') this._found(e, E); else if (e.type === 'secret') this.ui.secret(e.id); this.awayEv = []; this.save();
+    if (gift) L.push(['dew', `今天的小禮物：${gift.coins} 枚露水幣，和一顆${zh(gift.id)}的種子。`]); if (L.length && this.awayMs > 20 * 60e3) this.ui.away(this.awayMs, L); else if (gift) this.snd.sfx('daily'), this.ui.toast('dew', `今天的小禮物：${gift.coins} 枚露水幣和一顆${zh(gift.id)}種子`); for (const e of E) if (e.type === 'found') this._found(e, E); else if (e.type === 'secret') this.ui.secret(e.id); this.awayEv = []; if (!tip.move && g.decors().length) { tip.move = 1; this.ui.toast('hold', `造景小物可以換位置了：${matchMedia('(pointer: coarse)').matches ? '長按再拖曳' : '直接拖曳'}，或點一下打開小吊牌`, 6800); } this.save();
   }
   _found(e, E) { const src = E.find((q) => q.id === e.id && ['omen', 'mutate', 'bloom'].includes(q.type)), how = src && src.type === 'omen' ? `${BY_ID[src.from].zh}的${BY_ID[e.id].vol === 6 ? '祕密' : '特殊綻放'}` : src && src.type === 'mutate' ? '微氣候變異' : BY_ID[e.id].vol === 6 ? '隱藏花朵' : '第一次盛開'; this.fresh.add(e.id); this.ui.found(e.id, e.coins, how); const t = this.game.s.tips; if (!t.full && this.game.count() === SPECIES.length) { t.full = 1; this.ui.full(); } }
 
@@ -84,8 +85,8 @@ class App {
   // ---- 每一格畫面 ----
   wake(sec = 3) { this.awake = Math.max(this.awake || 0, performance.now() + sec * 1000); }
   tick(now) {
-    this.raf = this.win.requestAnimationFrame(this.tick); const q = TIER[this._tier()] || TIER.high, idle = now - this.lastInput, rig = this.world.rig, live = rig.moving || this.drag || now < (this.awake || 0) || this.world.fx.cans.length, cap = live ? q.fps[0] : idle < 40000 ? q.fps[1] : q.fps[2], dt = (now - this.last) / 1000; if (cap < 60 && dt < 1 / cap - 0.004) return; this.last = now; if (this._cap === cap) this._measure(dt * 1000, cap); this._cap = cap; const d = Math.min(dt, 0.1); U.uTime.value += d;
-    this.secT = (this.secT || 0) + d; if (this.secT > (this.demo ? 0.2 : 1)) { this.secT = 0; this._second(); } this._soil(d); const w = this.world; this._offset(d); w.update(d); w.render(); this.ui.frame(); if (rig.busy !== this._bz) { this._bz = rig.busy; this.ui.draw(); }
+    this.raf = this.win.requestAnimationFrame(this.tick); const q = TIER[this._tier()] || TIER.high, idle = now - this.lastInput, rig = this.world.rig, live = rig.moving || this.drag || this.hand.h || now < (this.awake || 0) || this.world.fx.cans.length, cap = live ? q.fps[0] : idle < 40000 ? q.fps[1] : q.fps[2], dt = (now - this.last) / 1000; if (cap < 60 && dt < 1 / cap - 0.004) return; this.last = now; if (this._cap === cap) this._measure(dt * 1000, cap); this._cap = cap; const d = Math.min(dt, 0.1); U.uTime.value += d;
+    this.secT = (this.secT || 0) + d; if (this.secT > (this.demo ? 0.2 : 1)) { this.secT = 0; this._second(); } this._soil(d); const w = this.world; this._offset(d); this.hand.tick(d); w.update(d); w.render(); this.ui.frame(); if (rig.busy !== this._bz) { this._bz = rig.busy; this.ui.draw(); }
     if (rig.moving) { const k = this.stopIndex(this.level); if (k !== this._st) { this._st = k; this.ui.draw(); } }
   }
   // 面板打開時，把畫面中心移到沒被遮住的那一塊
@@ -100,9 +101,11 @@ class App {
   // 把遊戲狀態放進花園
   _sync(anim) {
     const g = this.game, s = g.s, w = this.world, sky = g.sky(); w.env.set(sky, !anim); w.setClimate(s.clim, !anim); s.cells.forEach((c, i) => { if (c) { const st = R.stageOf(c.g); w.plants.set(i, { id: c.id, stage: st, seed: c.k, prog: st === 4 ? 1 : (c.g - st * 0.25) * 4 }, anim); } else if (w.plants.slots[i].cur) w.plants.set(i, null, anim); w.fx.dew.want[i] = g.dewReady(i); });
-    w.fx.setLinks(g.links()); w.fx.setPods(s.pods); s.decor.forEach((id, i) => { if ((w.decor.slots[i].id || null) !== (id || null)) w.decor.set(i, id, anim); });
+    w.fx.setLinks(g.links()); w.fx.setPods(s.pods); this._lawn(anim);
     const out = Math.max({ rain: 0.75, fog: 0.6 }[sky.weather] || 0, sky.phase === 'dawn' ? 0.8 : 0), inn = { dry: 0, moist: 0.3, fog: 0.85 }[s.clim.mist]; for (let i = 0; i < CELLS.length; i++) w.fx.dew.wet[i] = Math.max(i < 32 ? out : inn, clamp((s.wet[i] - 0.82) / 0.14)); if (!anim) this.soilK.fill(-1);
   }
+  // 草地上的造景。正拿在手上的那一件先不動它
+  _lawn(anim) { const D = this.world.decor, L = this.game.decors(), hold = this.hand.id, keep = new Set(L.map((d) => d.id)); for (const d of L) if (d.id !== hold) D.put(d.id, d.x, d.z, facing(d.x, d.z, d.turn), anim); for (const id of [...D.items.keys()]) if (!keep.has(id) && id !== hold) D.drop(id, anim); }
   _soil(d) { const s = this.game.s.wet, k = 1 - Math.exp(-d * 1.5); for (let i = 0; i < CELLS.length; i++) { const a = this.soilK[i], b = s[i]; if (a === b) continue; const v = a < 0 || Math.abs(a - b) < 0.006 ? b : lerp(a, b, k); if (a < 0 || Math.abs(v - a) > 0.004 || v === b) { this.soilK[i] = v; this.world.soil(i, v); } } }
   refresh() { this.ui.ask = null; this._sync(true); if (this.ui.tag) this.ui._tg = ''; if (this.ui.card) this.ui._cd = ''; this.ui.draw(); }
   here(i) { return this.level === 'house' ? i >= 32 : this.level === 'beds' ? i < 32 : i < 32; }
@@ -134,15 +137,18 @@ class App {
 
   // ---- 走動 ----
   stopIndex(lv) { const S = STOPS[lv], y = this.world.rig.tr ? this.world.rig.tr.yaw : this.world.rig.ty; let b = 0; S.forEach((s, i) => { if (Math.abs(s - y) < Math.abs(S[b] - y)) b = i; }); return b; }
-  go(lv, yaw) { const rig = this.world.rig; if (rig.busy || lv === rig.level) return; this.ui.closeTag(); if (this.ui.cardI !== null) this.ui.closeCard(true); this.ui.closePanel(); this.ui.hover(null); if (!rig.go(lv, yaw)) return; this.snd.sfx(lv === 'house' || rig.level === 'house' ? 'door' : 'walk'); this.ui.draw(); }
-  step(d) { if (this.busy) return; if (this.ui.cardI !== null) this.ui.closeCard(); this.ui.closeTag(); if (this.world.rig.step(d)) { this.snd.sfx('walk'); this.ui.draw(); } }
-  _arrive(lv) { this._detail(lv); const t = this.game.s.tips; if (lv === 'beds' && !t.beds) { t.beds = 1; this.ui.toast('seed', '點一點泥土就能播種，點花兒看看它的近況', 5200); } if (lv === 'house' && !t.house) { t.house = 1; this.ui.toast('L_star', '側邊的面板可以調燈光、溫度和霧氣', 5200); } if (this.mode && this.mode.type === 'decor' && lv !== 'beds') this.setMode(null); this.ui.draw(); }
+  go(lv, yaw) { const rig = this.world.rig; if (rig.busy || lv === rig.level) return; this.ui.closeTag(); if (this.ui.cardI !== null) this.ui.closeCard(true); this.ui.closePanel(); this.ui.hover(null); if (this.hand.h) this.setMode(null); if (!rig.go(lv, yaw)) return; this.snd.sfx(lv === 'house' || rig.level === 'house' ? 'door' : 'walk'); this.ui.draw(); }
+  step(d) { if (this.busy) return; if (this.ui.cardI !== null) this.ui.closeCard(); this.ui.closeTag(); if (this.hand.h) this.hand.follow(); if (this.world.rig.step(d)) { this.snd.sfx('walk'); this.ui.draw(); } }
+  _arrive(lv) { this._detail(lv); const t = this.game.s.tips; if (lv === 'beds' && !t.beds) { t.beds = 1; this.ui.toast('seed', '點一點泥土就能播種，點花兒看看它的近況', 5200); } if (lv === 'house' && !t.house) { t.house = 1; this.ui.toast('L_star', '側邊的面板可以調燈光、溫度和霧氣', 5200); } if (this.mode && this.mode.type === 'decor') { if (lv === 'beds') this.hand.lift(this.mode.id, 'carry'); else this.setMode(null); } this.ui.draw(); }
   unlook() { this.world.rig.look(null); this.wake(1.5); }
   plantPoint(i, k) { const c = CELLS[i]; return new THREE.Vector3(c.x, c.y + this.world.plants.height(i) * k, c.z); }
+  // 造景在畫面上的樣子：x 中線、y 頂端、m 半高的地方、gap 半個寬度再多一點
+  thingAt(id) { const s = this.world.decor.get(id); if (!s) return { x: this.W / 2, y: this.H / 2, m: this.H / 2, gap: 46 }; const c = Math.cos(s.rot), n = Math.sin(s.rot), f = s.foot, x = s.x + f.cx * c + f.cz * n, z = s.z - f.cx * n + f.cz * c, v = new THREE.Vector3(), a = this.project(v.set(x, s.y + s.h, z)), b = this.project(v.set(x, s.y + s.h * 0.5, z)), D = Math.hypot(x - this.world.cam.position.x, z - this.world.cam.position.z) || 1, r = ((Math.hypot(f.hx, f.hz) * 0.9) / D / Math.tan((this.world.cam.fov * DEG) / 2)) * (this.H / 2); return { x: a.x, y: a.y, m: b.y, gap: Math.min(this.W * 0.3, r) + 22 }; }
+  tagAt() { const u = this.ui; if (u.tagD) return this.thingAt(u.tagD); const p = this.project(this.plantPoint(u.tagI, 1)); return { x: p.x, y: p.y, m: p.y, gap: 46 }; }
   project(v) { const p = v.clone().project(this.world.cam); return { x: (p.x * 0.5 + 0.5) * this.W, y: (0.5 - p.y * 0.5) * this.H }; }
 
   // ---- 照料 ----
-  setMode(m) { this.mode = m; const fx = this.world.fx; fx.spots(m && m.type === 'decor' ? DECOR_SPOTS : null); this.ui.closeTag(); if (m && this.ui.cardI !== null) this.ui.closeCard(); if (m) this.ui.closePanel(); if (m && (m.type === 'decor' || m.type === 'plant') && this.level === 'garden') this.go('beds'); if (m && m.type === 'decor' && this.level === 'house') this.go('beds'); this.ui.modeBar(); this.ui.draw(); this.root.classList.toggle('watering', !!m && m.type === 'water'); }
+  setMode(m) { this.hand.cancel(); this.mode = m; this.ui.closeTag(); if (m && this.ui.cardI !== null) this.ui.closeCard(); if (m) this.ui.closePanel(); if (m && m.type === 'plant' && this.level === 'garden') this.go('beds'); this.ui.modeBar(); this.ui.draw(); this.root.classList.toggle('watering', !!m && m.type === 'water'); }
   water(i, quiet) {
     const r = this.game.water(i), w = this.world; const skin = this.game.s.skin; if (!r.ok) { if (quiet) return false; w.fx.pour(i, true, skin); this.snd.sfx('no'); this.ui.toast('drop', r.in > 0.05 ? `土壤還很濕潤，大約 ${R.fmtHours(r.in)}後再來澆水吧` : '土壤還很濕潤，再等一下下'); return false; }
     r.cells.forEach((k, n) => setTimeout(() => w.fx.pour(k, false, skin), n * 110)); this.snd.sfx('water'); this.wake(3.5); if (r.om.length) setTimeout(() => { for (const o of r.om) { const c = CELLS[o.i]; w.fx.burst(c.x, c.y + w.plants.height(o.i), c.z, 'magic'); } const c0 = this.game.s.cells[r.om[0].i]; if (c0) this.ui.toast('star', `${BY_ID[c0.id].zh}${r.om[0].sp.vol === 6 ? '好像想起了什麼祕密' : '對現在的天色有了反應'}，再等等看`, 4600); }, 1500); this.refresh(); return true;
@@ -155,8 +161,17 @@ class App {
   _plant(i, id) { if (!this.game.plant(i, id)) return false; const c = CELLS[i]; this.world.fx.burst(c.x, c.y + 0.03, c.z, 'soil'); this.snd.sfx('plant'); this.wake(2); const s = this.game.status(i), zh = nameOf(this.game, id); this.ui.toast(zh === BY_ID[id].zh ? pic(id) : 'seed', s.thirsty ? `種下${zh}了，土有點乾，記得澆水` : `種下${zh}了，約 ${R.fmtHours(s.toBloom)}後盛開`); return true; }
   chooseSeed(id, target) { if (target !== null && target !== undefined) { this.ui.closePanel(); if (this._plant(target, id)) this.refresh(); return; } this.setMode({ type: 'plant', id }); }
   buySeed(id, target) { if (!this.game.buySeed(id)) { this.snd.sfx('no'); this.ui.toast('dew', '露水幣不夠。收集花上的金色露水，或採收盛開的花'); return; } this.snd.sfx('coin'); if (target !== null && target !== undefined) { this.ui.closePanel(); if (this._plant(target, id)) this.refresh(); return; } this.ui.toast(pic(id), `買了一包${BY_ID[id].zh}種子`); this.ui.drawSeeds(); this.ui.draw(); }
-  buyDecor(id) { if (!this.game.buyDecor(id)) return; this.snd.sfx('coin'); this.setMode({ type: 'decor', id }); }
-  storeDecor(i) { if (this.game.storeDecor(i)) { this._sync(true); this.ui.drawDecor(); } }
+  buyDecor(id) { if (!this.game.buyDecor(id)) return; this.snd.sfx('coin'); if (this.game.lawnFull) { this.ui.toast(dpic(id), `買好${R.DECOR[id].name}了。草地已經擺滿 ${R.DECOR_N} 件，收起一件就能換它上場`, 5200); this.ui.drawDecor(); this.ui.draw(); return; } this.carryDecor(id); }
+  // 拿起一件造景。stay：留在原來的視角（從吊牌拿起來的時候），不然就走到花圃近景
+  carryDecor(id, stay) {
+    const lv = this.level, on = this.game.s.decor.includes(id); if (!on && this.game.lawnFull) { this.snd.sfx('no'); this.ui.toast('decor', `草地上已經擺了 ${R.DECOR_N} 件，先收起一件再擺吧`); return; } if (this.busy) return;
+    this.setMode({ type: 'decor', id }); const yaw = this.hand.bedYaw(id), rig = this.world.rig; if (lv !== 'beds' && !(stay && lv === 'garden')) return this.go('beds', yaw); if (lv === 'beds' && yaw !== undefined && !stay) rig.ty = yaw; this.hand.lift(id, 'carry');
+  }
+  // 轉 45 度，原地輕輕跳一下
+  turnDecor(id) { const g = this.game, i = g.s.decor.indexOf(id); if (i < 0) return; const d = g.decorAt(i), t = Math.atan2(Math.sin(d.turn + TURN), Math.cos(d.turn + TURN)), q = fit(d.x, d.z, t, this.world.decor.foot(id), this.hand.others(id)); if (!q || !g.placeDecor(id, q.x, q.z, t)) return; this.snd.sfx('click'); this.wake(2); this.refresh(); }
+  storeDecor(id) { if (this.hand.id === id) this.setMode(null); if (!this.game.storeDecor(id)) return; this.snd.sfx('paper'); this.wake(1); if (!this.ui.panel) this.ui.toast(dpic(id), `${R.DECOR[id].name}收好了，在「造景小物」裡隨時能再擺出來`); this.ui.closeTag(); this._sync(true); this.ui.drawDecor(); this.ui.draw(); }
+  // 造景落地：揚起幾片葉子
+  _landed(s) { if (s.byHand) { this.world.fx.burst(s.x, 0.06, s.z, 'leaf'); this.world.fx.burst(s.x, Math.min(0.9, s.h * 0.6), s.z, 'spark'); this.snd.sfx('plant'); } this.wake(1.6); }
   // 換水壺的外觀：先把模型摺好，第一次澆水才不會頓
   _wear(id) { this.snd.sfx('found'); this.world.fx.warm(id); this.ui.toast(cpic(id), `換上${R.SKIN[id].name}了：${R.SKIN[id].desc}`, 4600); this.ui.drawDecor(); this.ui.draw(); }
   buySkin(id) { if (this.game.buySkin(id)) this._wear(id); }
@@ -166,48 +181,57 @@ class App {
   setClimate(o) { this.game.setClimate(o); this.world.setClimate(this.game.s.clim); this.snd.sfx(o.mist ? 'mist' : 'click'); this.wake(3); this.ui.draw(); this._sync(true); }
   toggleSound() { const on = this.snd.toggle(); this.ui.sound(on); this._second(); }
 
-  // 摸摸造景：動一動、冒出一點星光
-  poke(i) { const id = this.game.s.decor[i], s = DECOR_SPOTS[i]; if (!id) return; const d = R.DECOR[id], D = this.world.decor; D.poke(i); this.world.fx.burst(s.x, Math.min(1.3, (D.slots[i].h || 1) * 0.7), s.z, d.cat === 'animal' || d.cat === 'tea' ? 'heart' : d.cat === 'water' ? 'coin' : 'spark'); this.snd.sfx(POKE[d.cat]); this.wake(3.6); this.ui.toast(dpic(id), d.desc, 3600); }
+  // 摸摸造景：動一動、冒出一點星光，旁邊出現小吊牌
+  poke(id) { const s = this.world.decor.get(id), d = R.DECOR[id]; if (!s) return; this.world.decor.poke(id); this.world.fx.burst(s.x, Math.min(1.3, s.h * 0.7), s.z, d.cat === 'animal' || d.cat === 'tea' ? 'heart' : d.cat === 'water' ? 'coin' : 'spark'); this.snd.sfx(POKE[d.cat]); this.wake(3.6); if (this.mode) return; if (this.ui.cardI !== null) this.ui.closeCard(); if (this.ui.tagD === id) this.ui.closeTag(); else this.ui.openThing(id); }
 
   // 點到東西時該做什麼
   tap(h) {
     const g = this.game, m = this.mode; if (!h) { if (this.ui.cardI !== null) this.ui.closeCard(); else if (this.ui.tagI !== null) this.ui.closeTag(); else if (this.ui.panel && this.ui.panel !== 'book') this.ui.closePanel(); return; }
-    if (h.type === 'cat') { this.world.critters.pet(); this.snd.sfx('purr'); this.wake(3); g.pet(); return; } if (h.type === 'decor') return this.poke(h.i); if (h.type === 'fountain') { this.snd.sfx('splash'); this.wake(2); for (let k = 0; k < 5; k++) this.world.fx.burst(FOUNTAIN[0] + (Math.random() - 0.5), 1.0 + Math.random() * 0.5, FOUNTAIN[2] + (Math.random() - 0.5), 'coin', 1); return; } if (h.type === 'door') return this.go('house'); if (h.type === 'sign') return this.go('beds', BED_ANG[1]); if (h.type === 'bed') return this.go('beds', BED_ANG[h.b]); if (h.type === 'dew') return this.dew(h.i); if (h.type === 'pod') return this.pick(h.key);
-    if (h.type === 'spot') { if (m && m.type === 'decor') { g.placeDecor(h.i, m.id); const s = DECOR_SPOTS[h.i]; this.world.fx.burst(s.x, 0.4, s.z, 'magic'); this.snd.sfx('plant'); this.ui.toast(`img/d/${m.id}.webp`, `${R.DECOR[m.id].name}擺好了：${R.DECOR[m.id].eff}`, 4600); this.setMode(null); this.refresh(); } return; }
+    if (h.type === 'cat') { this.world.critters.pet(); this.snd.sfx('purr'); this.wake(3); g.pet(); return; } if (h.type === 'decor') return this.poke(h.id); if (h.type === 'fountain') { this.snd.sfx('splash'); this.wake(2); for (let k = 0; k < 5; k++) this.world.fx.burst(FOUNTAIN[0] + (Math.random() - 0.5), 1.0 + Math.random() * 0.5, FOUNTAIN[2] + (Math.random() - 0.5), 'coin', 1); return; } if (h.type === 'door') return this.go('house'); if (h.type === 'sign') return this.go('beds', BED_ANG[1]); if (h.type === 'bed') return this.go('beds', BED_ANG[h.b]); if (h.type === 'dew') return this.dew(h.i); if (h.type === 'pod') return this.pick(h.key);
     const i = h.i, c = g.s.cells[i]; if (m && m.type === 'water') { this.water(i); return; }
     if (m && m.type === 'plant') { if (c) return this.ui.toast('seed', '這裡已經有花了，找一格空的泥土'); if (this._plant(i, m.id)) { if (!g.s.seeds[m.id]) this.setMode(null); else this.ui.modeBar(); this.refresh(); } return; }
-    if (m && m.type === 'move') { if (c && i !== m.from) return this.ui.toast('move', '這裡已經有花了，找一格空的泥土'); if (g.move(m.from, i)) { const q = CELLS[i]; this.world.fx.burst(q.x, q.y + 0.04, q.z, 'soil'); this.snd.sfx('dig'); } this.setMode(null); this.refresh(); return; } if (m && m.type === 'decor') return;
+    if (m && m.type === 'move') { if (c && i !== m.from) return this.ui.toast('move', '這裡已經有花了，找一格空的泥土'); if (g.move(m.from, i)) { const q = CELLS[i]; this.world.fx.burst(q.x, q.y + 0.04, q.z, 'soil'); this.snd.sfx('dig'); } this.setMode(null); this.refresh(); return; }
     if (!c) { this.ui.closeTag(); if (this.ui.cardI !== null) return this.ui.closeCard(); return this.ui.openSeeds(i); } if (c.g >= 1) { if (this.ui.cardI === i) return this.ui.closeCard(); this.ui.openCard(i); this.world.rig.look(i, this.world.plants.height(i)); this.wake(2); return; } if (this.ui.cardI !== null) this.ui.closeCard(); if (this.ui.tagI === i) this.ui.closeTag(); else this.ui.openTag(i);
   }
   // 游標旁的小字（空的泥土不提示，只換游標）
   hint(h) {
-    if (!h) return null; const g = this.game; if (h.type === 'cell') { const c = g.s.cells[h.i]; if (this.mode && this.mode.type === 'water' && c) { const s = g.status(h.i); return `${nameOf(g, c.id)}・${s.thirsty ? '土乾了' : s.canWater ? '可以澆水' : '還很濕潤'}`; } return c ? `${nameOf(g, c.id)}・${R.STAGE_DESC[R.stageOf(c.g)]}` : null; } if (h.type === 'decor') return g.s.decor[h.i] ? R.DECOR[g.s.decor[h.i]].name : null;
+    if (!h) return null; const g = this.game; if (h.type === 'cell') { const c = g.s.cells[h.i]; if (this.mode && this.mode.type === 'water' && c) { const s = g.status(h.i); return `${nameOf(g, c.id)}・${s.thirsty ? '土乾了' : s.canWater ? '可以澆水' : '還很濕潤'}`; } return c ? `${nameOf(g, c.id)}・${R.STAGE_DESC[R.stageOf(c.g)]}` : null; } if (h.type === 'decor') return R.DECOR[h.id].name + (this.mode || g.s.tips.moved > 2 ? '' : '・拖曳可以換位置');
     return { door: '推門走進玻璃花房', sign: '走近花圃', bed: `走近${R.BED_NAME[h.b]}`, cat: '睡著的貓', pod: '種子莢，點一下採收', dew: null, fountain: null }[h.type] || null;
   }
 
   // ---- 輸入 ----
   _input() {
-    const cv = this.cv, P = new Map(); let down = null, pinch = 0; const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, touch = () => { this.lastInput = performance.now(); this.root.classList.remove('zen'); }, how = (e) => ({ touch: e.pointerType !== 'mouse', ...this._how() });
+    const cv = this.cv, P = new Map(), hand = this.hand; let down = null, pinch = 0; const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, touch = () => { this.lastInput = performance.now(); this.root.classList.remove('zen'); }, how = (e) => ({ touch: e.pointerType !== 'mouse', ...this._how() });
+    // 按住造景：滑鼠拖一下就拿起來，手指要按久一點（快速滑過還是轉動視角）
+    const lift = (x, y) => { clearTimeout(down.wait); down.lifted = true; hand.lift(down.item, 'drag', x, y); };
     cv.addEventListener('pointerdown', (e) => {
-      if (e.button) return; touch(); this.keys = false; const [x, y] = pos(e); P.set(e.pointerId, [x, y]); try { cv.setPointerCapture(e.pointerId); } catch { /* 觸控筆離開也沒關係 */ } if (P.size === 2) { const [a, b] = [...P.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); down = null; this.drag = false; return; } if (this.busy) return; const h = this.picker.at(x, y, this.W, this.H, how(e)); down = { x, y, lx: x, t: performance.now(), h, v: 0, stroke: this.mode && this.mode.type === 'water' && h && h.type === 'cell', seen: new Set() }; if (down.stroke) { down.seen.add(h.i); this.water(h.i); }
+      if (e.button) return; touch(); this.keys = false; const [x, y] = pos(e), finger = e.pointerType !== 'mouse'; P.set(e.pointerId, [x, y]); try { cv.setPointerCapture(e.pointerId); } catch { /* 觸控筆離開也沒關係 */ }
+      if (P.size === 2) { if (down && (down.lifted || down.carry)) return; if (down) clearTimeout(down.wait); const [a, b] = [...P.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); down = null; this.drag = false; return; } if (this.busy) return;
+      if (hand.carry) { down = { x, y, lx: x, h: null, v: 0, id: e.pointerId, finger, carry: !finger }; if (finger && this.picker.on(x, y, this.W, this.H, this.world.decor.get(hand.id), 0.12)) { hand.grip(x, y); down.carry = true; } return; }
+      const h = this.picker.at(x, y, this.W, this.H, how(e)); down = { x, y, lx: x, t: performance.now(), h, v: 0, id: e.pointerId, finger, stroke: this.mode && this.mode.type === 'water' && h && h.type === 'cell', seen: new Set() }; if (down.stroke) { down.seen.add(h.i); this.water(h.i); }
+      if (h && h.type === 'decor' && !this.mode) { down.item = h.id; if (finger) { const d = down; d.wait = setTimeout(() => { if (down !== d || this.drag || this.busy || this.mode) return; lift(...(P.get(d.id) || [x, y])); try { navigator.vibrate?.(12); } catch { /* 不會震動也沒關係 */ } }, 330); } }
     });
     cv.addEventListener('pointermove', (e) => {
-      const [x, y] = pos(e), rig = this.world.rig; if (e.pointerType === 'mouse' && !this.ui.open) rig.tp = [(x / this.W) * 2 - 1, (y / this.H) * 2 - 1]; touch(); if (P.has(e.pointerId)) P.set(e.pointerId, [x, y]); if (P.size === 2) { const [a, b] = [...P.values()], q = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) rig.wheel((q - pinch) / 220); pinch = q; return; }
-      if (down) { if (down.stroke) { const h = this.picker.at(x, y, this.W, this.H, { plain: true }); if (h && h.type === 'cell' && !down.seen.has(h.i)) { down.seen.add(h.i); if (this.game.s.cells[h.i]) this.water(h.i, true); } return; } if (!this.drag && Math.hypot(x - down.x, y - down.y) > 7 && !this.busy) { this.drag = true; cv.classList.add('drag'); this.ui.hover(null); if (this.ui.cardI !== null) this.ui.closeCard(); this.ui.closeTag(); if (this.ui.panel && this.ui.panel !== 'book') this.ui.closePanel(); } if (this.drag) { const k = (2 * Math.atan(Math.tan((this.world.cam.fov * DEG) / 2) * this.world.cam.aspect)) / this.W, dx = x - down.lx; rig.turn(-dx * k * 1.15); const t = performance.now(); down.v = lerp(down.v, (-dx * k) / Math.max(8, t - (down.lt || t - 16)), 0.4); down.lt = t; down.lx = x; } return; }
-      if (e.pointerType === 'mouse') this._hover = [x, y];
+      const [x, y] = pos(e), rig = this.world.rig; if (e.pointerType === 'mouse') { this._hover = [x, y]; if (!this.ui.open) rig.tp = [(x / this.W) * 2 - 1, (y / this.H) * 2 - 1]; } touch(); if (P.has(e.pointerId)) P.set(e.pointerId, [x, y]); if (down && (down.lifted || down.carry)) { if (down.lifted && e.pointerType === 'mouse' && !e.buttons) return up(e); /* 在視窗外放開了按鍵 */ if (hand.h && e.pointerId === down.id) hand.move(x, y); return; } if (P.size === 2) { const [a, b] = [...P.values()], q = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) rig.wheel((q - pinch) / 220); pinch = q; return; }
+      if (down) { if (down.stroke) { const h = this.picker.at(x, y, this.W, this.H, { plain: true }); if (h && h.type === 'cell' && !down.seen.has(h.i)) { down.seen.add(h.i); if (this.game.s.cells[h.i]) this.water(h.i, true); } return; } if (!this.drag && Math.hypot(x - down.x, y - down.y) > (down.finger ? 10 : 7) && !this.busy) { if (down.item && !down.finger) { lift(down.x, down.y); hand.move(x, y); return; } clearTimeout(down.wait); this.drag = true; cv.classList.add('drag'); this.ui.hover(null); if (this.ui.cardI !== null) this.ui.closeCard(); this.ui.closeTag(); if (this.ui.panel && this.ui.panel !== 'book') this.ui.closePanel(); if (hand.h) hand.follow(); } if (this.drag) { const k = (2 * Math.atan(Math.tan((this.world.cam.fov * DEG) / 2) * this.world.cam.aspect)) / this.W, dx = x - down.lx; rig.turn(-dx * k * 1.15); const t = performance.now(); down.v = lerp(down.v, (-dx * k) / Math.max(8, t - (down.lt || t - 16)), 0.4); down.lt = t; down.lx = x; } return; }
+      if (e.pointerType === 'mouse' && hand.carry) hand.move(x, y);
     });
-    const up = (e) => { P.delete(e.pointerId); if (P.size < 2) pinch = 0; const d = down; down = null; if (!d) { this.drag = false; cv.classList.remove('drag'); return; } if (this.drag) { this.drag = false; cv.classList.remove('drag'); if (performance.now() - (d.lt || 0) < 80) this.world.rig.turn(clamp(d.v * 190, -0.5, 0.5)); this.world.rig.snap(); this.ui.draw(); return; } if (d.stroke || e.type === 'pointercancel' || this.busy) return; this.tap(d.h); };
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { this.world.rig.tp = [0, 0]; this._hover = null; this.ui.hover(null); });
-    cv.addEventListener('wheel', (e) => { e.preventDefault(); touch(); if (this.busy) return; if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { this.world.rig.turn(clamp(e.deltaX, -60, 60) * 0.0012); return; } this.world.rig.wheel(clamp(-e.deltaY, -120, 120) * 0.0016); }, { passive: false }); cv.addEventListener('contextmenu', (e) => e.preventDefault());
-    this.root.addEventListener('pointerdown', touch, true); this.root.addEventListener('pointermove', touch, true); setInterval(() => this._hoverTick(), 90); this._bind(window);
+    const up = (e) => {
+      P.delete(e.pointerId); if (P.size < 2) pinch = 0; const d = down, off = e.type === 'pointercancel'; if (d && e.pointerId !== d.id) return; down = null; if (!d) { this.drag = false; cv.classList.remove('drag'); return; } clearTimeout(d.wait); if (d.lifted || d.carry) { if (!hand.h) return; if (!off) hand.put(); else if (d.lifted) hand.cancel(); else hand.h.grip = false; return; }
+      if (this.drag) { this.drag = false; cv.classList.remove('drag'); if (performance.now() - (d.lt || 0) < 80) this.world.rig.turn(clamp(d.v * 190, -0.5, 0.5)); this.world.rig.snap(); this.ui.draw(); return; } if (d.stroke || off || this.busy) return; if (hand.carry) { hand.to(...pos(e)); hand.put(); return; } this.tap(d.h);
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { this.world.rig.tp = [0, 0]; this._hover = null; this.ui.hover(null); hand.leave(); });
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); touch(); if (this.busy) return; if (hand.h) { hand.wheel(e.deltaY || e.deltaX); return; } if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { this.world.rig.turn(clamp(e.deltaX, -60, 60) * 0.0012); return; } this.world.rig.wheel(clamp(-e.deltaY, -120, 120) * 0.0016); }, { passive: false }); cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.root.addEventListener('pointerdown', (e) => { this.finger = e.pointerType !== 'mouse'; touch(); }, true); this.root.addEventListener('pointermove', touch, true); setInterval(() => this._hoverTick(), 90); this._bind(window);
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.win.cancelAnimationFrame(this.raf); this.save(); this.ui.letter({ html: '<div class="title">畫面先休息一下</div><p>顯示卡把畫面收走了，花園的進度都還在。重新整理頁面就能回來。</p>', btns: '<span></span>' }); });
   }
-  _how() { const t = this.mode && this.mode.type; return { decor: t === 'decor', soil: t === 'plant' || t === 'move', shut: this.ui.open }; } // shut：開著卡片時點花房只會先收起卡片
-  _hoverTick() { if (!this._hover || this.drag || this.busy || !this.world) return; const [x, y] = this._hover, h = this.picker.at(x, y, this.W, this.H, this._how()); if (h && h.type === 'dew') { this.dew(h.i); return; } this.cv.classList.toggle('hot', !!h && !(this.mode && this.mode.type === 'decor' && h.type !== 'spot')); const same = h && h.type === 'cell' && (h.i === this.ui.cardI || h.i === this.ui.tagI), t = this.ui.panel || this.ui.lettering || same ? null : this.hint(h); this.ui.hover(t, x, y); }
+  _how() { const t = this.mode && this.mode.type; return { soil: t === 'plant' || t === 'move', shut: this.ui.open }; } // shut：開著卡片時點花房只會先收起卡片
+  _hoverTick() { if (!this._hover || this.drag || this.busy || !this.world || this.hand.h) return; const [x, y] = this._hover, h = this.picker.at(x, y, this.W, this.H, this._how()); if (h && h.type === 'dew') { this.dew(h.i); return; } this.cv.classList.toggle('hot', !!h); if (this.quiet && (!h || h.id !== this.quiet)) this.quiet = null; const same = h && (h.type === 'cell' ? h.i === this.ui.cardI || h.i === this.ui.tagI : h.type === 'decor' && h.id === this.ui.tagD), t = this.ui.panel || this.ui.lettering || same || this.quiet ? null : this.hint(h); this.ui.hover(t, x, y); }
   _bind(win) {
     win.addEventListener('keydown', (e) => {
       if (e.target.closest && e.target.closest('textarea,input')) { if (e.key === 'Escape') this.ui.closeTop(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return; this.lastInput = performance.now(); this.root.classList.remove('zen'); this.keys = true; const k = e.key.toLowerCase();
-      if (k === 'escape') { if (this.mode) this.setMode(null); else if (this.ui.open) this.ui.closeTop(); else if (this.level !== 'garden') this.go('garden'); return; } if (this.ui.lettering || this.ui.panel === 'book') return; if (k === 'arrowleft' || k === 'a') this.step(-1); else if (k === 'arrowright' || k === 'd') this.step(1); else if (k === 'w') this.ui.act('water'); else if (k === 's') this.ui.act('seeds'); else if (k === 'b') this.ui.act('book'); else if (k === 'arrowup' && this.level === 'garden') this.go(this.stopIndex('garden') === 1 ? 'house' : 'beds', this.stopIndex('garden') === 0 ? BED_ANG[0] : BED_ANG[3]); else if (k === 'arrowup' && this.level === 'beds') this.go('house'); else if (k === 'arrowdown' && this.level !== 'garden') this.go('garden'); else return; e.preventDefault();
+      if (k === 'escape') { if (this.hand.drag) this.hand.cancel(); else if (this.mode) this.setMode(null); else if (this.ui.open) this.ui.closeTop(); else if (this.level !== 'garden') this.go('garden'); return; } if (this.ui.lettering || this.ui.panel === 'book') return; const hand = this.hand, btn = e.target.closest && e.target.closest('button');
+      if (k === 'r' && (hand.h || this.ui.tagD)) { if (hand.h) hand.turn(TURN); else this.turnDecor(this.ui.tagD); } else if (hand.h && (k === 'arrowup' || k === 'arrowdown')) hand.nudge(k === 'arrowup' ? -14 : 14); else if (hand.carry && (k === 'enter' || k === ' ') && !btn) hand.put(); else if (k === 'arrowleft' || k === 'a') this.step(-1); else if (k === 'arrowright' || k === 'd') this.step(1); else if (k === 'w') this.ui.act('water'); else if (k === 's') this.ui.act('seeds'); else if (k === 'b') this.ui.act('book'); else if (k === 'arrowup' && this.level === 'garden') this.go(this.stopIndex('garden') === 1 ? 'house' : 'beds', this.stopIndex('garden') === 0 ? BED_ANG[0] : BED_ANG[3]); else if (k === 'arrowup' && this.level === 'beds') this.go('house'); else if (k === 'arrowdown' && this.level !== 'garden') this.go('garden'); else return; e.preventDefault();
     });
     win.addEventListener('resize', () => this._resize());
   }
