@@ -25,7 +25,7 @@ export class Rig {
   // 切換層級：推（進）或拉（出）
   go(lv, yaw, done) {
     if (this.tr) return false; const from = this._now(), a = this.level; this.mem[a] = this.ty; if (yaw === undefined) yaw = lv === 'garden' ? (a === 'beds' ? clamp(this.yaw, -LIM, LIM) * 0.9 : 0) : this.mem[lv]; if (lv === 'house') yaw = 0;
-    const to = this.pose(lv, yaw, 0), pts = [from.p.clone()], door = a === 'house' || lv === 'house'; if (door) { const w = [v3(0, 1.92, -6.6), v3(0, 1.72, -8.6), v3(0, 1.68, -9.9)]; if (a === 'house') w.reverse(); pts.push(...w); } else pts.push(from.p.clone().lerp(to.p, 0.5).add(v3(0, lv === 'beds' ? 0.12 : 0.2, 0))); pts.push(to.p.clone());
+    const to = this.pose(lv, yaw, 0), pts = [from.p.clone()], door = a === 'house' || lv === 'house'; if (door) { const w = [v3(0, 1.92, -6.6), v3(0, 1.72, -8.6), v3(0, 1.68, -9.9)], bed = a === 'beds' ? from : lv === 'beds' ? to : null; if (bed) w.unshift(v3(bed.p.x * 0.12, 1.72, -4.3)); if (a === 'house') w.reverse(); pts.push(...w); } else pts.push(from.p.clone().lerp(to.p, 0.5).add(v3(0, lv === 'beds' ? 0.12 : 0.2, 0))); pts.push(to.p.clone());
     this.tr = { a, b: lv, from, to, yaw, k: 0, dur: this.calm ? 0.7 : door ? 3.1 : 1.9, curve: new THREE.CatmullRomCurve3(pts, false, 'centripetal'), door, done, mid: false }; this.focus = null; this.zoom = this.tz = 0; return true;
   }
   _now() { const c = this.cam, e = new THREE.Euler().setFromQuaternion(c.quaternion, 'YXZ'); return { p: c.position.clone(), yaw: -e.y, pitch: e.x, fov: c.fov, f: this.dof.focus, ap: this.dof.aperture }; }
