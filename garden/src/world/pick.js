@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { BED_ANG, HALF, R0, R1, R2, Y0, Y1, CELL_DA } from './beds.js';
 import { DECOR_SPOTS } from './decor.js';
 import { FOUNTAIN } from './ground.js';
-import { HX, ZF } from './house.js';
+import { HX, ZF, EAVE } from './house.js';
 import { CELLS } from './plants.js';
 import { SIGN } from './world.js';
 import { clamp } from '../core/util.js';
@@ -23,6 +23,8 @@ export class Picker {
   _plane(y) { const t = (y - this.o.y) / this.d.y; return t > 0 ? [this.o.x + this.d.x * t, this.o.z + this.d.z * t, t] : null; }
   _polar(p) { return [Math.hypot(p[0], p[1]), Math.atan2(p[0], -p[1])]; }
   _bed(a, pad = 0) { let b = -1, m = HALF + pad; BED_ANG.forEach((q, i) => { const e = Math.abs(a - q); if (e < m) { m = e; b = i; } }); return b; }
+  // 視線有沒有落在玻璃花房的正面（拱頂照輪廓算）
+  _house() { const t = (ZF - this.o.z) / this.d.z; if (t <= 0) return null; const x = Math.abs(this.o.x + this.d.x * t), y = this.o.y + this.d.y * t; return y > 0 && x < HX + 0.12 && y < (x < 0.75 ? EAVE + 2.74 : EAVE + 0.1 + 1.94 * Math.sqrt(Math.max(0, 1 - ((x - 0.62) / (HX - 0.5)) ** 2))) ? { t } : null; }
   // 花的外圍大小：[半徑, 高]
   _size(i) { const s = this.w.plants.slots[i]; if (!s.mesh || s.leaving) return null; const b = s.mesh.geometry.boundingBox, z = s.mesh.scale.x; return [clamp(Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z) * z * 0.78, 0.09, 0.27), Math.max(0.12, b.max.y * z)]; }
   // 視線有沒有穿過這座花圃裡的花
@@ -33,7 +35,7 @@ export class Picker {
     for (let k = 0; k < P.length; k += st) { const X = P[k], Y = P[k + 1], Z = P[k + 2], w = m[3] * X + m[7] * Y + m[11] * Z + m[15]; if (w <= 0) continue; const dx = (((m[0] * X + m[4] * Y + m[8] * Z + m[12]) / w) * 0.5 + 0.5) * W - px; if (dx > R || dx < -R) continue; const dy = (0.5 - ((m[1] * X + m[5] * Y + m[9] * Z + m[13]) / w) * 0.5) * H - py, d = dx * dx + dy * dy; if (d < best) { best = d; z = w; } }
     return z ? { d: Math.sqrt(best) / R, z } : null;
   }
-  // px, py 是畫面座標。touch：放寬範圍；soil：只看泥土（播種、移植時）；decor：只看可以擺造景的草地
+  // px, py 是畫面座標。touch：放寬範圍；soil：只看泥土（播種、移植時）；decor：只看可以擺造景的草地；shut：先不理會遠處的花房
   at(px, py, W, H, o = {}) {
     const w = this.w, cam = w.cam, lv = w.rig.level, inn = lv === 'house', L = [];
     this.o.copy(cam.position); this.d.set((px / W) * 2 - 1, 1 - (py / H) * 2, 0.5).unproject(cam).sub(cam.position).normalize();
@@ -42,17 +44,19 @@ export class Picker {
     const c = w.critters, ct = c.catPos(); if (c.catK > 0.5 && (c.catAt === 'in') === inn) add(this._ball(ct.x, ct.y + 0.12, ct.z, 0.27), { type: 'cat' });
     if (lv === 'garden') {
       add(this._cyl(SIGN[0], SIGN[2], 0, 1.75, 0.42), { type: 'sign' }); add(this._cyl(FOUNTAIN[0], FOUNTAIN[2], 0, 2.1, 1.5), { type: 'fountain' });
-      const t = (ZF - this.o.z) / this.d.z; if (t > 0) { const x = this.o.x + this.d.x * t, y = this.o.y + this.d.y * t; if (Math.abs(x) < HX + 0.15 && y > 0 && y < 4.6) L.push({ t, type: 'door' }); }
+      add(this._house(), { type: 'door' });
       for (const y of [1.0, 0.72, Y1, Y0]) { const p = this._plane(y); if (!p) continue; const [r, a] = this._polar(p), b = this._bed(a, 0.02); if (b >= 0 && r > R0 - 0.05 && r < R2 + (y > 0.6 ? 0.1 : 0.25)) { L.push({ t: p[2], type: 'bed', b, air: y > 0.6 && !this._flower(b) }); break; } }
     } else {
+      const G = inn ? 1 : 2.2; let by = false; // by：游標就在花的旁邊。多半是想點花，這時不要走進花房
       for (let i = inn ? 32 : 0; i < (inn ? CELLS.length : 32); i++) {
         const q = CELLS[i], s = this._size(i), v = { type: 'cell', i }, box = q.zone === 'nursery';
-        if (inn) add(this._cyl(q.x, q.z, q.y - POT[q.zone], q.y + 0.03, q.R * (box ? 0.95 : 1.12)), v); if (!s || o.soil || o.decor) continue; const c = this._cyl(q.x, q.z, q.y, q.y + s[1] + 0.03, s[0] * 1.5); if (!c) continue;
-        const n = this._near(i, px, py, W, H, (o.touch ? 20 : 11) * (H > 900 ? 1.25 : 1)); if (n) add({ t: n.z, e: n.d * 0.8 }, v, 0.12);
+        if (inn) add(this._cyl(q.x, q.z, q.y - POT[q.zone], q.y + 0.03, q.R * (box ? 0.95 : 1.12)), v); if (!s || o.decor || (inn && o.soil)) continue; const c = this._cyl(q.x, q.z, q.y, q.y + s[1] + 0.1, s[0] * 1.5 + 0.07); if (!c) continue;
+        const n = this._near(i, px, py, W, H, (o.touch ? 20 : 11) * (H > 900 ? 1.25 : 1) * G); if (!n) continue; by = true; if (!o.soil && n.d * G < 1) add({ t: n.z, e: n.d * G * 0.8 }, v, 0.12);
       }
       if (!inn) {
         for (const [key, q] of w.fx.pods) { const p = q.m.position; add(this._ball(p.x, p.y + 0.05, p.z, 0.105), { type: 'pod', key }, 0.5); }
         for (const [y, row, lo, hi] of [[Y1 + 0.015, 1, R1 - 0.02, R2 - 0.1], [Y0 + 0.015, 0, R0 + 0.1, R1 - 0.02]]) { const p = this._plane(y); if (!p) continue; const [r, a] = this._polar(p), b = this._bed(a); if (b < 0 || r < lo || r > hi) continue; const col = Math.floor((a - BED_ANG[b]) / CELL_DA + 2); if (col >= 0 && col < 4) L.push({ t: p[2] + 0.05, type: 'cell', i: b * 8 + row * 4 + col }); }
+        if (!by && !o.decor && !o.shut && !o.plain && this._house()) L.push({ t: 1e5, type: 'door' }); // 漫步時也能直接點花房，花和造景都排在它前面
         if (o.decor) for (const s of DECOR_SPOTS) add(this._cyl(s.x, s.z, 0, 0.9, 0.5), { type: 'spot', i: s.i }, 6);
       }
     }
