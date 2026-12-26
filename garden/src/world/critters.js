@@ -7,7 +7,6 @@ import { LAYER } from '../core/engine.js';
 import { catBody } from './garden.js';
 import { CELLS } from './plants.js';
 import { bead } from '../flora/kit.js';
-import { KIND } from './fx.js';
 
 const PALS = [['#f0a9b8', '#fbe0dc', '#b98592', '#fff6e6'], ['#b7a6df', '#e9e0f6', '#8b7db3', '#fdf3d8'], ['#f3cd8a', '#fdf1cf', '#b99868', '#ffffff'], ['#9cc7d6', '#dff0ef', '#7196a8', '#fdf1dc'], ['#f5bfa0', '#fdeadb', '#b88a78', '#fff8ec'], ['#b5d0ae', '#eaf3dd', '#88a383', '#fdf0d2']];
 // 翅膀平放在 XZ 平面，往 +X 展開；+Z 為頭部方向
@@ -48,6 +47,6 @@ export class Critters {
   update(dt, w) {
     this.t += dt; const e = w.env.cur, ok = e.rain < 0.3 && e.snowfall < 0.3 && e.nite < 0.6, lv = w.rig.level; for (const f of this.fl) f.update(dt, this.t, w, ok, lv);
     const s = this._catSpot(e); if (s[0] !== this.catAt) { this.catK -= dt * 1.4; if (this.catK <= 0 || !this.catAt) { this.catK = Math.max(0, this.catK); this.catAt = s[0]; this.cat.position.set(s[1], s[2], s[3]); this.cat.rotation.y = s[4]; this.sz = s[5]; w.dirty(0.05); } } else if (this.catK < 1) { this.catK = Math.min(1, this.catK + dt * 1.4); if (this.catK >= 1) w.dirty(0.05); } this.purr = Math.max(0, this.purr - dt); const br = Math.sin(this.t * (this.purr ? 2.6 : 1.35)) * (this.purr ? 0.024 : 0.018), z = this.sz * Math.max(0.001, this.catK); this.cat.scale.set(z * (1 + br * 0.4), z * (1 + br), z * (1 + br * 0.4)); if (this.purr) this.cat.position.x += Math.sin(this.t * 60) * 0.0002;
-    const sk = w.decor.slots.find((q) => q.id === 'skep'); this.bees.forEach((m, i) => { m.visible = !!sk && ok && !w.inside; if (!m.visible) return; const t = this.t * (0.7 + i * 0.13) + i * 2.1, c = sk.s, R = 0.36 + 0.14 * Math.sin(t * 0.7 + i), x = c.x + Math.cos(t) * R, z2 = c.z + Math.sin(t) * R * 0.9, y = 0.82 + 0.2 * Math.sin(t * 1.7 + i); m.rotation.y = Math.atan2(x - m.position.x, z2 - m.position.z); m.position.set(x, y + 0.008 * Math.sin(this.t * 31 + i), z2); m.scale.setScalar(1.5); });
+    const sk = w.decor.get('skep'); this.bees.forEach((m, i) => { m.visible = !!sk && ok && !w.inside; if (!m.visible) return; const t = this.t * (0.7 + i * 0.13) + i * 2.1, c = sk, R = 0.36 + 0.14 * Math.sin(t * 0.7 + i), x = c.x + Math.cos(t) * R, z2 = c.z + Math.sin(t) * R * 0.9, y = 0.82 + 0.2 * Math.sin(t * 1.7 + i); m.rotation.y = Math.atan2(x - m.position.x, z2 - m.position.z); m.position.set(x, y + 0.008 * Math.sin(this.t * 31 + i), z2); m.scale.setScalar(1.5); });
   }
 }

@@ -68,6 +68,7 @@ export class Sound {
       case 'no': this._osc('triangle', 210, t, 0.12, 0.14, F); this._osc('triangle', 176, t + 0.13, 0.16, 0.12, F); break;
       case 'coin': this._ring('coin', 0.8) || up([81, 86], 0.07, 0.11, 1.1); break;
       case 'plant': this._shh(t, 0.2, 0.5, 420, 200, 0.7, 'lowpass'); this._shh(t + 0.12, 0.16, 0.3, 700, 300, 0.7); this._ring('plant', 0.9, 0.05) || up([62, 69], 0.12, 0.09, 1.2); break;
+      case 'lift': this._shh(t, 0.16, 0.42, 900, 2300, 0.7); this._osc('sine', 520, t + 0.02, 0.1, 0.05, F).frequency.exponentialRampToValueAtTime(760, t + 0.1); break;
       case 'grow': this._ring('grow', 0.8) || up([74, 81], 0.1, 0.08, 1.3); break;
       case 'bloom': this._ring('bloom') || up([62, 69, 74, 79, 86], 0.09, 0.12, 2.2); break;
       case 'found': this._ring('found', 1.1) || up([67, 71, 74, 78, 79, 83, 86], 0.1, 0.14, 2.8); break;

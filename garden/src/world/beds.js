@@ -1,9 +1,10 @@
 // 四座石磚花圃：兩階高低、石材壓頂、角柱圓球；土壤乾濕即時變色
 import { THREE, Batch, PAT, C, W, mix, lighten, darken, vary, TAU, PI, lerp, smooth, clamp, M, T, RX, RY, RZ, S, rng, mesh, mat, sector, polar, brickRow } from './craft.js';
 import { bead as dot } from '../flora/kit.js';
+import { BED_DEG } from '../game/lawn.js';
 
 const D2R = PI / 180;
-export const BED_ANG = [-64.5, -25.5, 25.5, 64.5].map((a) => a * D2R), HALF = 15.4 * D2R, R0 = 5.12, R1 = 5.93, R2 = 6.74, Y0 = 0.2, Y1 = 0.42;
+export const BED_ANG = BED_DEG.map((a) => a * D2R), HALF = 15.4 * D2R, R0 = 5.12, R1 = 5.93, R2 = 6.74, Y0 = 0.2, Y1 = 0.42;
 export const CELL_R = [5.55, 6.34], CELL_DA = 7.15 * D2R, CELL_Y = [0.215, 0.435];
 // 戶外 32 格：bed*8 + row*4 + col
 export const OUT_CELLS = []; for (let k = 0; k < 4; k++) for (let row = 0; row < 2; row++) for (let j = 0; j < 4; j++) { const a = BED_ANG[k] + (j - 1.5) * CELL_DA, [x, z] = polar(CELL_R[row], a); OUT_CELLS.push({ i: OUT_CELLS.length, bed: k, row, col: j, a, x, y: CELL_Y[row], z, rot: -a }); }

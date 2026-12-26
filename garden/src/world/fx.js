@@ -142,8 +142,6 @@ export class Fx {
     else if (type === 'heart') go(6, (a, e) => ({ k: KIND.heart, vx: Math.cos(a) * 0.1 * e, vy: 0.16 + r() * 0.1, vz: Math.sin(a) * 0.1 * e, drag: 0.8, s: r.r(0.02, 0.034), life: r.r(1.4, 2.2), c: col(['#f0a3b4', '#f7c6cf', '#f5d08f']), a: r.s(0.3), sw: 0.02, delay: r() * 0.5 }));
     else go(9, (a, e) => ({ k: KIND.spark, vx: Math.cos(a) * 0.2 * e, vy: 0.12 + r() * 0.2, vz: Math.sin(a) * 0.2 * e, drag: 1.8, s: r.r(0.016, 0.034), life: r.r(0.7, 1.3), c: col(['#ffe9a8', '#ffffff', '#ffdfe4']), va: r.s(1.5) }));
   }
-  // 擺放造景時，才讓可以放的草地微微發亮
-  spots(L) { this.spotL = L; }
   // 先把水壺的模型準備好
   warm(skin) { canGeo(skin); }
   // 澆水壺飛來澆一株
@@ -175,7 +173,6 @@ export class Fx {
     // 配種連線只在花圃近景出現
     const show = near && !w.rig.busy; this.emit += dt; for (const [k, q] of this.links) { const tg = q.on && show ? 1 : 0; q.a += (tg - q.a) * (1 - Math.exp(-dt * 2.4)); q.m.visible = q.a > 0.01; const u = q.m.material.uniforms; u.uA.value = q.a; u.uHot.value += ((q.hot || 0) - u.uHot.value) * (1 - Math.exp(-dt * 2)); if (!q.on && q.a < 0.01) { this.g.remove(q.m); q.m.geometry.dispose(); this.links.delete(k); continue; } if (q.a > 0.4) { q.acc += dt * (q.hot ? 3.4 : 1.25); while (q.acc > 1) { q.acc -= 1; const s = this.r(), p = q.m.userData.at(s), h = this.r() < (q.hot ? 0.45 : 0.4); this.bits.add({ x: p[0] + this.r.s(0.02), y: p[1] + 0.01, z: p[2] + this.r.s(0.02), vy: this.r.r(0.045, 0.085), k: h ? KIND.heart : KIND.pollen, s: h ? this.r.r(0.011, 0.018) : this.r.r(0.0035, 0.0065), life: this.r.r(2.0, 3.2), c: C(h ? this.r.pick(['#f0a3b4', '#f6bcc6', '#f3cd8d']) : this.r.pick(['#f7d58c', '#fbe6b4', '#f7c1c9'])), al: 0.9, a: this.r.s(0.35), sw: 0.012 }); } } }
     for (const q of this.pods.values()) { q.k = Math.min(1, q.k + dt / 0.9); const s = 1.15 * easeOutBack(q.k); q.m.scale.setScalar(Math.max(0.001, s)); q.m.position.y = q.y + 0.004 + 0.005 * Math.sin(this.t * 1.8 + q.y * 9); q.m.rotation.z = 0.05 * Math.sin(this.t * 1.3); if (this.r() < dt * 0.8) this.bits.add({ x: q.m.position.x + this.r.s(0.05), y: q.m.position.y + 0.07 + this.r() * 0.05, z: q.m.position.z + this.r.s(0.05), k: KIND.spark, s: this.r.r(0.018, 0.034), life: 1.1, c: C('#ffeab0'), va: 0.7, pop: true }); }
-    if (this.spotL) for (const s of this.spotL) { if (this.r() < dt * 1.1) this.bits.add({ x: s.x, y: 0.05, z: s.z, k: KIND.ring, s: 0.14, grow: 0.34, life: 1.7, hold: 0.2, c: C('#fbe6b0'), al: 0.85 }); if (this.r() < dt * 3.2) { const a = this.r() * TAU, q = 0.3 * Math.sqrt(this.r()); this.bits.add({ x: s.x + Math.cos(a) * q, y: 0.05, z: s.z + Math.sin(a) * q, k: KIND.spark, vy: 0.22, s: this.r.r(0.03, 0.06), life: 1.3, c: C(this.r.pick(['#fff0bd', '#ffdfe4', '#ece2ff'])), va: 0.8 }); } }
     this._tools(dt); this.dew.update(dt, this.t, lv !== 'garden' && !w.rig.busy); this.bits.update(dt);
   }
 }

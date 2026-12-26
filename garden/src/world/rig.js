@@ -9,7 +9,7 @@ export const STOPS = { garden: [-90, 0, 90].map((a) => a * D2R), beds: BED_ANG, 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export class Rig {
-  constructor(cam) { this.cam = cam; this.level = 'garden'; this.yaw = 0; this.ty = 0; this.zoom = 0; this.tz = 0; this.par = [0, 0]; this.tp = [0, 0]; this.tr = null; this.focus = null; this.fk = 0; this.t = 0; this.dof = { focus: 9, aperture: 0.3 }; this.calm = false; this.door = 0; this.mem = { garden: 0, beds: BED_ANG[1], house: 0 }; this.vel = 0; }
+  constructor(cam) { this.cam = cam; this.level = 'garden'; this.yaw = 0; this.ty = 0; this.zoom = 0; this.tz = 0; this.par = [0, 0]; this.tp = [0, 0]; this.tr = null; this.focus = null; this.fk = 0; this.t = 0; this.dof = { focus: 9, aperture: 0.3 }; this.calm = false; this.door = 0; this.mem = { garden: 0, beds: BED_ANG[1], house: 0 }; this.vel = 0; this.at = this.atL = null; this.ak = this.up = 0; }
   fov(base, minH) { const a = this.cam.aspect, h = 2 * Math.atan(Math.tan((minH * D2R) / 2) / a) / D2R; return clamp(Math.max(base, h), base, 74); }
   // 各層的鏡位：回傳位置、水平角、俯仰角、視角、對焦距離
   pose(lv, yaw, zoom = 0) {
@@ -21,12 +21,12 @@ export class Rig {
   jump(lv, yaw, cam) { if (cam) this.cam = cam; this.level = lv; this.yaw = this.ty = yaw ?? this.mem[lv]; this.tr = null; this.zoom = this.tz = 0; this.door = lv === 'house' ? 1 : 0; this._apply(this.pose(lv, this.yaw, 0)); }
   _apply(q) { const c = this.cam; c.position.copy(q.p); c.rotation.set(q.pitch, -q.yaw, 0, 'YXZ'); if (Math.abs(c.fov - q.fov) > 0.001) { c.fov = q.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld(); this.dof.focus = q.f; this.dof.aperture = q.ap; }
   get busy() { return !!this.tr; }
-  get moving() { return !!this.tr || Math.abs(this.ty - this.yaw) > 0.002 || Math.abs(this.tz - this.zoom) > 0.004 || Math.abs(this.fkT() - this.fk) > 0.01; }
+  get moving() { return !!this.tr || Math.abs(this.ty - this.yaw) > 0.002 || Math.abs(this.tz - this.zoom) > 0.004 || Math.abs(this.fkT() - this.fk) > 0.01 || Math.abs((this.at ? 1 : 0) - this.ak) > 0.01; }
   // 切換層級：推（進）或拉（出）
   go(lv, yaw, done) {
     if (this.tr) return false; const from = this._now(), a = this.level; this.mem[a] = this.ty; if (yaw === undefined) yaw = lv === 'garden' ? (a === 'beds' ? clamp(this.yaw, -LIM, LIM) * 0.9 : 0) : this.mem[lv]; if (lv === 'house') yaw = 0;
     const to = this.pose(lv, yaw, 0), pts = [from.p.clone()], door = a === 'house' || lv === 'house'; if (door) { const w = [v3(0, 1.92, -6.6), v3(0, 1.72, -8.6), v3(0, 1.68, -9.9)], bed = a === 'beds' ? from : lv === 'beds' ? to : null; if (bed) w.unshift(v3(bed.p.x * 0.12, 1.72, -4.3)); if (a === 'house') w.reverse(); pts.push(...w); } else pts.push(from.p.clone().lerp(to.p, 0.5).add(v3(0, lv === 'beds' ? 0.12 : 0.2, 0))); pts.push(to.p.clone());
-    this.tr = { a, b: lv, from, to, yaw, k: 0, dur: this.calm ? 0.7 : door ? 3.1 : 1.9, curve: new THREE.CatmullRomCurve3(pts, false, 'centripetal'), door, done, mid: false }; this.focus = null; this.zoom = this.tz = 0; return true;
+    this.tr = { a, b: lv, from, to, yaw, k: 0, dur: this.calm ? 0.7 : door ? 3.1 : 1.9, curve: new THREE.CatmullRomCurve3(pts, false, 'centripetal'), door, done, mid: false }; this.focus = this.at = null; this.ak = this.up = 0; this.zoom = this.tz = 0; return true;
   }
   _now() { const c = this.cam, e = new THREE.Euler().setFromQuaternion(c.quaternion, 'YXZ'); return { p: c.position.clone(), yaw: -e.y, pitch: e.x, fov: c.fov, f: this.dof.focus, ap: this.dof.aperture }; }
   turn(d) { this.ty = clamp(this.ty + d, -LIM, LIM); this.focus = null; }
@@ -37,6 +37,10 @@ export class Rig {
   wheel(d) { this.tz = clamp(this.tz + d, 0, 1); }
   look(i, hgt = 0.3) { if (i === null || i === undefined) { this.focus = null; return; } const c = CELLS[i]; this.focus = { p: v3(c.x, c.y + hgt * 0.55, c.z), h: hgt }; this.last = this.focus; }
   fkT() { return this.focus ? 1 : 0; }
+  // 看著草地上的某一件造景：焦點跟著它走，up 是稍微抬頭多少
+  aim(s, up = 0) { this.at = s ? { s, up } : null; if (s) this.atL = s; }
+  // 距離 D 的地方有 h 這麼高的東西，要抬頭多少才看得到頂端
+  tilt(h, D) { const q = this.pose(this.level, this.ty, this.tz); return clamp(Math.atan2(h - q.p.y, D) - q.pitch - (q.fov * D2R) / 2, 0, 0.17); }
   update(dt, shift = 0) {
     this.t += dt; const kf = 1 - Math.exp(-dt * 5.2); this.par[0] += (this.tp[0] - this.par[0]) * (1 - Math.exp(-dt * 2.6)); this.par[1] += (this.tp[1] - this.par[1]) * (1 - Math.exp(-dt * 2.6));
     const amp = this.calm ? 0 : 1, sx = this.par[0] * amp, sy = this.par[1] * amp;
@@ -49,6 +53,8 @@ export class Rig {
     }
     this.yaw += (this.ty - this.yaw) * kf; this.zoom += (this.tz - this.zoom) * kf; this.fk += (this.fkT() - this.fk) * (1 - Math.exp(-dt * 3.6)); if (this.fk < 0.0005) this.fk = 0;
     const br = amp * Math.sin(this.t * 0.37) * 0.0028, lv = this.level, px = { garden: 0.028, beds: 0.05, house: 0.035 }[lv], q = this.pose(lv, clamp(this.yaw + sx * px, -LIM - 0.04, LIM + 0.04), this.zoom); q.pitch += -sy * px * 0.42 + br;
+    this.ak += ((this.at ? 1 : 0) - this.ak) * (1 - Math.exp(-dt * 4)); if (this.ak < 0.0005) this.ak = 0; this.up += ((this.at ? this.at.up : 0) - this.up) * (1 - Math.exp(-dt * 4.4)); q.pitch += this.up;
+    if (this.ak > 0) { const s = this.atL; q.f = lerp(q.f, Math.hypot(s.x - q.p.x, s.y + s.h * 0.45 - q.p.y, s.z - q.p.z), this.ak); q.ap = lerp(q.ap, Math.min(q.ap, 0.26), this.ak); }
     if (this.fk > 0 && this.last) { const L = this.last, d = L.p.clone().sub(q.p), D = d.length(), want = clamp(L.h * 1.9 + 0.62, 0.95, 1.65), k = smooth(0, 1, this.fk), np = q.p.clone().add(d.clone().multiplyScalar(Math.max(0, 1 - want / D))); np.y = Math.max(np.y, L.p.y + 0.18 + L.h * 0.12); const dd = L.p.clone().sub(np), yw = Math.atan2(dd.x, -dd.z), sh = shift; let dy = yw - q.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); q.p.lerp(np, k); q.pitch = lerp(q.pitch, Math.atan2(dd.y, Math.hypot(dd.x, dd.z)) , k); q.yaw += (dy + sh) * k; q.f = lerp(q.f, dd.length(), k); q.ap = lerp(q.ap, 0.95, k); q.fov = lerp(q.fov, this.fov(36, 34), k); }
     this._apply(q);
   }

@@ -4,7 +4,7 @@ import { U } from '../core/paper.js';
 import { Env } from './env.js';
 import { Rig } from './rig.js';
 import { Plants, CELLS } from './plants.js';
-import { DecorSet, DECOR_SPOTS } from './decor.js';
+import { DecorSet } from './decor.js';
 import { Fx } from './fx.js';
 import { Critters } from './critters.js';
 import { buildBackdrop } from './backdrop.js';

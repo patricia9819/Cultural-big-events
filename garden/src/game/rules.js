@@ -23,7 +23,7 @@ export const WEATHER_NAME = { sunny: '晴朗', cloudy: '多雲', rain: '細雨',
 export const WEATHER_TIP = { sunny: '土壤乾得稍快', cloudy: '土壤乾得較慢', rain: '雨水會替花圃澆水，花長得稍慢', fog: '空氣濕潤，土壤乾得慢', wind: '土壤乾得較快', snow: '花長得比較慢，土壤不易乾', rainbow: '配種更容易成功' };
 export const LIGHT_NAME = { sun: '自然日光', star: '紫藍星光燈', amber: '暖陽琥珀燈' }, TEMP_NAME = { 15: '涼爽 15°C', 22: '舒適 22°C', 28: '暖濕 28°C' }, MIST_NAME = { dry: '乾燥模式', moist: '濕潤微霧', fog: '濃霧模式' };
 
-// 造景小物：放在花圃後方，會影響前面那座花圃。效果的鍵：
+// 造景小物：放在花圃後方的草地上，會影響最近的那座花圃。效果的鍵：
 // grow 生長、day 白天、dark 黃昏與夜晚、dawn 清晨、clear 晴朗的夜、rain 雨天、mist 薄霧與雨天、snow 飄雪、wind 微風、air 微風與彩虹、baby 小苗、bud 花苞、
 // guard 雨雪不減速、dry 乾燥速度、dew 露水幣、dewt 露水間隔、cut 採收露水幣、luck 多得種子、bee 配種、windbee 微風配種、omen 特殊綻放、mail 每日禮物
 export const DECOR_CAT = { all: '全部', water: '水景雕像', animal: '小動物', house: '小屋花架', tea: '午後時光', sky: '燈光天空' };
@@ -61,8 +61,8 @@ export const DECOR = {
   gazebo: { cat: 'house', name: '白色小涼亭', price: 420, desc: '藤蔓替它蓋了屋頂，剛好坐得下一個下午。', eff: '這座花圃生長 +10%，土壤乾得慢 15%', grow: 1.1, dry: 0.85 },
   carousel: { cat: 'tea', name: '旋轉木馬', price: 480, desc: '四匹小馬繞著燈光轉，永遠不會頭暈。', eff: '這座花圃生長 +15%', grow: 1.15 },
 };
-// 擺放的位置：每座花圃後方前排兩處（0～7）、後排兩處（8～15）
-export const DECOR_N = 16, bedSpots = (b) => [b * 2, b * 2 + 1, 8 + b * 2, 9 + b * 2], spotBed = (i) => (i % 8) >> 1, DECOR_CAP = 1.6;
+export { DECOR_N, SPOTS, bedAt, bedSpots, spotBed } from './lawn.js';
+export const DECOR_CAP = 1.6;
 // 造景讓生長快多少（多件相乘，最多 ×1.6）
 export function decoGrow(D, sky, g = 0) {
   let k = 1; const { phase: p, weather: w } = sky; for (const id of D) { const d = DECOR[id]; if (!d) continue; const on = { grow: 1, day: p === 'day', dark: p === 'dusk' || p === 'night', dawn: p === 'dawn', clear: p === 'night' && w === 'sunny', rain: w === 'rain', mist: w === 'fog' || w === 'rain', snow: w === 'snow', wind: w === 'wind', air: w === 'wind' || w === 'rainbow', baby: g < 0.5, bud: g >= 0.75 }; for (const q in on) if (on[q] && d[q]) k *= d[q]; }

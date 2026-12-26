@@ -1,13 +1,13 @@
 // 花園的時間：生長、澆水、配種、天候徵兆、微氣候變異、露水幣、存檔
 import { SPECIES, BY_ID } from '../flora/index.js';
 import * as R from './rules.js';
-const { HOUR, STEP, MAX_AWAY, CELL_N, zoneOf, bedOf, PAIRS, NEI, DECOR, DECOR_N, SKIN, stageOf, crossOf, omensOf, mutsOf, omenHolds, omenOnce, climMatch, WET_LIMIT, DRY_LIMIT } = R;
+const { HOUR, STEP, MAX_AWAY, CELL_N, zoneOf, bedOf, PAIRS, NEI, DECOR, DECOR_N, SPOTS, bedAt, bedSpots, spotBed, SKIN, stageOf, crossOf, omensOf, mutsOf, omenHolds, omenOnce, climMatch, WET_LIMIT, DRY_LIMIT } = R;
 
-const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), r3 = (v) => Math.round(v * 1000) / 1000;
 export const VERSION = 1;
 
 export function fresh(now, rnd = Math.random) {
-  const s = { v: VERSION, born: now, last: now, act: 0, coins: 60, seeds: {}, cells: Array(CELL_N).fill(null), wet: Array(CELL_N).fill(0.3), found: {}, got: {}, decor: Array(DECOR_N).fill(null), own: {}, can: 1, skin: 'rose', skins: {}, days: 1, sky: { phase: 'auto', weather: 'auto' }, clim: { light: 'sun', temp: 22, mist: 'moist' }, pods: [], pairs: {}, daily: '', stat: { water: 0, cut: 0, cross: 0, dew: 0, wipe: 0, pet: 0, song: 0 }, tips: {} };
+  const s = { v: VERSION, born: now, last: now, act: 0, coins: 60, seeds: {}, cells: Array(CELL_N).fill(null), wet: Array(CELL_N).fill(0.3), found: {}, got: {}, decor: Array(DECOR_N).fill(null), lawn: {}, own: {}, can: 1, skin: 'rose', skins: {}, days: 1, sky: { phase: 'auto', weather: 'auto' }, clim: { light: 'sun', temp: 22, mist: 'moist' }, pods: [], pairs: {}, daily: '', stat: { water: 0, cut: 0, cross: 0, dew: 0, wipe: 0, pet: 0, song: 0 }, tips: {} };
   // 開場就有幾株不同階段的花，還有一組正要配種的鄰居
   const P = (i, id, g, m) => { s.cells[i] = { id, g, k: Math.floor(rnd() * 1e6).toString(36), at: now, ...(g >= 1 ? { bl: now, dw: now + 0.02 * HOUR } : {}) }; s.wet[i] = m; s.got[id] = 1; if (g >= 1) s.found[id] = { t: now, n: 1 }; };
   P(17, 'daisy', 1, 0.62); P(18, 'cornflower', 1, 0.5); P(20, 'tulip', 0.8, 0.42); P(23, 'lavender', 0.55, 0.2); P(16, 'pansy', 0.3, 0.6);
@@ -23,8 +23,8 @@ export class Game {
   }
   // 補上舊存檔缺的欄位、丟掉不認得的花
   _mend(s) {
-    const d = fresh(s.last || Date.now(), () => 0.5); if (s.days === undefined) s.days = Math.max(1, Math.floor(((s.last || 0) - (s.born || s.last || 0)) / (24 * HOUR)) + 1); for (const k in d) if (s[k] === undefined || s[k] === null) s[k] = k === 'cells' ? Array(CELL_N).fill(null) : ['seeds', 'found', 'got', 'own', 'skins', 'pairs', 'tips'].includes(k) ? {} : k === 'pods' ? [] : d[k];
-    s.cells = [...Array(CELL_N)].map((_, i) => { const c = s.cells[i]; if (!c || !BY_ID[c.id]) return null; const { om, oc, ...q } = c, old = om || oc ? omensOf(c.id).find((id) => BY_ID[id].vol === 3) : null; return { ...q, ...(old && !q.o ? { o: { [old]: [oc ? 1 : 0, +om || 0] } } : {}), g: clamp(+c.g || 0), k: String(c.k || i) }; }); s.wet = [...Array(CELL_N)].map((_, i) => clamp(+s.wet[i] || 0)); s.pods = s.pods.filter((p) => BY_ID[p.id]); s.decor = [...Array(DECOR_N)].map((_, i) => (DECOR[s.decor[i]] ? s.decor[i] : null)); if (!SKIN[s.skin]) s.skin = d.skin; for (const k of ['seeds', 'found', 'got']) for (const id in s[k]) if (!BY_ID[id]) delete s[k][id]; s.stat = { ...d.stat, ...s.stat }; s.coins = Math.max(0, Math.floor(+s.coins || 0)); return s;
+    const d = fresh(s.last || Date.now(), () => 0.5); if (s.days === undefined) s.days = Math.max(1, Math.floor(((s.last || 0) - (s.born || s.last || 0)) / (24 * HOUR)) + 1); for (const k in d) if (s[k] === undefined || s[k] === null) s[k] = k === 'cells' ? Array(CELL_N).fill(null) : ['seeds', 'found', 'got', 'lawn', 'own', 'skins', 'pairs', 'tips'].includes(k) ? {} : k === 'pods' ? [] : d[k];
+    s.cells = [...Array(CELL_N)].map((_, i) => { const c = s.cells[i]; if (!c || !BY_ID[c.id]) return null; const { om, oc, ...q } = c, old = om || oc ? omensOf(c.id).find((id) => BY_ID[id].vol === 3) : null; return { ...q, ...(old && !q.o ? { o: { [old]: [oc ? 1 : 0, +om || 0] } } : {}), g: clamp(+c.g || 0), k: String(c.k || i) }; }); s.wet = [...Array(CELL_N)].map((_, i) => clamp(+s.wet[i] || 0)); s.pods = s.pods.filter((p) => BY_ID[p.id]); s.decor = [...Array(DECOR_N)].map((_, i) => (DECOR[s.decor[i]] && s.decor.indexOf(s.decor[i]) === i ? s.decor[i] : null)); { const L = s.lawn; s.lawn = {}; s.decor.forEach((id, i) => { const p = id && L[id]; if (Array.isArray(p) && p[3] === i && p.every(Number.isFinite) && Math.abs(Math.hypot(p[0], p[1]) - 8.6) < 2.4) s.lawn[id] = p; if (id) s.own[id] ??= 1; }); } if (!SKIN[s.skin]) s.skin = d.skin; for (const k of ['seeds', 'found', 'got']) for (const id in s[k]) if (!BY_ID[id]) delete s[k][id]; s.stat = { ...d.stat, ...s.stat }; s.coins = Math.max(0, Math.floor(+s.coins || 0)); return s;
   }
   json() { return JSON.stringify(this.s); }
   emit(type, o = {}) { this.ev.push({ type, ...o }); this.dirty = true; }
@@ -36,7 +36,10 @@ export class Game {
   sky(t = this.s.last) { const k = this.s.sky; return { phase: k.phase === 'auto' ? R.autoPhase(t) : k.phase, weather: k.weather === 'auto' ? R.autoWeather(t) : k.weather }; }
   setSky(o) { Object.assign(this.s.sky, o); this.did(); }
   setClimate(o) { Object.assign(this.s.clim, o); this.did(); }
-  decorOf(bed) { return bed < 0 ? [] : R.bedSpots(bed).map((i) => this.s.decor[i]).filter(Boolean); }
+  // decor 是 16 個名額；lawn 記著自己搬過的位置 { id: [x, z, 轉向, 名額] }，沒搬過的站在那個名額原本的地方
+  decorAt(i) { const id = this.s.decor[i], p = id && this.s.lawn[id]; return p && p[3] === i ? { id, x: p[0], z: p[1], turn: p[2], bed: bedAt(p[0], p[1]) } : { id, x: SPOTS[i].x, z: SPOTS[i].z, turn: 0, bed: spotBed(i) }; }
+  decors() { const o = []; for (let i = 0; i < DECOR_N; i++) if (this.s.decor[i]) o.push(this.decorAt(i)); return o; }
+  decorOf(bed) { return bed < 0 ? [] : this._beds ? this._beds[bed] : this.decors().filter((d) => d.bed === bed).map((d) => d.id); }
   hasDecor(bed, id) { return this.decorOf(bed).includes(id); }
   _deco(bed, k, d = 1) { for (const q of this.decorOf(bed)) if (DECOR[q][k]) d *= DECOR[q][k]; return d; }
 
@@ -49,7 +52,8 @@ export class Game {
 
   // ---- 時間前進 ----
   tick(now) {
-    const s = this.s; let dt = now - s.last; if (dt <= 0) return; if (dt >= HOUR) this._secret({ away: dt / HOUR }); if (dt > MAX_AWAY) { s.last = now - MAX_AWAY; dt = MAX_AWAY; } while (dt > 0) { const d = Math.min(dt, STEP); s.last += d; this._step(d / HOUR, s.last); dt -= d; }
+    const s = this.s; let dt = now - s.last; if (dt <= 0) return; if (dt >= HOUR) this._secret({ away: dt / HOUR }); if (dt > MAX_AWAY) { s.last = now - MAX_AWAY; dt = MAX_AWAY; } this._beds = [0, 1, 2, 3].map((b) => this.decorOf(b)); // 補算的時候造景不會動，先查好就好
+    while (dt > 0) { const d = Math.min(dt, STEP); s.last += d; this._step(d / HOUR, s.last); dt -= d; } this._beds = null;
   }
   _step(h, t) {
     const s = this.s, sky = this.sky(t); for (let i = 0; i < CELL_N; i++) {
@@ -119,8 +123,13 @@ export class Game {
   // ---- 店舖 ----
   buySeed(id, n = 1) { const sp = BY_ID[id]; if (!sp || sp.vol !== 1 || this.s.coins < sp.price * n) return false; this.s.coins -= sp.price * n; this.give(id, n); this.did(); return true; }
   buyDecor(id) { const d = DECOR[id]; if (!d || this.s.own[id] !== undefined || this.s.decor.includes(id) || this.s.coins < d.price) return false; this.s.coins -= d.price; this.s.own[id] = 1; this.did(); return true; }
-  placeDecor(spot, id) { if (!(this.s.own[id] !== undefined)) return false; const old = this.s.decor.indexOf(id), there = this.s.decor[spot]; if (old >= 0) this.s.decor[old] = there && there !== id ? there : null; this.s.decor[spot] = id; this.did(); return true; }
-  storeDecor(spot) { const id = this.s.decor[spot]; if (!id) return null; this.s.decor[spot] = null; this.did(); return id; }
+  // 擺到草地上，或換個位置。名額盡量排在所屬的花圃（還沒更新的分頁讀到這份存檔時，造景仍會在對的花圃後面）；16 件都擺滿就不行
+  placeDecor(id, x, z, turn = 0) {
+    const D = this.s.decor, old = D.indexOf(id), bed = bedAt(x, z); if (this.s.own[id] === undefined) return false; let i = old >= 0 && spotBed(old) === bed ? old : bedSpots(bed).find((k) => !D[k]) ?? (old >= 0 ? old : D.indexOf(null)); if (i < 0) return false;
+    if (old >= 0) D[old] = null; D[i] = id; this.s.lawn[id] = [r3(x), r3(z), r3(turn), i]; this.did(); return true;
+  }
+  storeDecor(id) { const i = this.s.decor.indexOf(id); if (i < 0) return false; this.s.decor[i] = null; delete this.s.lawn[id]; this.did(); return true; }
+  get lawnFull() { return this.s.decor.every(Boolean); }
   buyCan() { const n = R.CAN[this.s.can + 1]; if (!n || this.s.coins < n.price) return false; this.s.coins -= n.price; this.s.can++; this.did(); return true; }
   // 水壺外觀：買過就能隨時換
   hasSkin(id) { return !!SKIN[id] && (!SKIN[id].price || !!this.s.skins[id]); }
