@@ -98,7 +98,7 @@ class App {
   }
   // 面板打開時，把畫面中心移到沒被遮住的那一塊
   _offset(d) {
-    const c = this.world.cam, u = this.ui, o = (this.off ||= [0, 0]), small = u.sz === 's', card = u.cardI !== null && u.card, up = this.level === 'sky' && u.sc, to = up ? [0, Math.max(0, (u.sc.offsetHeight + 16 - (small ? 58 : 66)) / 2 - (this.H / c.fov) * 4.6)] : u.tagG && u.tag ? (u.tag.classList.contains('flat') ? [0, u.tag.offsetHeight * 0.42] : [Math.min(150, this.W * 0.11), 0]) : card ? (small ? [0, (this.H - u.card.offsetTop) / 2] : [(this.W - u.card.offsetLeft) / 2, 0]) : u.climW ? [Math.min(128, this.W * 0.12), 0] : [0, 0], k = 1 - Math.exp(-d * 4); let on = false;
+    const c = this.world.cam, u = this.ui, o = (this.off ||= [0, 0]), small = u.sz === 's', card = u.cardI !== null && u.card, up = this.level === 'sky' && u.sc, to = up ? [0, Math.max(0, (u.sc.offsetHeight + 16 - (small ? 58 : 66)) / 2 - (this.H / c.fov) * 4.6)] : u.tagG && u.tag ? (u.tag.classList.contains('flat') ? [0, u.tag.offsetHeight * 0.42] : this.H < 430 && this.W >= 360 ? [Math.min(170, this.W * 0.25), -10] : [Math.min(150, this.W * 0.11), 0]) : card ? (small ? [0, (this.H - u.card.offsetTop) / 2] : [(this.W - u.card.offsetLeft) / 2, 0]) : u.climW ? [Math.min(128, this.W * 0.12), 0] : [0, 0], k = 1 - Math.exp(-d * 4); let on = false;
     for (let i = 0; i < 2; i++) { o[i] += (to[i] - o[i]) * k; if (Math.abs(o[i]) > 0.5 || to[i]) on = true; else o[i] = 0; } if (on) c.setViewOffset(this.W, this.H, o[0], o[1], this.W, this.H); else if (c.view && c.view.enabled) c.clearViewOffset();
   }
   // 每秒整理一次：時間前進、事件、天氣
