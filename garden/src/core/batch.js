@@ -58,6 +58,7 @@ export class Batch {
   }
   // ---- 頂點 ----
   vert(x, y, z, c, u = 0, v = 0) {
+    if (typeof c === 'string') c = C(c);
     const e = this.m.elements, P = this.P, i = P.n;
     P.need(1); this.N.need(1); this.K.need(1); this.U.need(1); this.A.need(1);
     const p = P.a, o = i * 3;

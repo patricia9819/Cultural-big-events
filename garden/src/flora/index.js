@@ -10,9 +10,10 @@ import { VOL5 } from './vol5.js';
 import { VOL6 } from './vol6.js';
 import { VOL7 } from './vol7.js';
 import { VOL8 } from './vol8.js';
+import { VOL9 } from './vol9.js';
 
 const tag = (list, vol) => list.map((s) => Object.assign(s, { vol }));
-export const SPECIES = [...tag(VOL1, 1), ...tag(VOL2, 2), ...tag(VOL3, 3), ...tag(VOL4, 4), ...tag(VOL5, 5), ...tag(VOL6, 6), ...tag(VOL7, 7), ...tag(VOL8, 8)];
+export const SPECIES = [...tag(VOL1, 1), ...tag(VOL2, 2), ...tag(VOL3, 3), ...tag(VOL4, 4), ...tag(VOL5, 5), ...tag(VOL6, 6), ...tag(VOL7, 7), ...tag(VOL8, 8), ...tag(VOL9, 9)];
 SPECIES.forEach((s, i) => { s.no = i + 1; });
 export const BY_ID = Object.fromEntries(SPECIES.map((s) => [s.id, s]));
 
