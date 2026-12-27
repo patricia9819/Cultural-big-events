@@ -80,13 +80,28 @@ npm run guide   # 重新產生 FLOWERS.md
 | `src/flora/` | 100 種花的資料與模型，`vol1`～`vol6` 對應六輯 |
 | `src/world/` | 花園、花圃、花房、背景、天氣日夜、鏡頭、特效、點選判斷；造景在 `decor.js`～`decor5.js`，澆水壺在 `cans.js` |
 | `src/game/` | 遊戲規則與時間推進，不碰畫面，可以單獨測試；造景可以擺的範圍在 `lawn.js` |
-| `src/ui/` | 介面、圖示、聲音（配樂是音檔，提示音是樂器取樣，環境音即時合成）；`hand.js` 負責拿起和擺放造景，`claude.js` 是在 Claude 裡打開時才有的同步與桌面程式功能 |
+| `src/ui/` | 介面、圖示、聲音（配樂是真人演奏的錄音，提示音跟著配樂的和弦走，環境音即時合成）；曲目在 `songs.js`；`hand.js` 負責拿起和擺放造景，`claude.js` 是在 Claude 裡打開時才有的同步與桌面程式功能 |
 | `tools/dev/` | 開發用的場景檢視與縮圖產生 |
 
 改了介面文字之後，要用 `tools/fonts.py` 重新產生字型子集，新的字才會用同一套字型顯示。
 
 ## 授權
 
-3D 繪圖使用 [three.js](https://threejs.org/)（MIT）。字型授權見 `fonts/LICENSE.txt`（SIL OFL 1.1）。花的模型和圖示都由程式產生。
+3D 繪圖使用 [three.js](https://threejs.org/)（MIT）。字型授權見 `fonts/LICENSE.txt`（SIL OFL 1.1）。花的模型和圖示都由程式產生。花開、收種子時的豎琴和鐵琴聲取自 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)（Versilian Studios，CC0）。
 
-配樂〈花園的早晨〉是原創曲子，用真實樂器的取樣演奏：[Salamander Grand Piano V3](https://github.com/sfzinstruments/SalamanderGrandPiano)（Alexander Holm，[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)）和 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)（Versilian Studios，CC0）。作曲與演奏的程式在 `tools/music/`。
+### 配樂
+
+配樂都是真人演奏的錄音，取自[維基共享資源](https://commons.wikimedia.org/)。`music/` 裡的 mp3 只修剪了頭尾並調整音量，沒有改動演奏內容，授權和原本的錄音相同。
+
+<!-- 曲目開始 -->
+
+| 曲目 | 演奏 | 檔案 | 錄音來源與授權 |
+|---|---|---|---|
+| 韋瓦第：四季〈春〉第一樂章 | 小提琴 John Harrison、Wichita State University Chamber Players、指揮 Robert Turizziani | `music/viv11.mp3` | [錄音來源](https://commons.wikimedia.org/wiki/File:Vivaldi_-_Four_Seasons_1_Spring_mvt_1_Allegro_-_John_Harrison_violin.oga)・[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hant) |
+| 徹爾尼：協奏二重奏 輪旋曲 | 長笛 Alex Murray、鋼琴 Martha Goldstein | `music/czerny.mp3` | [錄音來源](https://commons.wikimedia.org/wiki/File:Carl_Czerny_-_Duo_Concertante_-_4._Rondo_-_Allegretto.ogg)・[CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/deed.zh-hant) |
+| 德弗札克：幽默曲 | 中提琴 Elias Goldstein、鋼琴 Monica Pavel | `music/dvhum.mp3` | [錄音來源](https://commons.wikimedia.org/wiki/File:Dvo%C5%99%C3%A1k_-_Humoresque_Op._101_No._7.ogg)・[CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/deed.zh-hant) |
+| 徹爾尼：協奏二重奏 詼諧曲 | 長笛 Alex Murray、鋼琴 Martha Goldstein | `music/czerny2.mp3` | [錄音來源](https://commons.wikimedia.org/wiki/File:Carl_Czerny_-_Duo_Concertante_-_2._Scherzo_-_Allegro_Molto.ogg)・[CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/deed.zh-hant) |
+
+<!-- 曲目結束 -->
+
+整理錄音的程式在 `tools/music/`。

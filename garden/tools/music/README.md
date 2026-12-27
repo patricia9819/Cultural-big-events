@@ -1,30 +1,24 @@
-# 〈花園的早晨〉怎麼做的
+# 配樂怎麼來的
 
-遊戲的配樂 `music/morning.mp3`（6 分鐘）和提示音 `music/sounds.js`，都是由這個資料夾的程式用真實樂器的取樣演奏出來的。
-譜是原創的：長笛、小提琴、中提琴、鋼琴為主，加上弦樂撥奏、豎琴、鐵琴、三角鐵和鈴鼓。
+遊戲的配樂全部是**真人演奏的錄音**，不是電腦演奏。錄音來自維基共享資源（Wikimedia Commons），授權都允許轉載和改作；曲目、演奏者、來源與授權寫在 `src/ui/songs.js`，也列在 `garden/README.md` 最後一節和遊戲設定的「曲目」裡。
 
 | 檔案 | 做什麼 |
 | --- | --- |
-| `score.py` | 總譜：旋律、對位、和聲、速度與漸慢 |
-| `engine.py` | 演奏引擎：連弓、換氣、抖音、強弱、鋼琴踏板、演奏廳的反射與殘響 |
-| `render.py` | 把每一軌演奏出來 |
-| `mix.py` | 混音、段落音量、母帶處理，輸出 `out/mix.wav` |
-| `sting.py` | 花開、得到種子等小提示音 |
-| `check.py`、`qa.py` | 檢查和聲有沒有打架、每個音的音準和音量 |
-| `scan.py`、`tune.py` | 量每個取樣的起音、音高和音量，產生 `tune.json` |
+| `master.py` | 把錄音整理成配樂：修掉頭尾的空白、把過大和過小的段落慢慢拉近、統一響度，存成 mp3。不改動演奏內容，也不做降噪 |
+| `chords.py` | 聽出每首曲子每半秒正在演奏什麼和弦，寫成 `src/ui/harmony.js` |
+| `notes.py` | 把豎琴和鐵琴的單音校準音高，寫成 `music/notes.js` |
+| `credits.mjs` | 依照曲目清單更新 `garden/README.md` 的曲目與授權表 |
 
-## 重新產生
+## 為什麼提示音要知道和弦
 
-先下載兩套取樣，再用環境變數指出資料夾：
+花開、收種子的時候會彈一小段豎琴。如果固定用同一個調，遇到別的調的曲子就會打架，聽起來像有樂器走音。所以遊戲會查配樂現在演奏到哪個和弦，只彈和弦裡的音；曲子換和弦時，會打架的那根弦也會像真的豎琴手一樣用手按住。做法在 `src/ui/harp.js`。
 
-- [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)（Versilian Studios，CC0）
-- [Salamander Grand Piano V3](https://github.com/sfzinstruments/SalamanderGrandPiano)（Alexander Holm，CC BY 3.0）
+## 加一首或換一首
 
-```bash
-pip install numpy scipy soundfile
-export VSCO=…/VSCO-2-CE SALAMANDER=…/SalamanderGrandPiano
-python scan.py && python tune.py     # 只要做一次
-python render.py && python mix.py    # 約兩分鐘
-ffmpeg -i out/mix.wav -codec:a libmp3lame -q:a 4 ../../music/morning.mp3
-python sting.py ../../music/sounds.js
-```
+1. 找一首授權允許轉載和改作的錄音（公眾領域、CC0、CC BY、CC BY-SA；不要用 NC 或 ND），記下演奏者和網址。
+2. `python master.py 錄音檔 ../../music/名稱.mp3`（需要 `ffmpeg`、`numpy`、`scipy`）
+3. 在 `src/ui/songs.js` 的清單加一行。
+4. `python chords.py ../../music/*.mp3 > ../../src/ui/harmony.js`
+5. 回到 `garden/`，執行 `node tools/music/credits.mjs`、`npm test` 和 `npm run build`。曲名有新的字，要先重跑 `tools/fonts.py`。
+
+重做單音（平常不需要）：下載 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)，再執行 `VSCO=…/VSCO-2-CE python notes.py ../../music/notes.js`（另外需要 `soundfile`）。
