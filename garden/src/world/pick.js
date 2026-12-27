@@ -47,6 +47,7 @@ export class Picker {
   // px, py 是畫面座標。touch：放寬範圍；soil：只看泥土（播種、移植時）；shut：先不理會遠處的花房
   at(px, py, W, H, o = {}) {
     const w = this.w, cam = w.cam, lv = w.rig.level, inn = lv === 'house', L = [];
+    if (lv === 'sky') return w.sky.pick(px, py, W, H, o.touch); // 抬頭的時候只看得到星星
     this.o.copy(cam.position); this.d.set((px / W) * 2 - 1, 1 - (py / H) * 2, 0.5).unproject(cam).sub(cam.position).normalize();
     const add = (h, v, near = 0) => { if (h) L.push({ t: h.t + (h.e || 0) * 0.22 - near, ...v }); };
     // 種子莢飄在花的上方：指到它就一定算它，不會被前後的花搶走。只有剛好擦過邊緣時，才讓給旁邊的金色露珠
@@ -72,6 +73,8 @@ export class Picker {
     }
     // 擺好的造景：先看真的指到哪一件，再看擦過的，都沒有才看外框（從拱門的洞裡點也算點到拱門）。花圃上方只是空氣的時候，讓給後面的造景
     if (!inn && !o.soil && !o.plain) { const n = L.length, D = [...w.decor.items.values()].filter((s) => !s.gone); const T = D.map((s) => this._solid(s)), m = T.reduce((q, h) => (h && h.v > q ? h.v : q), 0); if (m) D.forEach((s, i) => T[i] && T[i].v === m && add({ t: T[i].t }, { type: 'decor', id: s.id })); else for (const s of D) add(this._box(s, o.touch ? 0.06 : 0), { type: 'decor', id: s.id }); if (L.length > n) for (const h of L) if (h.air) h.t = 1e6; }
+    // 來作客的小動物
+    if (!inn && !o.soil && !o.plain) for (const s of w.guests.items.values()) if (s.k > 0.6) add(this._cyl(s.x, s.z, 0.02, s.h + 0.04, s.r * 0.8 + (o.touch ? 0.05 : 0.01)), { type: 'guest', id: s.id });
     let best = null; for (const h of L) if (!best || h.t < best.t) best = h; return best;
   }
   // 游標有沒有指著某一件造景

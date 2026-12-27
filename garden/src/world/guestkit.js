@@ -38,8 +38,14 @@ export const whiskers = (b, m, L, c = '#fffaf2') => b.at(m, () => b.set({ pat: 0
 export const fringe = (b, n, L, Wd, c0, c1, fan = 1.4, o = {}) => b.set({ pat: 0, trans: 0.2 }, () => { for (let i = 0; i < n; i++) { const t = n < 2 ? 0 : i / (n - 1) - 0.5; b.at(M(T(t * (o.w || 0), 0, 0), RZ(-t * fan)), () => b.petal({ phi: FR, L: L * (1 - Math.abs(t) * (o.taper ?? 0.6)), W: Wd, prof: P.flame, tilt: o.tilt ?? -0.2, bend: o.bend ?? 0.3, c0, c1, ce: lighten(C(c1), 0.35), nu: 5, nv: 2, pat: 0 })); } });
 
 // ---- 耳朵 ----  根部在原點，+Y 往上，正面朝 +Z
+// 往前垂下來的摺耳：直直往上、彎過去，再垂下一小片（看得到的是耳朵背面）
+export function earLop(b, L, Wd, c, pk, o = {}) {
+  const N = 30, s0 = o.at ?? 0.52, s1 = s0 + 0.2, TH = o.th ?? 2.72, P0 = [], th = (s) => TH * smooth(s0, s1, s) - 0.1 * Math.sin(PI * Math.min(1, s / s0)); let y = 0, z = 0; for (let i = 0; i <= N; i++) { const a = th(i / N); P0.push([y, z, a]); y += (Math.cos(a) * L) / N; z += (Math.sin(a) * L) / N; }
+  const layer = (sc, a, e, off, cup, col, nv) => b.surf(N, nv, (u, v) => { const s = lerp(a, e, u), q = s * N, i = Math.min(N - 1, Math.floor(q)), f = q - i, [y0, z0, A] = [0, 1, 2].map((k) => lerp(P0[i][k], P0[i + 1][k], f)), w = Wd * sc * P.ear(clamp((s - a) / (e - a), 0.001, 0.999)), X = (v * 2 - 1) * w, d = off + cup * (X * X) / Wd * (1 - 0.6 * smooth(s0, s1, s)); return [X + (o.side ?? 0.16) * L * smooth(s0, 1, s), y0 - Math.sin(A) * d, z0 + Math.cos(A) * d, col(u, v), v, u]; });
+  b.set({ trans: 0.3, pat: 1 }, () => { layer(1, 0, 1, 0, 0.5, (u) => mix(darken(C(c), 0.05), lighten(C(c), 0.18), u), 10); layer(0.64, 0.045, 0.8, 0.0022, 0.42, (u) => mix(darken(C(pk), 0.05), lighten(C(pk), 0.2), u), 8); });
+}
 export function earLong(b, L, Wd, c, pk, o = {}) {
-  const q = { phi: FR, prof: P.ear, tilt: -0.02, bend: o.lop ? 0.12 : -0.1, tip: o.lop ? -2.7 : 0, tipP: 2.6, nu: o.lop ? 16 : 11, dense: 1.1 }; b.set({ trans: 0.3 }, () => { b.at(T(0, 0, -L * 0.02), () => b.petal({ ...q, L, W: Wd, cup: 0.42, c0: darken(C(c), 0.05), c1: lighten(C(c), 0.18), nv: 8, pat: 1 })); b.petal({ ...q, L: L * 0.9, W: Wd * 0.64, y0: L * 0.045, cup: 0.34, c0: darken(C(pk), 0.05), c1: lighten(C(pk), 0.2), ce: lighten(C(pk), 0.4), nv: 6, pat: 1 }); });
+  const q = { phi: FR, prof: P.ear, tilt: -0.02, bend: -0.1, tip: 0, tipP: 2.6, nu: 12, dense: 1.1 }; b.set({ trans: 0.3 }, () => { b.at(T(0, 0, -L * 0.02), () => b.petal({ ...q, L, W: Wd, cup: 0.42, c0: darken(C(c), 0.05), c1: lighten(C(c), 0.18), nv: 8, pat: 1 })); b.petal({ ...q, L: L * 0.9, W: Wd * 0.64, y0: L * 0.045, cup: 0.34, c0: darken(C(pk), 0.05), c1: lighten(C(pk), 0.2), ce: lighten(C(pk), 0.4), nv: 6, pat: 1 }); });
 }
 export function earRound(b, R, c, pk, o = {}) { b.set({ pat: 1, trans: 0.12 }, () => { orb(b, [0, R * 0.7, 0], [R, R, R * 0.4], c, { nu: 12, nv: 22 }); }); b.set({ pat: 1, trans: 0.1 }, () => orb(b, [0, R * 0.68, R * (o.d ?? 0.2)], [R * 0.68, R * 0.68, R * 0.24], (X, Y, Z) => mix(darken(C(pk), 0.1), lighten(C(pk), 0.22), smooth(-0.9, 0.7, Y)), { nu: 10, nv: 18 })); }
 export function earTri(b, L, Wd, c, pk, o = {}) {

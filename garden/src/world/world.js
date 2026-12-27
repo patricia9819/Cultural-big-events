@@ -5,6 +5,7 @@ import { Env } from './env.js';
 import { Rig } from './rig.js';
 import { Plants, CELLS } from './plants.js';
 import { DecorSet } from './decor.js';
+import { GuestSet } from './guests.js';
 import { Fx } from './fx.js';
 import { Critters } from './critters.js';
 import { buildBackdrop } from './backdrop.js';
@@ -16,8 +17,9 @@ import { Batch } from '../core/batch.js';
 import { Scatter, mesh, both, T, M, RY, rng } from './craft.js';
 import { lerp, clamp, smooth } from '../core/util.js';
 import { SPECIES } from '../flora/index.js';
+import { Sky } from './sky.js';
 
-const FOCUS = { garden: [0, 0.6, -2.5, 17, 0.05], beds: [0, 0.6, -2.4, 9.5, 0.045], house: [0, 1.4, -13, 6.0, 0.02] };
+const FOCUS = { garden: [0, 0.6, -2.5, 17, 0.05], beds: [0, 0.6, -2.4, 9.5, 0.045], house: [0, 1.4, -13, 6.0, 0.02], sky: [0, 0.6, -2.5, 17, 0.05] };
 const LIGHT = { sun: [0, 0, 0], star: [0.5, 0.42, 1.15], amber: [0.96, 0.62, 0.29] }, BULB = { sun: [1.0, 0.95, 0.86], star: [0.74, 0.64, 1.25], amber: [1.3, 0.9, 0.5] };
 export const SIGN = [-3.74, 0, -3.74];
 
@@ -25,7 +27,7 @@ export class World {
   constructor(engine, o = {}) {
     this.eng = engine; this.scene = new THREE.Scene(); this.env = new Env(engine); this.t = 0; this.sh = 0; this.shT = 0; this.focusLv = 'garden'; this.clim = { light: 'sun', temp: 22, mist: 'moist' }; this.lampC = [0, 0, 0]; this.bulbC = [1, 0.95, 0.86]; this.mistK = 0;
     this.inside = false; this.cam = new THREE.PerspectiveCamera(42, 1.6, 0.05, 90); this.rig = new Rig(this.cam);
-    const steps = [() => { this.far = buildBackdrop(); this.scene.add(this.far); }, () => { this.ground = buildGround(); this.beds = buildBeds(); this.scene.add(this.ground, this.beds); }, () => { this.garden = buildGarden(); this.scene.add(this.garden); }, () => { const b = new Batch(6000), sc = new Scatter(), r = rng('sign'); both(b, sc, M(T(...SIGN), RY(0.6)), () => signpost(b, sc, r)); this.sign = new THREE.Group(); this.sign.add(mesh(b, 'fine'), ...sc.build(0.1)); this.scene.add(this.sign); }, () => { this.houseG = buildHouse(); this.scene.add(this.houseG); }, () => { this.plants = new Plants(this); this.decor = new DecorSet(this); }, () => { this.fx = new Fx(this); this.critters = new Critters(this); }];
+    const steps = [() => { this.far = buildBackdrop(); this.scene.add(this.far); }, () => { this.ground = buildGround(); this.beds = buildBeds(); this.scene.add(this.ground, this.beds); }, () => { this.garden = buildGarden(); this.scene.add(this.garden); }, () => { const b = new Batch(6000), sc = new Scatter(), r = rng('sign'); both(b, sc, M(T(...SIGN), RY(0.6)), () => signpost(b, sc, r)); this.sign = new THREE.Group(); this.sign.add(mesh(b, 'fine'), ...sc.build(0.1)); this.scene.add(this.sign); }, () => { this.houseG = buildHouse(); this.scene.add(this.houseG); }, () => { this.plants = new Plants(this); this.decor = new DecorSet(this); }, () => { this.fx = new Fx(this); this.critters = new Critters(this); this.guests = new GuestSet(this); this.sky = new Sky(this); }];
     this.steps = steps; if (!o.lazy) { while (steps.length) steps.shift()(); }
     this.rig.onMid = (b) => this.setFocus(b);
   }
@@ -45,10 +47,10 @@ export class World {
     if (!inside) for (const p of this.garden.userData.lamps) add(p[0], p[1] - 0.05, p[2] + 0.02, 4.6, warm, lamp * 0.95); if (!inside && this.extraLights) for (const q of this.extraLights) add(...q.p, q.r, q.c, lamp * q.k); U.uLN.value = n;
   }
   update(dt) {
-    this.t += dt; const e = this.env; e.update(dt, this.t); this.far.userData.update(this.t, e.cur); this.plants.update(dt); this.decor.update(dt, e.cur.wind); this.rig.update(dt); this.show(this.rig.level); { const tr = this.rig.tr, k = tr && tr.door ? 1 - 0.8 * smooth(0.11, 0.015, Math.abs(tr.k - (tr.b === 'house' ? 0.5 : 0.46))) : 1; if (k < 1 || this.sunK < 1) U.uSunCol.value.set(...e.cur.sun).multiplyScalar(k); this.sunK = k; } // 走過門廊時光線暗一下，換成室內的光
+    this.t += dt; const e = this.env; e.update(dt, this.t); this.far.userData.update(this.t, e.cur, this.sky.up); this.plants.update(dt); this.decor.update(dt, e.cur.wind); this.rig.update(dt); this.show(this.rig.level); { const tr = this.rig.tr, k = tr && tr.door ? 1 - 0.8 * smooth(0.11, 0.015, Math.abs(tr.k - (tr.b === 'house' ? 0.5 : 0.46))) : 1; if (k < 1 || this.sunK < 1) U.uSunCol.value.set(...e.cur.sun).multiplyScalar(k); this.sunK = k; } // 走過門廊時光線暗一下，換成室內的光
     const kk = 1 - Math.exp(-dt * 2.2), tg = LIGHT[this.clim.light], tb = BULB[this.clim.light]; for (let i = 0; i < 3; i++) { this.lampC[i] += (tg[i] - this.lampC[i]) * kk; this.bulbC[i] += (tb[i] - this.bulbC[i]) * kk; } this.mistK += (this._mist() - this.mistK) * kk;
     const inside = (this.inside = this.cam.position.z < -9.45 && Math.abs(this.cam.position.x) < 3.4); const gl = glassMaterial().uniforms; gl.uTopC.value.set(...e.cur.top); gl.uInside.value = inside ? 1 : 0; gl.uFrost.value = this.mistK * 18; U.uMist.value = this.mistK; const w = this.lampC, sk = e.cur.sky; U.uMistCol.value.set(sk[0] * 1.24 + e.cur.sun[0] * 0.32 + w[0] * 0.1, sk[1] * 1.24 + e.cur.sun[1] * 0.32 + w[1] * 0.1, sk[2] * 1.24 + e.cur.sun[2] * 0.32 + w[2] * 0.1);
-    const bm = this.houseG.userData.lampMat.uniforms, on = Math.max(...LIGHT[this.clim.light]) > 0 ? 1 : 0.35; bm.uTint.value.set(...this.bulbC).multiplyScalar((0.72 + on * 0.42) * (1 - 0.3 * smooth(0.4, 1, e.cur.nite))); this.houseG.userData.setDoor(lerp(0.62, 1.78, this.rig.door)); this._lights(inside); this.fx.update(dt, this); this.critters.update(dt, this);
+    const bm = this.houseG.userData.lampMat.uniforms, on = Math.max(...LIGHT[this.clim.light]) > 0 ? 1 : 0.35; bm.uTint.value.set(...this.bulbC).multiplyScalar((0.72 + on * 0.42) * (1 - 0.3 * smooth(0.4, 1, e.cur.nite))); this.houseG.userData.setDoor(lerp(0.62, 1.78, this.rig.door)); this._lights(inside); this.fx.update(dt, this); this.critters.update(dt, this); this.guests.update(dt); this.sky.update(dt);
     if (e.sunMoved) { e.sunMoved = e.busy; this.dirty(0); }
     if (this.sh > 0) { this.shT += dt; this.sh -= dt; if (this.sh <= 0 || this.shT > 0.09) { if (this.sh <= 0) this.sh = 0; this._shadows(); } }
     const d = this.eng.dof; d.focus = this.rig.dof.focus; d.aperture = this.rig.dof.aperture;

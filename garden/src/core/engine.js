@@ -56,7 +56,7 @@ export class Engine {
       vec3 oetf(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
       void main(){ vec4 s = texture2D(tCol, vUv); vec3 c = s.rgb; float al = 1.;
         if (uAlpha > .5) { al = clamp(s.a, 0., 1.); c /= max(al, .001); }
-        if (uUseDof > .5) { float z = viewZ(vUv), zn = min(min(viewZ(vUv + vec2(uPx.x, 0.)), viewZ(vUv - vec2(uPx.x, 0.))), min(viewZ(vUv + vec2(0., uPx.y)), viewZ(vUv - vec2(0., uPx.y)))), k = coc(z); if (zn < z * .97) k = min(k, coc(zn)); vec4 b = (texture2D(tBlur, vUv + uPx * vec2(1.7, .6)) + texture2D(tBlur, vUv + uPx * vec2(-.6, 1.7)) + texture2D(tBlur, vUv + uPx * vec2(-1.7, -.6)) + texture2D(tBlur, vUv + uPx * vec2(.6, -1.7))) * .25; c = mix(c, b.rgb, smoothstep(.03, .3, max(k, -b.a * .85))); }
+        if (uUseDof > .5) { float z = viewZ(vUv), zn = min(min(viewZ(vUv + vec2(uPx.x, 0.)), viewZ(vUv - vec2(uPx.x, 0.))), min(viewZ(vUv + vec2(0., uPx.y)), viewZ(vUv - vec2(0., uPx.y)))), k = coc(z); if (zn < z * .97) k = mix(k, min(k, coc(zn)), .42); vec4 b = (texture2D(tBlur, vUv + uPx * vec2(1.7, .6)) + texture2D(tBlur, vUv + uPx * vec2(-.6, 1.7)) + texture2D(tBlur, vUv + uPx * vec2(-1.7, -.6)) + texture2D(tBlur, vUv + uPx * vec2(.6, -1.7))) * .25; c = mix(c, b.rgb, smoothstep(.03, .3, max(k, -b.a * .85))); }
         if (uBloom > .001) c += (texture2D(tB1, vUv).rgb * .6 + texture2D(tB2, vUv).rgb * .8) * uBloom;
         c *= uExp; float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, uSat); c *= mix(uShCol, uHiCol, smoothstep(.02, .75, l));
         vec2 q = (vUv - .5) * vec2(min(uAsp, 1.6) / 1.6 * 1.1, 1.); c *= 1. - uVig * smoothstep(.22, .85, dot(q, q) * 2.1);

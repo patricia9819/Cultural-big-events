@@ -172,6 +172,6 @@ export class Fx {
     // 配種連線只在花圃近景出現
     const show = near && !w.rig.busy; this.emit += dt; for (const [k, q] of this.links) { const tg = q.on && show ? 1 : 0; q.a += (tg - q.a) * (1 - Math.exp(-dt * 2.4)); q.m.visible = q.a > 0.01; const u = q.m.material.uniforms; u.uA.value = q.a; u.uHot.value += ((q.hot || 0) - u.uHot.value) * (1 - Math.exp(-dt * 2)); if (!q.on && q.a < 0.01) { this.g.remove(q.m); q.m.geometry.dispose(); this.links.delete(k); continue; } if (q.a > 0.4) { q.acc += dt * (q.hot ? 3.4 : 1.25); while (q.acc > 1) { q.acc -= 1; const s = this.r(), p = q.m.userData.at(s), h = this.r() < (q.hot ? 0.45 : 0.4); this.bits.add({ x: p[0] + this.r.s(0.02), y: p[1] + 0.01, z: p[2] + this.r.s(0.02), vy: this.r.r(0.045, 0.085), k: h ? KIND.heart : KIND.pollen, s: h ? this.r.r(0.011, 0.018) : this.r.r(0.0035, 0.0065), life: this.r.r(2.0, 3.2), c: C(h ? this.r.pick(['#f0a3b4', '#f6bcc6', '#f3cd8d']) : this.r.pick(['#f7d58c', '#fbe6b4', '#f7c1c9'])), al: 0.9, a: this.r.s(0.35), sw: 0.012 }); } } }
     this.podset.update(dt, w);
-    this._tools(dt); this.dew.update(dt, this.t, lv !== 'garden' && !w.rig.busy); this.bits.update(dt);
+    this._tools(dt); this.dew.update(dt, this.t, (lv === 'beds' || lv === 'house') && !w.rig.busy); this.bits.update(dt);
   }
 }

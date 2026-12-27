@@ -3,7 +3,7 @@ import { PAT, P, C, W, mix, lighten, darken, vary, TAU, PI, GOLDEN, lerp, smooth
 import * as K from './guestkit.js';
 import { wicker, strawberry, cupcake, heartPts, starShape, goldK, ring3 } from './decorkit.js';
 import { acorn, acornCap, antler, plum, plumBud } from '../flora/heads4.js';
-const { orb, skull, nose, mouth, muzzle, whiskers, fringe, earLong, earRound, earTri, earLeaf, TORSO, FLAT, FR, OUT, torso, paws, shoes, arm, skirt, dress, collar, apron, sash, ribbonBow, vest, buttons, shawl, daisy, rosy, sprig, cheeks, furry, strap, spines, HEAD } = K;
+const { orb, skull, nose, mouth, muzzle, whiskers, fringe, earLong, earLop, earRound, earTri, earLeaf, TORSO, FLAT, FR, OUT, torso, paws, shoes, arm, skirt, dress, collar, apron, sash, ribbonBow, vest, buttons, shawl, daisy, rosy, sprig, cheeks, furry, strap, spines, HEAD } = K;
 
 export const CAST1 = {
   // ---- 兔子小姐：粉紅格子裙、蕾絲圍裙、一籃胡蘿蔔 ----
@@ -18,7 +18,7 @@ export const CAST1 = {
       const at = skull(b, [0.121, 0.103, 0.102], (X, Y, Z) => mix('#ecdfd3', mix('#f7eee5', '#fffdf8', smooth(0.35, 0.8, Z) * smooth(0.45, -0.3, Y)), smooth(-0.95, 0.1, Y))); for (const q of [1, -1]) b.set({ pat: 1 }, () => orb(b, [q * 0.0175, HEAD[1] - 0.034, HEAD[2] + 0.094], [0.0235, 0.0185, 0.0165], '#fffdf8', { nu: 9, nv: 14 })); nose(b, at(0, -0.17, 1.11), 0.0092, '#dd8f95'); mouth(b, at(0, -0.36, 1.15), 0.0078); cheeks(b, at); whiskers(b, at(0, -0.26, 1.1), 0.088);
       b.at(at(0.62, 1.02, 1.02), () => { b.at(RX(PI / 2), () => rosy(b, 0.031, '#f0bcc6')); b.at(M(T(0.036, 0.004, -0.004), RX(PI / 2)), () => daisy(b, 0.022)); b.at(M(T(-0.032, 0.012, -0.004), RX(PI / 2)), () => rosy(b, 0.02, '#cdbce8')); for (const [x, y, z] of [[0.02, 0.022, -0.9], [-0.012, -0.026, 2.6], [0.045, -0.016, -1.9]]) b.at(M(T(x, y, -0.004), RZ(z)), () => sprig(b, 0.034)); });
     },
-    ears: [1, -1].map((q) => ({ at: M(T(q * 0.043, HEAD[1] + 0.09, 0), RZ(-q * (q > 0 ? 0.3 : 0.13)), RY(q * 0.2)), build: (b) => earLong(b, 0.178, 0.0335, '#f3e8dd', '#f0bdbd', { lop: q > 0 }) })),
+    ears: [1, -1].map((q) => ({ at: M(T(q * 0.043, HEAD[1] + 0.09, 0), RZ(-q * (q > 0 ? 0.3 : 0.13)), RY(q * 0.2)), build: (b) => (q > 0 ? earLop : earLong)(b, q > 0 ? 0.192 : 0.178, 0.0335, '#f3e8dd', '#f0bdbd') })),
     armR(b) { const e = arm(b, [[0, 0, 0], [-0.045, -0.05, 0.01], [-0.05, -0.1, 0.045], [-0.022, -0.106, 0.082]], { fur: '#f5ebe1', c: '#ecb0ba', pat: PAT.gingham, cuff: '#fff8f0', sl: 0.6 }); b.at(M(T(e[0], e[1] - 0.092, e[2] + 0.012), S(0.92)), () => { wicker(b, 0.036, 0.052, 0.045, { rim: 18 }); b.set({ pat: PAT.weave }, () => b.at(T(0, 0.04, 0), () => b.ribbon(arc(0, 0, 0.05, 0, PI, 16, 0.062), 0.0058, 0.009, '#d8b48b', '#f1dcbc'))); for (let i = 0; i < 4; i++) b.at(M(T(-0.026 + i * 0.017, 0.04, 0.008 * Math.sin(i * 2)), RZ(0.45 - i * 0.28), RX(0.25)), () => { b.set({ pat: 0 }, () => b.lathe([[0.0001, -0.03], [0.006, -0.018], [0.0095, 0.008], [0.007, 0.016], [0.0001, 0.018]], 10, (t) => mix('#e9a27a', '#f3bd97', t), { hard: false })); for (let k = 0; k < 4; k++) b.at(M(T(0, 0.015, 0), RZ((k - 1.5) * 0.35)), () => sprig(b, 0.03, '#9fbb8c', '#c9dcae')); }); b.at(M(T(0.03, 0.05, 0.026), RX(0.9)), () => daisy(b, 0.0165)); b.at(M(T(-0.034, 0.05, 0.024), RX(0.9)), () => rosy(b, 0.015, '#f0bcc6')); }); },
     armL(b) { arm(b, [[0, 0, 0], [0.045, -0.035, 0.004], [0.062, -0.078, 0.018], [0.05, -0.112, 0.034]], { fur: '#f5ebe1', c: '#ecb0ba', pat: PAT.gingham, cuff: '#fff8f0', sl: 0.6 }); },
   },
