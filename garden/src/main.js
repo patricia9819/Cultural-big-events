@@ -34,7 +34,7 @@ const ORDER = ['low', 'mid', 'high'];
 class App {
   constructor(root) {
     this.root = root; this.cv = root.querySelector('canvas'); this.win = window; this.mode = null; this.fresh = new Set(); this.news = 0; this.keys = false;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.opt = { quality: 'auto', calm, badge: true, music: 0.6, amb: 0.6, tier: 'high', ...(store.get(KEY_OPT) || {}) }; this.snd = new Sound({ music: this.opt.music, amb: this.opt.amb }, this.opt.song); this.snd.onremote = () => this.toggleSound(); this.snd.onsong = (n) => { this.opt.song = n + 1; this._saveOpt(); this.ui.drawSet(); }; // 下次來花園，從下一首開始
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.opt = { quality: 'auto', calm, badge: true, music: 0.6, amb: 0.6, tier: 'high', ...(store.get(KEY_OPT) || {}) }; this.snd = new Sound({ music: this.opt.music, amb: this.opt.amb }, this.opt.track); this.snd.onremote = () => this.toggleSound(); this.snd.onsong = (n) => { this.opt.track = n + 1; this._saveOpt(); this.ui.drawSet(); this.ui.drawSongs(); }; // 下次來花園，從下一首開始
     this.tick = this.tick.bind(this); this.lastInput = performance.now(); this.beat = 0; this.still = false; this.soilK = new Float32Array(CELLS.length).fill(-1); this.dewAt = new Float32Array(CELLS.length).fill(-99); this.claude = new Claude(this); this.hand = new Hand(this);
   }
   get level() { return this.world.rig.tr ? this.world.rig.tr.b : this.world.rig.level; }
@@ -180,6 +180,8 @@ class App {
   setSky(o) { this.game.setSky(o); this._sync(true); this.wake(3.5); this.ui.drawSky(); this.ui.draw(); }
   setClimate(o) { this.game.setClimate(o); this.world.setClimate(this.game.s.clim); this.snd.sfx(o.mist ? 'mist' : 'click'); this.wake(3); this.ui.draw(); this._sync(true); }
   toggleSound() { const on = this.snd.toggle(); this.ui.sound(on); this._second(); }
+  // 從曲目裡點一首：聲音或配樂關著就順便打開
+  pickSong(n) { if (this.opt.music <= 0) this.setOpt('music', 0.6); this.snd.pick(n); if (!this.snd.on) this.toggleSound(); }
 
   // 摸摸造景：動一動、冒出一點星光，旁邊出現小吊牌
   poke(id) { const s = this.world.decor.get(id), d = R.DECOR[id]; if (!s) return; this.world.decor.poke(id); this.world.fx.burst(s.x, Math.min(1.3, s.h * 0.7), s.z, d.cat === 'animal' || d.cat === 'tea' ? 'heart' : d.cat === 'water' ? 'coin' : 'spark'); this.snd.sfx(POKE[d.cat]); this.wake(3.6); if (this.mode) return; if (this.ui.cardI !== null) this.ui.closeCard(); if (this.ui.tagD === id) this.ui.closeTag(); else this.ui.openThing(id); }
