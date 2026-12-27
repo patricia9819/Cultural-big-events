@@ -101,7 +101,7 @@ export const guestOf = (seed) => GUEST_IDS.find((id) => GUESTS[id].seed === seed
 export const freshGuests = () => ({ cur: [], next: 0, card: 0, seen: {} });
 export function mendGuests(q) {
   const d = freshGuests(); if (!q || typeof q !== 'object') return d; const seen = {}; for (const id of GUEST_IDS) { const s = q.seen && q.seen[id]; if (s) seen[id] = { n: Math.max(0, Math.floor(+s.n || 0)), v: Math.max(0, Math.floor(+s.v || 0)), t: +s.t || 0, last: +s.last || 0 }; }
-  return { cur: (Array.isArray(q.cur) ? q.cur : []).filter((c, i, L) => c && GUESTS[c.id] && Number.isFinite(c.until) && L.findIndex((e) => e && e.id === c.id) === i).slice(0, GUEST_MAX), next: +q.next || 0, card: +q.card || 0, seen };
+  return { cur: (Array.isArray(q.cur) ? q.cur : []).filter((c) => c && GUESTS[c.id] && Number.isFinite(c.until) && Number.isFinite(c.at) && Number.isInteger(c.i) && c.i >= 0 && c.i < 32).filter((c, i, L) => L.findIndex((e) => e.id === c.id) === i).slice(0, GUEST_MAX), next: +q.next || 0, card: +q.card || 0, seen };
 }
 
 /* 時間走一小步：該回家的回家、該來的來。g 是 Game；回傳值沒有用到，事情都用 g.emit 說出去

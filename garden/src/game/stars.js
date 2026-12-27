@@ -39,7 +39,7 @@ export const STARS = {
   },
   cetus: {
     name: '鯨魚座', en: 'Cetus', seed: 'whale', hint: '秋天的海在天上，有一條尾巴翹得高高的。',
-    story: '牠身上有一顆會呼吸的星星，叫蒭藁增二，大約每十一個月亮一次，再慢慢暗下去，像在換氣。',
+    story: '牠身上有一顆會呼吸的星星，叫芻藁增二，大約每十一個月亮一次，再慢慢暗下去，像在換氣。',
     letter: '「我唱歌很慢，可能要好幾年你才聽得到。先給你這個。」',
     s: [[1, -0.25, 3.6], [0.67, -0.7, 2], [0.36, -0.29, 3.5], [0.18, -0.18, 3.6], [-0.15, -0.28, 3.7], [-0.06, -0.55, 3.5], [-0.47, 0.06, 3], [-0.76, 0.36, 3.5], [-1, 0.41, 2.5], [-0.97, 0.65, 4.7], [-0.79, 0.7, 4.3], [-0.58, 0.61, 4.3]], l: [[0, 2], [2, 3], [3, 4], [0, 1], [1, 5], [5, 4], [4, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 7]],
   },
@@ -66,7 +66,7 @@ export const STAR_IDS = Object.keys(STARS), STAR_N = STAR_IDS.length;
 // 在天空的哪個方向（度）：先看得到的在正前方，後來的往兩旁排開。ORDER 是由左到右的順序
 export const GAP = 26, AZ = Object.fromEntries(STAR_IDS.map((id, i) => [id, (i % 2 ? -1 : 1) * (Math.floor(i / 2) + 0.5) * GAP])), ORDER = [...STAR_IDS].sort((a, b) => AZ[a] - AZ[b]);
 // 有名字的星星
-export const NAMES = { bear: { 0: '北極星' }, bootes: { 0: '大角星' }, lyra: { 0: '織女星' }, teapot: { 5: '斗宿四' }, leo: { 0: '軒轅十四', 8: '五帝座一' }, pleiades: { 1: '昴宿六' }, cetus: { 1: '土司空', 6: '蒭藁增二' }, pegasus: { 0: '室宿一', 1: '室宿二', 2: '壁宿二', 3: '壁宿一', 6: '危宿三' }, virgo: { 0: '角宿一' }, mono: {} };
+export const NAMES = { bear: { 0: '北極星' }, bootes: { 0: '大角星' }, lyra: { 0: '織女星' }, teapot: { 5: '斗宿四' }, leo: { 0: '軒轅十四', 8: '五帝座一' }, pleiades: { 1: '昴宿六' }, cetus: { 1: '土司空', 6: '芻藁增二' }, pegasus: { 0: '室宿一', 1: '室宿二', 2: '壁宿二', 3: '壁宿一', 6: '危宿三' }, virgo: { 0: '角宿一' }, mono: {} };
 // OPEN 一開始看得到幾個、WAIT 連好一個之後要等多久雲才會散開、AHEAD 最多同時有幾個還沒連、WISHES 一天有幾次流星會實現願望
 export const OPEN = 2, WAIT = 5 * HOUR, AHEAD = 2, WISHES = 3, WISH = 8;
 export const starOf = (seed) => STAR_IDS.find((id) => STARS[id].seed === seed);
@@ -86,7 +86,7 @@ export const ready = (g) => STAR_IDS.slice(0, g.s.star.open).filter((id) => !g.s
 export function drift(g, t) { const q = g.s.star; if (!q.next || t < q.next) return; q.next = 0; if (q.open < STAR_N && waiting(q) < AHEAD) { q.open++; g.emit('star', { id: STAR_IDS[q.open - 1] }); if (q.open < STAR_N && waiting(q) < AHEAD) q.next = t + WAIT; } }
 // 從星星 a 連到 b。沒有這條線就回傳 null；連完最後一條會收到種子
 export function join(g, id, a, b) {
-  const q = g.s.star, S = STARS[id]; if (!isOpen(g, id) || q.done[id]) return null; const k = S.l.findIndex(([x, y]) => (x === a && y === b) || (x === b && y === a)); if (k < 0) return null; const L = (q.link[id] ||= []); if (L.includes(k)) return { k, n: L.length, old: true }; L.push(k); g.did(); if (L.length < S.l.length) return { k, n: L.length };
+  const q = g.s.star, S = STARS[id]; if (!S || !isOpen(g, id) || q.done[id]) return null; const k = S.l.findIndex(([x, y]) => (x === a && y === b) || (x === b && y === a)); if (k < 0) return null; const L = (q.link[id] ||= []); if (L.includes(k)) return { k, n: L.length, old: true }; L.push(k); g.did(); if (L.length < S.l.length) return { k, n: L.length };
   delete q.link[id]; q.done[id] = g.s.last; if (!q.next && q.open < STAR_N) q.next = g.s.last + WAIT; const first = !g.s.got[S.seed]; g.give(S.seed, 1); g.did(); return { k, n: S.l.length, done: true, seed: S.seed, first };
 }
 // 對流星許願：一天前三次有一點露水幣，偶爾掉下一顆已經認識的星星的種子
