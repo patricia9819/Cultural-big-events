@@ -59,6 +59,7 @@
     c_sea: '<path d="M3 15c2 0 2-2 4.5-2S9.5 15 12 15s2-2 4.5-2 2.5 2 4.5 2M3 19.5c2 0 2-2 4.5-2s2 2 4.5 2 2-2 4.5-2 2.5 2 4.5 2"/><circle cx="16.5" cy="7" r="3"/>',
     c_house: '<path d="M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-5h4v5"/>',
     c_kimono: '<path d="M8 3l4 5 4-5 4.5 3.5-2 4-2.5-1.2V21H8V9.3l-2.5 1.2-2-4z"/><path d="M8 13.5h8"/>',
+    leaf: '<path d="M5.5 18.5C2.5 10.5 9 4 20 4c.4 11-6 17.5-14.5 14.5z"/><path d="M3.5 21c2.5-5.5 6.5-9 11-11"/>',
     c_toy: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M10 8.5h.01"/>',
   });
   const CATS = [
@@ -156,6 +157,29 @@
     grab.addEventListener('pointerup', (e) => { const d = e.clientY - sy; sy = null; sheet.style.transform = ''; if (d > 90) close(); });
     onMount && onMount(wrap.querySelector('.sheet'), close);
     return close;
+  }
+  // 飲食小卡：全螢幕顯示給店家看（深色模式也維持白底）。開 App 時先載好，沒網路時也打得開
+  const DIET_SRC = 'img/diet-card.webp';
+  let dietImg = null;
+  function preloadDiet() { if (!dietImg) { dietImg = new Image(); dietImg.onerror = () => { dietImg = null; }; dietImg.src = DIET_SRC; } }
+  function showDietCard() {
+    const root = $('#sheets'); if (root.querySelector('.diet-view')) return;
+    preloadDiet();
+    const wrap = document.createElement('div');
+    wrap.className = 'diet-view'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', '飲食小卡');
+    wrap.innerHTML = `<img src="${DIET_SRC}" alt="日文飲食小卡：我們是台灣的素食者，可以吃蛋和乳製品，不吃肉、海鮮、柴魚高湯和蔥蒜韭菜洋蔥等"><button class="icon-btn" aria-label="關閉">${icon('close')}</button>`;
+    wrap.querySelector('img').onerror = () => { close(); toast('小卡載入失敗，請確認網路後再試一次'); };
+    root.appendChild(wrap); lockScroll();
+    requestAnimationFrame(() => wrap.classList.add('open'));
+    let closed = false;
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    function close() {
+      if (closed) return; closed = true;
+      document.removeEventListener('keydown', onKey); wrap.classList.remove('open');
+      setTimeout(() => { wrap.remove(); if (!root.children.length) { unlockScroll(); if (window.Sync) Sync.flush(); } }, 240);
+    }
+    document.addEventListener('keydown', onKey);
+    wrap.onclick = close; wrap.querySelector('button').focus({ preventScroll: true });
   }
   function confirmBox(msg, okText = '刪除') {
     return new Promise((res) => {
@@ -365,6 +389,7 @@
 
   // ============ 首頁 ============
   function renderHome() {
+    if (!window.TABI_READONLY || window.TABI_VIEW) preloadDiet();
     const trips = S().trips;
     const today = U.todayStr();
     const up = trips.filter((t) => t.end >= today).sort((a, b) => (a.start < b.start ? -1 : 1));
@@ -374,7 +399,7 @@
     $('#view').innerHTML = `
       <header class="page-head">
         <div><p class="eyebrow">TABI NOTE · 旅の手帖</p><h1>我的旅程</h1></div>
-        <div class="head-actions">${themeBtn()}<button class="icon-btn solid" data-act="new-trip" aria-label="新增旅程">${icon('plus')}</button></div>
+        <div class="head-actions">${window.TABI_READONLY && !window.TABI_VIEW ? '' : `<button class="icon-btn" data-act="diet-card" aria-label="飲食小卡" title="飲食小卡">${icon('leaf')}</button>`}${themeBtn()}<button class="icon-btn solid" data-act="new-trip" aria-label="新增旅程">${icon('plus')}</button></div>
       </header>
       ${next ? `<p class="home-lede">${tripStatus(next).kind === 'now' ? `正在<b>${esc(next.destination || next.title)}</b>旅行中，好好享受！` : `距離<b>${esc(next.destination || next.title)}</b>還有 <b class="num">${tripStatus(next).n}</b> 天`}</p>` : ''}
       <div class="seg" role="tablist">
@@ -1656,7 +1681,7 @@ Day 2 1/18
     // 只有一趟行程時，直接打開那趟
     if ((!location.hash || location.hash === '#/') && S().trips[0]) location.hash = `#/trip/${S().trips[0].id}`;
     const GUARD = '[data-act],[data-edit],[data-del],[data-save],[data-m],[data-add-cost],[data-rm-cost],[data-stay],[data-mode],[data-clear],[data-yes],[data-no],[data-lookup],[data-refresh],[data-tr],[data-import]';
-    const OK = new Set(['trip-tab', 'day', 'goto-item', 'toggle-note', 'edit-item', 'book-edit', 'todo-edit', 'flight-detail', 'pp-year', 'stats', 'share-stats', 'home-tab', 'toggle-theme', 'set-theme']);
+    const OK = new Set(['trip-tab', 'day', 'goto-item', 'toggle-note', 'edit-item', 'book-edit', 'todo-edit', 'flight-detail', 'pp-year', 'stats', 'share-stats', 'home-tab', 'diet-card', 'toggle-theme', 'set-theme']);
     document.addEventListener('click', (e) => {
       if (e.target.closest('a[href]')) return; // 外部連結照常打開
       const g = e.target.closest(GUARD); if (!g) return;
@@ -2428,6 +2453,7 @@ Day 2 1/18
     const act = el.dataset.act; const t = curTrip();
     switch (act) {
       case 'home-tab': ui.homeTab = el.dataset.v; renderHome(); break;
+      case 'diet-card': showDietCard(); break;
       case 'new-trip': tripEditor(); break;
       case 'trip-tab': ui.tripTab = el.dataset.v; $$('.tabs button').forEach((b) => b.classList.toggle('on', b === el)); renderTripTab(t); break;
       case 'trip-menu': tripMenu(t); break;
