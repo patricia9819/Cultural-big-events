@@ -1,13 +1,15 @@
 // 花園的時間：生長、澆水、配種、天候徵兆、微氣候變異、露水幣、存檔
 import { SPECIES, BY_ID } from '../flora/index.js';
 import * as R from './rules.js';
+import * as G from './guests.js';
+import * as K from './stars.js';
 const { HOUR, STEP, MAX_AWAY, CELL_N, zoneOf, bedOf, PAIRS, NEI, DECOR, DECOR_N, SPOTS, bedAt, bedSpots, spotBed, SKIN, stageOf, crossOf, omensOf, mutsOf, omenHolds, omenOnce, climMatch, WET_LIMIT, DRY_LIMIT } = R;
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), r3 = (v) => Math.round(v * 1000) / 1000;
 export const VERSION = 1;
 
 export function fresh(now, rnd = Math.random) {
-  const s = { v: VERSION, born: now, last: now, act: 0, coins: 60, seeds: {}, cells: Array(CELL_N).fill(null), wet: Array(CELL_N).fill(0.3), found: {}, got: {}, decor: Array(DECOR_N).fill(null), lawn: {}, own: {}, can: 1, skin: 'rose', skins: {}, days: 1, sky: { phase: 'auto', weather: 'auto' }, clim: { light: 'sun', temp: 22, mist: 'moist' }, pods: [], pairs: {}, daily: '', stat: { water: 0, cut: 0, cross: 0, dew: 0, wipe: 0, pet: 0, song: 0 }, tips: {} };
+  const s = { v: VERSION, born: now, last: now, act: 0, coins: 60, seeds: {}, cells: Array(CELL_N).fill(null), wet: Array(CELL_N).fill(0.3), found: {}, got: {}, decor: Array(DECOR_N).fill(null), lawn: {}, own: {}, can: 1, skin: 'rose', skins: {}, days: 1, sky: { phase: 'auto', weather: 'auto' }, clim: { light: 'sun', temp: 22, mist: 'moist' }, pods: [], pairs: {}, daily: '', stat: { water: 0, cut: 0, cross: 0, dew: 0, wipe: 0, pet: 0, song: 0, guest: 0, star: 0, wish: 0 }, guest: G.freshGuests(), star: K.freshStars(), tips: {} };
   // 開場就有幾株不同階段的花，還有一組正要配種的鄰居
   const P = (i, id, g, m) => { s.cells[i] = { id, g, k: Math.floor(rnd() * 1e6).toString(36), at: now, ...(g >= 1 ? { bl: now, dw: now + 0.02 * HOUR } : {}) }; s.wet[i] = m; s.got[id] = 1; if (g >= 1) s.found[id] = { t: now, n: 1 }; };
   P(17, 'daisy', 1, 0.62); P(18, 'cornflower', 1, 0.5); P(20, 'tulip', 0.8, 0.42); P(23, 'lavender', 0.55, 0.2); P(16, 'pansy', 0.3, 0.6);
@@ -24,7 +26,7 @@ export class Game {
   // 補上舊存檔缺的欄位、丟掉不認得的花
   _mend(s) {
     const d = fresh(s.last || Date.now(), () => 0.5); if (s.days === undefined) s.days = Math.max(1, Math.floor(((s.last || 0) - (s.born || s.last || 0)) / (24 * HOUR)) + 1); for (const k in d) if (s[k] === undefined || s[k] === null) s[k] = k === 'cells' ? Array(CELL_N).fill(null) : ['seeds', 'found', 'got', 'lawn', 'own', 'skins', 'pairs', 'tips'].includes(k) ? {} : k === 'pods' ? [] : d[k];
-    s.cells = [...Array(CELL_N)].map((_, i) => { const c = s.cells[i]; if (!c || !BY_ID[c.id]) return null; const { om, oc, ...q } = c, old = om || oc ? omensOf(c.id).find((id) => BY_ID[id].vol === 3) : null; return { ...q, ...(old && !q.o ? { o: { [old]: [oc ? 1 : 0, +om || 0] } } : {}), g: clamp(+c.g || 0), k: String(c.k || i) }; }); s.wet = [...Array(CELL_N)].map((_, i) => clamp(+s.wet[i] || 0)); s.pods = s.pods.filter((p) => BY_ID[p.id]); s.decor = [...Array(DECOR_N)].map((_, i) => (DECOR[s.decor[i]] && s.decor.indexOf(s.decor[i]) === i ? s.decor[i] : null)); { const L = s.lawn; s.lawn = {}; s.decor.forEach((id, i) => { const p = id && L[id]; if (Array.isArray(p) && p[3] === i && p.every(Number.isFinite) && Math.abs(Math.hypot(p[0], p[1]) - 8.6) < 2.4) s.lawn[id] = p; if (id) s.own[id] ??= 1; }); } if (!SKIN[s.skin]) s.skin = d.skin; for (const k of ['seeds', 'found', 'got']) for (const id in s[k]) if (!BY_ID[id]) delete s[k][id]; s.stat = { ...d.stat, ...s.stat }; s.coins = Math.max(0, Math.floor(+s.coins || 0)); return s;
+    s.cells = [...Array(CELL_N)].map((_, i) => { const c = s.cells[i]; if (!c || !BY_ID[c.id]) return null; const { om, oc, ...q } = c, old = om || oc ? omensOf(c.id).find((id) => BY_ID[id].vol === 3) : null; return { ...q, ...(old && !q.o ? { o: { [old]: [oc ? 1 : 0, +om || 0] } } : {}), g: clamp(+c.g || 0), k: String(c.k || i) }; }); s.wet = [...Array(CELL_N)].map((_, i) => clamp(+s.wet[i] || 0)); s.pods = s.pods.filter((p) => BY_ID[p.id]); s.decor = [...Array(DECOR_N)].map((_, i) => (DECOR[s.decor[i]] && s.decor.indexOf(s.decor[i]) === i ? s.decor[i] : null)); { const L = s.lawn; s.lawn = {}; s.decor.forEach((id, i) => { const p = id && L[id]; if (Array.isArray(p) && p[3] === i && p.every(Number.isFinite) && Math.abs(Math.hypot(p[0], p[1]) - 8.6) < 2.4) s.lawn[id] = p; if (id) s.own[id] ??= 1; }); } if (!SKIN[s.skin]) s.skin = d.skin; for (const k of ['seeds', 'found', 'got']) for (const id in s[k]) if (!BY_ID[id]) delete s[k][id]; s.stat = { ...d.stat, ...s.stat }; s.guest = G.mendGuests(s.guest); s.star = K.mendStars(s.star); s.coins = Math.max(0, Math.floor(+s.coins || 0)); return s;
   }
   json() { return JSON.stringify(this.s); }
   emit(type, o = {}) { this.ev.push({ type, ...o }); this.dirty = true; }
@@ -34,7 +36,7 @@ export class Game {
 
   // ---- 天空、造景 ----
   sky(t = this.s.last) { const k = this.s.sky; return { phase: k.phase === 'auto' ? R.autoPhase(t) : k.phase, weather: k.weather === 'auto' ? R.autoWeather(t) : k.weather }; }
-  setSky(o) { Object.assign(this.s.sky, o); this.did(); }
+  setSky(o) { Object.assign(this.s.sky, o); this._soon(4); this.did(); }
   setClimate(o) { Object.assign(this.s.clim, o); this.did(); }
   // decor 是 16 個名額；lawn 記著自己搬過的位置 { id: [x, z, 轉向, 名額] }，沒搬過的站在那個名額原本的地方
   decorAt(i) { const id = this.s.decor[i], p = id && this.s.lawn[id]; return p && p[3] === i ? { id, x: p[0], z: p[1], turn: p[2], bed: bedAt(p[0], p[1]) } : { id, x: SPOTS[i].x, z: SPOTS[i].z, turn: 0, bed: spotBed(i) }; }
@@ -52,9 +54,11 @@ export class Game {
 
   // ---- 時間前進 ----
   tick(now) {
-    const s = this.s; let dt = now - s.last; if (dt <= 0) return; if (dt >= HOUR) this._secret({ away: dt / HOUR }); if (dt > MAX_AWAY) { s.last = now - MAX_AWAY; dt = MAX_AWAY; } this._beds = [0, 1, 2, 3].map((b) => this.decorOf(b)); // 補算的時候造景不會動，先查好就好
-    while (dt > 0) { const d = Math.min(dt, STEP); s.last += d; this._step(d / HOUR, s.last); dt -= d; } this._beds = null;
+    const s = this.s; let dt = now - s.last; if (dt <= 0) return; const back = dt >= 20 * 60e3; if (back) s.guest.card = 0; if (!s.guest.next) s.guest.next = now + 75e3; if (dt >= HOUR) this._secret({ away: dt / HOUR }); if (dt > MAX_AWAY) { s.last = now - MAX_AWAY; dt = MAX_AWAY; } this._beds = [0, 1, 2, 3].map((b) => this.decorOf(b)); // 補算的時候造景不會動，先查好就好
+    while (dt > 0) { const d = Math.min(dt, STEP); s.last += d; this._step(d / HOUR, s.last); dt -= d; } this._beds = null; if (back) this._soon(0.8);
   }
+  // 花園裡沒有客人的時候，讓下一位在幾分鐘內就到（剛回到花園、換了天色）
+  _soon(min) { const q = this.s.guest; if (!q.cur.length && q.next) q.next = Math.min(q.next, this.s.last + min * 60e3); }
   _step(h, t) {
     const s = this.s, sky = this.sky(t); for (let i = 0; i < CELL_N; i++) {
       const z = zoneOf(i), c = s.cells[i], r = this.rates(i, sky), was = s.wet[i]; let m = was; if (z === 'out' && sky.weather === 'rain') m = Math.min(1, m + h * 1.6); else m = Math.max(0, m - r.dry * h); s.wet[i] = m; if (!c) continue;
@@ -65,7 +69,7 @@ export class Game {
       if (c.g >= 1) { if (!c.dw) c.dw = t + HOUR; if (z === 'out' && moist) this._omen(i, c, h, sky, t); }
       if (z !== 'out' && z !== 'nursery' && moist) this._climate(i, c, h, z, t);
     }
-    for (const [a, b] of PAIRS) this._cross(a, b, sky, t);
+    for (const [a, b] of PAIRS) this._cross(a, b, sky, t); G.visit(this, sky, t); K.drift(this, t);
   }
   _bloom(i, t) { const c = this.s.cells[i], first = !this.s.found[c.id]; c.g = 1; c.bl = t; c.dw = t + HOUR; this._find(c.id, t); this.emit('bloom', { i, id: c.id, first }); }
   _find(id, t) { const f = this.s.found[id]; if (f) f.n++; else { this.s.found[id] = { t, n: 1 }; const v = R.FIND_COINS[BY_ID[id].vol]; this.s.coins += v; this.emit('found', { id, coins: v }); } this.s.got[id] = 1; this._secret(); }
@@ -112,13 +116,21 @@ export class Game {
   dewReady(i) { const c = this.s.cells[i]; return !!c && c.g >= 1 && !!c.dw && this.s.last >= c.dw; }
   dew(i) { if (!this.dewReady(i)) return 0; const c = this.s.cells[i], n = Math.round(R.DEW_COINS[BY_ID[c.id].vol] * this._deco(bedOf(i), 'dew')); c.dw = this.s.last + 2.5 * HOUR * this._deco(bedOf(i), 'dewt'); this.s.coins += n; this.s.stat.dew++; this.did(); return n; }
   cut(i) {
-    const c = this.s.cells[i]; if (!c || c.g < 1) return null; const sp = BY_ID[c.id]; let n = 1; const D = this.decorOf(bedOf(i)); if (this.rnd() < 0.3 + D.reduce((a, q) => a + (DECOR[q].luck || 0), 0)) n = 2; const coins = Math.round((R.CUT_COINS[sp.vol] + (sp.vol === 1 ? Math.round((sp.price - 8) / 3) : 0)) * this._deco(bedOf(i), 'cut')) + (this.dewReady(i) ? this.dew(i) : 0); this.s.coins += coins; this.give(c.id, n); c.g = 0.5; delete c.bl; delete c.dw; delete c.o; delete c.cl; delete c.cid; this.s.stat.cut++; this.did(); return { id: c.id, coins, seeds: n };
+    const c = this.s.cells[i]; if (!c || c.g < 1) return null; const sp = BY_ID[c.id]; let n = 1; const D = this.decorOf(bedOf(i)); if (this.rnd() < 0.3 + D.reduce((a, q) => a + (DECOR[q].luck || 0), 0)) n = 2; const coins = Math.round((R.CUT_COINS[sp.vol] + (sp.vol === 1 ? Math.round((sp.price - 8) / 3) : 0)) * this._deco(bedOf(i), 'cut')) + (this.dewReady(i) ? this.dew(i) : 0); this.s.coins += coins; this.give(c.id, n); this._snip(c); this.s.stat.cut++; this.did(); return { id: c.id, coins, seeds: n };
   }
+  _snip(c) { c.g = 0.5; delete c.bl; delete c.dw; delete c.o; delete c.cl; delete c.cid; } // 剪下花以後退回 50%，會再開
+  // 花園客人：打招呼；把一朵牠喜歡的花剪下來送牠（每次來訪各一次）
+  greet(id) { return G.greet(this, id); }
+  wishes(id) { return G.wishes(this, id); }
+  treat(id, i) { if (!this.wishes(id).includes(i)) return null; const c = this.s.cells[i], f = c.id, coins = Math.round(R.CUT_COINS[BY_ID[f].vol] * 1.5) + 4; this._snip(c); this.s.coins += coins; const r = { f, coins, ...G.treat(this, id, f) }; this.did(); return r; }
+  // 仰望星空：把星座 id 的星星 a、b 連起來；對流星許願
+  link(id, a, b) { const r = K.join(this, id, a, b); if (r && r.done) this.s.stat.star++; return r; }
+  wish() { this.s.stat.wish++; return K.wish(this); }
   pick(key) { const p = this.s.pods.find((q) => q.key === key); if (!p) return null; this.s.pods = this.s.pods.filter((q) => q !== p); const first = !this.s.got[p.id]; this.give(p.id, 1); this.s.stat.cross++; if (!p.comp) this.s.pairs[key] = { n: 0, at: this.s.last + 3 * HOUR, cd: this.s.last + 3 * HOUR }; this.did(); return { id: p.id, first }; }
   give(id, n = 1) { this.s.seeds[id] = (this.s.seeds[id] || 0) + n; this.s.got[id] = 1; }
   plant(i, id) { if (this.s.cells[i] || !(this.s.seeds[id] > 0)) return false; this.s.seeds[id]--; if (!this.s.seeds[id]) delete this.s.seeds[id]; this.s.cells[i] = { id, g: 0, k: Math.floor(this.rnd() * 1e9).toString(36), at: this.s.last }; this.did(); return true; }
   move(i, j) { const c = this.s.cells[i]; if (!c || this.s.cells[j] || i === j) return false; this.s.cells[j] = c; this.s.cells[i] = null; delete c.o; if (zoneOf(j) === 'out') { delete c.cl; delete c.cid; } this.s.wet[j] = Math.max(this.s.wet[j], Math.min(0.5, this.s.wet[i])); this.did(); return true; }
-  remove(i) { const c = this.s.cells[i]; if (!c) return false; this.s.cells[i] = null; if (BY_ID[c.id].secret && !this.s.found[c.id]) this.give(c.id, 1); this.did(); return true; } // 信裡的種子只有一顆，還沒開過就挖掉的話要還回來
+  remove(i) { const c = this.s.cells[i]; if (!c) return false; this.s.cells[i] = null; const sp = BY_ID[c.id]; if ((sp.secret || sp.guest || sp.star) && !this.s.found[c.id]) this.give(c.id, 1); this.did(); return true; } // 信裡、客人和星星給的種子很難得，還沒開過就挖掉的話要還回來
 
   // ---- 店舖 ----
   buySeed(id, n = 1) { const sp = BY_ID[id]; if (!sp || sp.vol !== 1 || this.s.coins < sp.price * n) return false; this.s.coins -= sp.price * n; this.give(id, n); this.did(); return true; }

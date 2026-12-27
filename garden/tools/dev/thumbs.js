@@ -7,6 +7,7 @@ import { rng, C, mix, T } from '../../src/core/util.js';
 import { SPECIES, BY_ID, buildPlant } from '../../src/flora/index.js';
 import { DecorSet, DEF } from '../../src/world/decor.js';
 import { CANS, canGeo } from '../../src/world/cans.js';
+import { CAST, Puppet } from '../../src/world/puppet.js';
 
 const cv = document.getElementById('c'); cv.style.width = cv.style.height = '10px';
 const eng = new Engine(cv, { preserve: true, alpha: true, quality: { shadow: 2048 } }), SS = 2;
@@ -32,4 +33,10 @@ window.can = (id, W = 360, H = 360, q = 0.88) => {
   const geo = canGeo(id.slice(4)), w = W * SS, h = H * SS, g = new THREE.Mesh(geo, mat); eng.setSize(w, h, 1); scene.clear(); g.layers.enable(LAYER.shadow); g.layers.enable(LAYER.height); g.rotation.y = 0.32; g.updateMatrixWorld(true); scene.add(g); const bb = new THREE.Box3().setFromObject(g, true), F = Math.max((bb.max.y - bb.min.y) / 0.86, (bb.max.x - bb.min.x) / 0.92), D = F / 2 / Math.tan((17 / 2) * Math.PI / 180), cx = (bb.max.x + bb.min.x) / 2, cy = (bb.max.y + bb.min.y) / 2, p = 17 * Math.PI / 180;
   cam.aspect = 1; cam.position.set(cx, cy + Math.sin(p) * D, Math.cos(p) * D); cam.lookAt(cx, cy, 0); cam.near = D * 0.2; cam.far = D * 4; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); eng.renderShadow(scene, new THREE.Vector3(cx, cy, 0), F * 0.8, undefined, 0.05); eng.renderHeight(scene, 0, 0, F * 1.6, 0.75); eng.render(scene, cam, { alpha: true, exposure: 0.94 }); return out(w, h, W, H).toDataURL('image/webp', q);
 };
-window.LIST = SPECIES.map((s) => s.id); window.DECO = Object.keys(DEF); window.CANL = Object.keys(CANS).map((k) => 'can-' + k); window.done = true;
+// 花園的客人：turn 轉多少、wave 揮手、shut 瞇眼笑
+window.guest = (id, W = 360, H = 440, q = 0.86, o = {}) => {
+  const p = new Puppet(id), g = p.g, w = W * SS, h = H * SS; g.rotation.y = o.turn ?? 0.3; p.head.rotation.set(0.02, (o.turn ?? 0.3) * -0.45, o.tilt ?? 0.05); if (o.wave) p.wave(1, 0.6); p.smile(o.shut); g.updateMatrixWorld(true); eng.setSize(w, h, 1); scene.clear(); scene.add(g); const bb = new THREE.Box3().setFromObject(g, true), F = Math.max(bb.max.y / 0.93, ((bb.max.x - bb.min.x) / 0.94) * (H / W)), D = F / 2 / Math.tan((17 / 2) * Math.PI / 180), cx = (bb.max.x + bb.min.x) / 2, pt = 9 * Math.PI / 180;
+  cam.aspect = W / H; cam.position.set(cx, F * 0.48 + Math.sin(pt) * D, Math.cos(pt) * D); cam.lookAt(cx, F * 0.48, 0); cam.near = D * 0.2; cam.far = D * 4; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); eng.renderShadow(scene, new THREE.Vector3(cx, F * 0.4, 0), F * 0.8, undefined, 0.05); eng.renderHeight(scene, cx, 0, F * 1.6, 0.75); eng.render(scene, cam, { alpha: true, exposure: 0.98 }); window.GTRI = p.tris; return out(w, h, W, H).toDataURL('image/webp', q);
+};
+window.GUESTS = Object.keys(CAST);
+window.TRI = (id) => [1, 2, 3, 4].map((s) => buildPlant(id, s, "a", 1).index.count / 3).join("/"); window.LIST = SPECIES.map((s) => s.id); window.DECO = Object.keys(DEF); window.CANL = Object.keys(CANS).map((k) => 'can-' + k); window.done = true;

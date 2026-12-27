@@ -96,7 +96,7 @@ export class Sound {
       case 'paper': this._shh(t, 0.24, 0.5, 1500, 4200, 0.7); break;
       case 'water': for (let i = 0; i < 16; i++) { const s = t + 0.55 + i * 0.075 + rand(0, 0.05), f = rand(500, 1300), o = this._osc('sine', f, s, 0.09, 0.12, F); o.frequency.exponentialRampToValueAtTime(f * 1.8, s + 0.06); } this._shh(t + 0.5, 1.35, 0.42, 2200, 1500, 0.6); break;
       case 'no': this._shh(t, 0.07, 1.1, 330, 240, 2.2); this._shh(t + 0.13, 0.09, 1, 270, 190, 2.2); break;
-      case 'coin': case 'grow': case 'bloom': case 'found': case 'pod': case 'daily': this._ring(name); break;
+      case 'coin': case 'grow': case 'bloom': case 'found': case 'pod': case 'daily': case 'fall': case 'figure': case 'wish': this._ring(name); break;
       case 'plant': this._shh(t, 0.2, 0.5, 420, 200, 0.7, 'lowpass'); this._shh(t + 0.12, 0.16, 0.3, 700, 300, 0.7); this._ring('plant', 1, 0.05); break;
       case 'lift': this._shh(t, 0.16, 0.42, 900, 2300, 0.7); this._osc('sine', 520, t + 0.02, 0.1, 0.05, F).frequency.exponentialRampToValueAtTime(760, t + 0.1); break;
       case 'cut': this._shh(t, 0.05, 1.1, 3600, 5200, 2.5); this._shh(t + 0.09, 0.05, 1.3, 4200, 2600, 2.5); break;
@@ -108,6 +108,7 @@ export class Sound {
       case 'splash': for (let i = 0; i < 7; i++) this._plip(t + i * 0.05, 4); this._shh(t, 0.45, 0.5, 1800, 900, 0.7); break;
       case 'click': this._osc('square', 1300, t, 0.025, 0.035, F, 0.002); this._osc('sine', 640, t + 0.02, 0.07, 0.1, F); break;
       case 'mist': this._shh(t, 0.8, 0.42, 3200, 6200, 0.5); break;
+      default: if (name.startsWith('link')) this._ring(name);
     }
   }
 }
