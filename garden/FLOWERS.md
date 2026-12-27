@@ -146,6 +146,103 @@
 | 99 | <img src="img/s/constellation.webp" width="300" alt="星座花的五個階段"> | **星座花**<br>Constellation Allium<br><i>Allium sidereum</i> | 晴朗的夜裡，在黃銅望遠鏡旁照料盛開的大花蔥<br><small>圖鑑裡的謎語：晴朗的夜裡，圓圓的紫色花球透過黃銅鏡筒，第一次看清楚了自己的樣子。</small> | 照料後約 5 小時 | 抬頭的時候，我們看著同一片天空 |
 | 100 | <img src="img/s/forgetmenot.webp" width="300" alt="勿忘我的五個階段"> | **勿忘我**<br>Forget-me-not<br><i>Myosotis epistola</i> | 離開花園兩天半以上再回來<br><small>圖鑑裡的謎語：有一封信，只寄給很久沒回家的人。別擔心，花園不會生氣，它只是想你了。</small> | 收到種子後 8 小時 | 你不在的時候，花園替你記得 |
 
+## 第七輯　客人的伴手禮（12 種）
+
+來作客的小動物會帶來家鄉的種子。打招呼、送牠喜歡的花，集滿四顆心就會收到。
+
+| 編號 | 五階段 | 名稱 | 誰送的 | 需要時間 | 花語 |
+|---|---|---|---|---|---|
+| 101 | <img src="img/s/bunnyear.webp" width="300" alt="兔耳花的五個階段"> | **兔耳花**<br>Bunny Ears<br><i>Lagurus auritus</i> | 兔子小姐的伴手禮 | 7 小時 | 我一直都在聽 |
+| 102 | <img src="img/s/strawberry.webp" width="300" alt="草莓蛋糕花的五個階段"> | **草莓蛋糕花**<br>Strawberry Shortcake<br><i>Fragaria florida</i> | 刺蝟太太的伴手禮 | 7 小時 | 把最甜的一口留給你 |
+| 103 | <img src="img/s/acornbell.webp" width="300" alt="橡果鈴的五個階段"> | **橡果鈴**<br>Acorn Bell<br><i>Quercus campanula</i> | 松鼠先生的伴手禮 | 8 小時 | 秋天有把你記著 |
+| 104 | <img src="img/s/foxtail.webp" width="300" alt="狐尾百合的五個階段"> | **狐尾百合**<br>Fox Tail<br><i>Eremurus vulpinus</i> | 狐狸郵差的伴手禮 | 8 小時 | 繞一點遠路來見你 |
+| 105 | <img src="img/s/rainboots.webp" width="300" alt="雨靴花的五個階段"> | **雨靴花**<br>Puddle Boots<br><i>Caligula pluvialis</i> | 鴨鴨弟弟的伴手禮 | 7 小時 | 下雨也要一起玩 |
+| 106 | <img src="img/s/quill.webp" width="300" alt="羽毛筆花的五個階段"> | **羽毛筆花**<br>Quill Flower<br><i>Penna scriptoris</i> | 貓頭鷹博士的伴手禮 | 9 小時 | 把想說的慢慢寫下來 |
+| 107 | <img src="img/s/antlerplum.webp" width="300" alt="鹿角梅的五個階段"> | **鹿角梅**<br>Antler Plum<br><i>Prunus cervina</i> | 小鹿妹妹的伴手禮 | 9 小時 | 安靜的陪伴，也很大聲 |
+| 108 | <img src="img/s/cotton.webp" width="300" alt="雲絮棉花的五個階段"> | **雲絮棉花**<br>Cloud Cotton<br><i>Gossypium nubilum</i> | 綿羊奶奶的伴手禮 | 8 小時 | 累了就靠過來 |
+| 109 | <img src="img/s/icecream.webp" width="300" alt="冰淇淋花的五個階段"> | **冰淇淋花**<br>Gelato Bloom<br><i>Gelatus floridus</i> | 企鵝旅人的伴手禮 | 7 小時 | 今天也辛苦了，吃點甜的 |
+| 110 | <img src="img/s/icingcookie.webp" width="300" alt="糖霜餅乾花的五個階段"> | **糖霜餅乾花**<br>Icing Cookie<br><i>Crustulum glaciatum</i> | 小熊烘焙師的伴手禮 | 7 小時 | 一口一口，慢慢變好 |
+| 111 | <img src="img/s/buttonlace.webp" width="300" alt="鈕扣花的五個階段"> | **鈕扣花**<br>Button Blossom<br><i>Fibula textoria</i> | 裁縫小老鼠的伴手禮 | 8 小時 | 破掉的地方，補起來更好看 |
+| 112 | <img src="img/s/nest.webp" width="300" alt="鳥巢花的五個階段"> | **鳥巢花**<br>Nesting Lace<br><i>Nidus floridus</i> | 知更鳥太太的伴手禮 | 9 小時 | 飛累了就回來 |
+
+## 第八輯　星星的種子（10 種）
+
+抬頭看看星空，把星星連成星座，就會收到星星寄來的種子。
+
+| 編號 | 五階段 | 名稱 | 誰寄來的 | 需要時間 | 花語 |
+|---|---|---|---|---|---|
+| 113 | <img src="img/s/compassrose.webp" width="300" alt="羅盤花的五個階段"> | **羅盤花**<br>Compass Rose<br><i>Rosa ventorum</i> | 把小熊座連起來 | 10 小時 | 迷路的時候，抬頭就好 |
+| 114 | <img src="img/s/lyre.webp" width="300" alt="豎琴花的五個階段"> | **豎琴花**<br>Lyre Blossom<br><i>Lyra florida</i> | 把天琴座連起來 | 10 小時 | 風經過的時候，請慢一點 |
+| 115 | <img src="img/s/unicorn.webp" width="300" alt="獨角獸花的五個階段"> | **獨角獸花**<br>Unicorn Dream<br><i>Monoceros somnians</i> | 把麒麟座連起來 | 11 小時 | 相信的事，就會慢慢成真 |
+| 116 | <img src="img/s/whale.webp" width="300" alt="鯨魚花的五個階段"> | **鯨魚花**<br>Whale Song<br><i>Cetus cantans</i> | 把鯨魚座連起來 | 11 小時 | 遠遠的地方，也有人聽見你 |
+| 117 | <img src="img/s/kite.webp" width="300" alt="風箏花的五個階段"> | **風箏花**<br>Kite Flower<br><i>Milvus ventosus</i> | 把牧夫座連起來 | 9 小時 | 線在你手上，放心飛 |
+| 118 | <img src="img/s/teapot.webp" width="300" alt="茶壺花的五個階段"> | **茶壺花**<br>Teapot Bloom<br><i>Sagittaria theina</i> | 把人馬座連起來 | 10 小時 | 坐一下，喝杯熱的再走 |
+| 119 | <img src="img/s/lionmane.webp" width="300" alt="獅子菊的五個階段"> | **獅子菊**<br>Lionheart Mum<br><i>Leo chrysanthus</i> | 把獅子座連起來 | 9 小時 | 勇敢可以很小聲 |
+| 120 | <img src="img/s/pleiades.webp" width="300" alt="七姊妹花的五個階段"> | **七姊妹花**<br>Seven Sisters<br><i>Pleias septem</i> | 把昴宿星團連起來 | 11 小時 | 一個人發光，不如一起 |
+| 121 | <img src="img/s/pegasus.webp" width="300" alt="飛馬羽花的五個階段"> | **飛馬羽花**<br>Pegasus Wing<br><i>Pegasus alatus</i> | 把飛馬座連起來 | 11 小時 | 你比自己想的還會飛 |
+| 122 | <img src="img/s/spica.webp" width="300" alt="金麥穗花的五個階段"> | **金麥穗花**<br>Golden Spica<br><i>Spica virginis</i> | 把室女座連起來 | 10 小時 | 慢慢來，都會成熟的 |
+
+## 第九輯　夢境混種（18 種）
+
+拿客人和星星帶來的花再配種、再放進花房，會開出只在夢裡見過的花。
+
+| 編號 | 五階段 | 名稱 | 怎麼遇見它 | 需要時間 | 花語 |
+|---|---|---|---|---|---|
+| 123 | <img src="img/s/moonosmanthus.webp" width="300" alt="月兔桂花的五個階段"> | **月兔桂花**<br>Moon Osmanthus<br><i>Osmanthus lunaris</i> | 戶外花圃：月牙花 ＋ 兔耳花 | 11 小時 | 抬頭的時候，我也在看 |
+| 124 | <img src="img/s/birthdaycake.webp" width="300" alt="生日蛋糕花的五個階段"> | **生日蛋糕花**<br>Birthday Cake<br><i>Placenta natalis</i> | 戶外花圃：草莓蛋糕花 ＋ 糖霜餅乾花 | 9 小時 | 你來到這世界，真好 |
+| 125 | <img src="img/s/ferriswheel.webp" width="300" alt="摩天輪花的五個階段"> | **摩天輪花**<br>Ferris Bloom<br><i>Rota volubilis</i> | 戶外花圃：羅盤花 ＋ 熱氣球花 | 11 小時 | 到最高的地方，慢一點 |
+| 126 | <img src="img/s/peacock.webp" width="300" alt="孔雀羽花的五個階段"> | **孔雀羽花**<br>Peacock Fan<br><i>Pavo floridus</i> | 戶外花圃：羽毛筆花 ＋ 天堂鳥 | 10 小時 | 把最好看的一面，慢慢打開 |
+| 127 | <img src="img/s/pumpkincoach.webp" width="300" alt="南瓜馬車花的五個階段"> | **南瓜馬車花**<br>Midnight Coach<br><i>Cucurbita cinderella</i> | 戶外花圃：橡果鈴 ＋ 皇冠雛菊 | 10 小時 | 晚一點回家也沒關係 |
+| 128 | <img src="img/s/lacefan.webp" width="300" alt="蕾絲摺扇花的五個階段"> | **蕾絲摺扇花**<br>Lace Fan<br><i>Flabellum textile</i> | 戶外花圃：鈕扣花 ＋ 蕾絲罌粟 | 9 小時 | 害羞的話，就躲在後面笑 |
+| 129 | <img src="img/s/clocherose.webp" width="300" alt="玻璃罩玫瑰的五個階段"> | **玻璃罩玫瑰**<br>Rose Under Glass<br><i>Rosa sub vitro</i> | 戶外花圃：書頁玫瑰 ＋ 玻璃百合 | 12 小時 | 有些人，值得好好收著 |
+| 130 | <img src="img/s/starrysun.webp" width="300" alt="星夜向日葵的五個階段"> | **星夜向日葵**<br>Starry Sunflower<br><i>Helianthus nocturnus</i> | 戶外花圃：金麥穗花 ＋ 向日葵 | 11 小時 | 晚上也有太陽，在你心裡 |
+| 131 | <img src="img/s/firework.webp" width="300" alt="煙火花的五個階段"> | **煙火花**<br>Firework Allium<br><i>Pyrotechnia stellata</i> | 戶外花圃：七姊妹花 ＋ 海冬青 | 10 小時 | 亮過一次，就不算白來 |
+| 132 | <img src="img/s/dreamcatcher.webp" width="300" alt="捕夢網花的五個階段"> | **捕夢網花**<br>Dreamcatcher<br><i>Rete somniorum</i> | 戶外花圃：飛馬羽花 ＋ 雲絮棉花 | 11 小時 | 壞的夢留給我，好的都給你 |
+| 133 | <img src="img/s/stainedglass.webp" width="300" alt="彩繪玻璃花的五個階段"> | **彩繪玻璃花**<br>Stained Glass<br><i>Vitrum pictum</i> | 玻璃花房：羅盤花 ＋ 自然日光 ＋ 舒適 22°C ＋ 乾燥模式 | 調對後約 11 小時 | 光要經過你，才有顏色 |
+| 134 | <img src="img/s/pearlshell.webp" width="300" alt="珍珠貝花的五個階段"> | **珍珠貝花**<br>Pearl Shell<br><i>Margarita marina</i> | 玻璃花房：鯨魚花 ＋ 自然日光 ＋ 舒適 22°C ＋ 濃霧模式 | 調對後約 12 小時 | 痛過的地方，後來會發亮 |
+| 135 | <img src="img/s/coral.webp" width="300" alt="珊瑚花的五個階段"> | **珊瑚花**<br>Coral Garden<br><i>Corallium dianthus</i> | 玻璃花房：康乃馨 ＋ 暖陽琥珀燈 ＋ 暖濕 28°C ＋ 濃霧模式 | 調對後約 12 小時 | 一個人慢慢長，也會變成森林 |
+| 136 | <img src="img/s/amethyst.webp" width="300" alt="紫水晶花的五個階段"> | **紫水晶花**<br>Amethyst Geode<br><i>Crystallus violaceus</i> | 玻璃花房：雪晶花 ＋ 紫藍星光燈 ＋ 涼爽 15°C ＋ 乾燥模式 | 調對後約 12 小時 | 安靜的時候，最清楚 |
+| 137 | <img src="img/s/saturn.webp" width="300" alt="土星花的五個階段"> | **土星花**<br>Saturn Bloom<br><i>Saturnus annulatus</i> | 玻璃花房：星座花 ＋ 紫藍星光燈 ＋ 涼爽 15°C ＋ 濕潤微霧 | 調對後約 12 小時 | 你有自己的軌道，不用趕 |
+| 138 | <img src="img/s/galaxyswirl.webp" width="300" alt="銀河渦花的五個階段"> | **銀河渦花**<br>Galaxy Swirl<br><i>Galaxia vorticosa</i> | 玻璃花房：星河玫瑰 ＋ 紫藍星光燈 ＋ 暖濕 28°C ＋ 濃霧模式 | 調對後約 12 小時 | 從很遠的地方，慢慢轉向你 |
+| 139 | <img src="img/s/xmastree.webp" width="300" alt="雪國聖誕樹花的五個階段"> | **雪國聖誕樹花**<br>Snowy Yuletide<br><i>Abies festiva</i> | 玻璃花房：聖誕紅 ＋ 紫藍星光燈 ＋ 涼爽 15°C ＋ 濃霧模式 | 調對後約 12 小時 | 今年也謝謝你 |
+| 140 | <img src="img/s/fourseasons.webp" width="300" alt="四季花的五個階段"> | **四季花**<br>Four Seasons<br><i>Quattuor temporum</i> | 圖鑑收集滿 120 種花 | 14 小時 | 春夏秋冬，都想和你一起過 |
+
+## 花園客人
+
+花圃裡有花盛開時，小動物會來作客，最多同時兩位，一次待 2～3.5 小時。打招呼一顆心，送一朵牠喜歡的花再一顆心，每 4 顆心會收到一顆種子。下雨、下雪時大多不出門。
+
+| 客人 | 名字 | 什麼時候會來 | 喜歡的花 | 伴手禮 |
+|---|---|---|---|---|
+| <img src="img/g/rabbit.webp" width="84" alt="兔子小姐"> | **兔子小姐**<br>每天提著籃子繞花園走一圈。耳朵一高一低的時候，表示牠正在認真聽你說話。 | 清晨、白天 | 雛菊、鈴蘭、波斯菊、四葉幸運草、蒲公英、銀蓮花 | 兔耳花 |
+| <img src="img/g/hedgehog.webp" width="84" alt="刺蝟太太"> | **刺蝟太太**<br>傍晚才出門，手上總是端著剛做好的草莓蛋糕。看起來刺刺的，其實最怕別人沒吃飽。 | 黃昏、夜晚 | 金盞花、虞美人、洋牡丹、山茶花、康乃馨、仙客來 | 草莓蛋糕花 |
+| <img src="img/g/squirrel.webp" width="84" alt="松鼠先生"> | **松鼠先生**<br>戴著橡果帽，記性不太好，卻記得每一個對牠好的人。 | 白天 | 金盞花、波斯菊、花格貝母、大理花、向日葵、菊花 | 橡果鈴 |
+| <img src="img/g/fox.webp" width="84" alt="狐狸郵差"> | **狐狸郵差**<br>負責送整座森林的信。送完最後一封，會繞遠路來看花，假裝是順路。 | 黃昏，或擺了花信信箱 | 百合、虞美人、鬱金香、金魚草、孤挺花、嘉蘭 | 狐尾百合 |
+| <img src="img/g/duck.webp" width="84" alt="鴨鴨弟弟"> | **鴨鴨弟弟**<br>下雨天的代表。穿著雨衣和雨靴，把每一個水窪都踩過一遍才肯回家。 | 細雨，或擺了錦鯉池塘 | 水仙、矢車菊、繡球花、鳶尾花、睡蓮、海芋 | 雨靴花 |
+| <img src="img/g/owl.webp" width="84" alt="貓頭鷹博士"> | **貓頭鷹博士**<br>夜裡才來，抱著一本厚厚的書。研究題目是「花在晚上為什麼比較安靜」，已經寫了七年。 | 夜晚 | 薰衣草、風信子、大花蔥、月見草、曇花、葡萄風信子 | 羽毛筆花 |
+| <img src="img/g/fawn.webp" width="84" alt="小鹿妹妹"> | **小鹿妹妹**<br>天剛亮的時候才會出現，走路一點聲音也沒有。角上的梅花，是今年第一次開。 | 清晨，或薄霧 | 鈴蘭、香豌豆、雪花蓮、毛地黃、櫻花、木蘭 | 鹿角梅 |
+| <img src="img/g/sheep.webp" width="84" alt="綿羊奶奶"> | **綿羊奶奶**<br>走到哪裡織到哪裡，圍巾已經比花園的步道還長。誰看起來冷，就往誰的身上披。 | 黃昏，或多雲 | 薰衣草、繡球花、滿天星、松蟲草、小蒼蘭、梔子花 | 雲絮棉花 |
+| <img src="img/g/penguin.webp" width="84" alt="企鵝旅人"> | **企鵝旅人**<br>從很南很南的地方走來，背包裡只有一張地圖。說要去看雪，可是牠的家鄉就是雪。 | 飄雪，或擺了雪花水晶球 | 三色堇、雛菊、喜馬拉雅藍罌粟、雪花蓮、聖誕玫瑰、聖誕紅 | 冰淇淋花 |
+| <img src="img/g/bear.webp" width="84" alt="小熊烘焙師"> | **小熊烘焙師**<br>廚師帽比頭還高。每天出爐的第一盤都拿來送人，所以店裡永遠說「賣完了」。 | 白天，或擺了下午茶桌 | 庭園玫瑰、波斯菊、芍藥、蜀葵、魯冰花、蜂蜜向日葵 | 糖霜餅乾花 |
+| <img src="img/g/mouse.webp" width="84" alt="裁縫小老鼠"> | **裁縫小老鼠**<br>戴著頂針當帽子，手上的針比自己還高。專門修補別人捨不得丟的東西。 | 白天、黃昏 | 三色堇、矢車菊、香豌豆、耬斗菜、鐵線蓮、黑種草 | 鈕扣花 |
+| <img src="img/g/robin.webp" width="84" alt="知更鳥太太"> | **知更鳥太太**<br>戴著草帽，抱著整個家出門。三顆蛋每天都要聽歌，唱錯了還會滾來滾去抗議。 | 清晨，或白天（晴朗或彩虹時） | 風信子、水仙、藍鈴花、風鈴草、飛燕草、勿忘我 | 鳥巢花 |
+
+## 星座
+
+一開始看得到兩個。連好一個之後，大約五小時雲會再散開一片。
+
+| 星座 | 圖案的故事 | 星星 | 種子 |
+|---|---|---|---|
+| **小熊座**<br><i>Ursa Minor</i> | 線的盡頭就是北極星。別的星星整夜繞著它轉，它只負責待在原地，讓大家找得到方向。 | 7 顆 | 羅盤花 |
+| **牧夫座**<br><i>Boötes</i> | 橘色的那顆是大角星，春天的夜裡數它最亮。古時候的人看見一位牧人，我們看見一只風箏。 | 8 顆 | 風箏花 |
+| **天琴座**<br><i>Lyra</i> | 最亮的那顆是織女星。傳說這把琴一響，連河水和石頭都會停下來聽。 | 6 顆 | 豎琴花 |
+| **人馬座**<br><i>Sagittarius</i> | 人馬座裡藏著一只茶壺，銀河就從壺嘴飄出來，像熱騰騰的蒸氣。順著那個方向看過去，是銀河的中心。 | 8 顆 | 茶壺花 |
+| **獅子座**<br><i>Leo</i> | 左右相反的問號是牠的鬃毛，最亮的那顆叫軒轅十四。春天一到，牠就翻過屋頂來打盹。 | 9 顆 | 獅子菊 |
+| **昴宿星團**<br><i>Pleiades</i> | 她們住在金牛座的背上。眼睛好的人可以數到六、七顆，其實那裡有一千多顆，都還很年輕。 | 7 顆 | 七姊妹花 |
+| **鯨魚座**<br><i>Cetus</i> | 牠身上有一顆會呼吸的星星，叫芻藁增二，大約每十一個月亮一次，再慢慢暗下去，像在換氣。 | 12 顆 | 鯨魚花 |
+| **飛馬座**<br><i>Pegasus</i> | 四顆星星圍成大大的四方形，是牠的身體。其中一顆是向仙女座借的，牠每晚都記得還。 | 11 顆 | 飛馬羽花 |
+| **麒麟座**<br><i>Monoceros</i> | 這個星座的原名就是「獨角獸」。牠的星星都很暗，要等你的眼睛習慣了黑夜，才肯走出來。 | 9 顆 | 獨角獸花 |
+| **室女座**<br><i>Virgo</i> | 她手上最亮的那顆叫角宿一，名字的意思就是麥穗。農人看見她升起來，就知道該下田了。 | 12 顆 | 金麥穗花 |
+
 ## 造景的效果
 
 花圃後方的草地一共能擺 16 件造景，位置隨你喜歡，效果給離它最近的那座花圃。同一座花圃的生長加成最多 60%。
