@@ -53,7 +53,7 @@ export class UI {
     }
   }
 
-  sound(on) { this.$.snd.innerHTML = on ? ICON.sound : ICON.mute; this.$.snd.title = on ? '聲音開著' : '聲音關著'; this.drawSet(); if (on) this.toast('sound', '打開聲音了，音量可以在設定裡調整'); }
+  sound(on) { this.$.snd.innerHTML = on ? ICON.sound : ICON.mute; this.$.snd.title = on ? '聲音開著' : '聲音關著'; this.drawSet(); if (on) this.toast('sound', '打開聲音了，設定裡可以調音量、換曲子'); }
   canPip() { this.pipOk = true; this.$.pip.classList.remove('hide'); }
 
   // ---- 常駐資訊 ----
@@ -194,11 +194,11 @@ export class UI {
       ${c.win ? `<div class="line"><span>視窗置頂<small>花園會一直浮在其他視窗上面</small></span>${sw('pin', c.pin, '視窗置頂')}</div>` : c.install ? `<div class="line"><span>桌面程式<small>有自己的視窗，可以浮在其他視窗上面</small></span>${btn('getapp', '', got ? '打開' : '安裝')}</div>` : ''}<div class="line"><span>試玩花園<small>時間快 240 倍，存檔和正式花園分開</small></span>${btn('demo', '', this.app.demo ? '回到我的花園' : '去看看')}</div><div class="acts" style="margin-top:12px">${btn('help', 'help', '小手冊')}${this.pipOk && !c.install ? btn('pip', 'pip', c.win ? (c.small ? '放大' : '縮到角落') : '桌面小窗') : ''}${btn('export', '', '備份存檔')}${btn('reset', '', '重新開始', 'quiet')}</div><p class="hint" style="margin-top:10px">${c.ready ? '進度會同步到你的 Claude 帳號，換裝置也接得上。' : this.app.noStore ? '這個視窗不能自動存檔，離開前記得先備份。' : '進度存在這個瀏覽器裡。換裝置或清除瀏覽資料前，記得先備份。'}</p><p class="hint credit"><button class="lk" data-a="songs">配樂的曲目、演奏者與授權</button><br>豎琴和鐵琴的提示音取自 VSCO 2 Community Edition（CC0）。字型是 jf open 粉圓（Huninn，OFL 1.1）。</p>${c.here ? '<claude-share></claude-share>' : ''}`);
   }
   // ---- 曲目 ----
-  _song(s) { return `${s.of}：${s.name}`; }
+  _song(s) { return `<span class="nb">${s.of}：</span>${s.name.split(' ').map((t) => `<span class="nb">${t}</span>`).join(' ')}`; } // 一個詞一個詞換行
   openSongs() { this._pop('songs', '曲目', '曲目'); this.drawSongs(); }
   drawSongs() {
     if (this.panel !== 'songs') return; const d = this.app.snd, m = (n) => `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, '0')}`;
-    this._fill(`<ul class="songs">${SONGS.map((s, i) => `<li class="${d.on && d.n === i ? 'on' : ''}"><button data-a="song" data-v="${i}" aria-pressed="${d.on && d.n === i}">${ICON.note}<span><b>${this._song(s)}</b><small>${s.by.map((t) => `<span>${t}</span>`).join('、')}</small></span><i>${m(s.sec)}</i></button><small><a href="${s.page}" target="_blank" rel="noopener">錄音來源</a>　<a href="${LICENSE[s.lic]}" target="_blank" rel="noopener">${s.lic}</a></small></li>`).join('')}</ul><p class="hint">點一首就會換過去播放。錄音只修剪了頭尾並調整音量，沒有改動演奏內容。</p><div class="acts">${btn('set-back', '', '回設定', 'quiet')}</div>`);
+    this._fill(`<ul class="songs">${SONGS.map((s, i) => `<li class="${d.on && d.n === i ? 'on' : ''}"><button data-a="song" data-v="${i}" aria-pressed="${d.on && d.n === i}">${ICON.note}<span><b>${this._song(s)}</b><small>${s.by.map((t) => `<span>${t}</span>`).join('')}</small></span></button><small>${m(s.sec)}　<a href="${s.page}" target="_blank" rel="noopener">錄音來源</a>　<a href="${LICENSE[s.lic]}" target="_blank" rel="noopener">${s.lic}</a></small></li>`).join('')}</ul><p class="hint">點一首就會換過去播放。錄音只修剪了頭尾、調整音量和低音，沒有改動演奏內容。</p><div class="acts">${btn('set-back', '', '回設定', 'quiet')}</div>`);
   }
   openSave() { this._pop('save', '備份存檔', '備份存檔'); this._fill(`<p>複製下面這串文字收好。要還原時，把它貼回來再按「還原」。</p><textarea spellcheck="false" aria-label="存檔文字"></textarea><div class="acts">${btn('copy', '', '複製', 'main')}${btn('import', '', '還原')}${btn('set-back', '', '回設定', 'quiet')}</div>`); this.pn.querySelector('textarea').value = this.app.exportSave(); }
   async doCopy() { const t = this.pn.querySelector('textarea'); t.select(); try { await navigator.clipboard.writeText(t.value); this.toast('heart', '複製好了，找個地方收著吧'); } catch { this.toast('help', '文字已經選好，按 Ctrl+C 複製'); } }

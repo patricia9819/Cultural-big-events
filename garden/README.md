@@ -91,15 +91,19 @@ npm run guide   # 重新產生 FLOWERS.md
 
 ### 配樂
 
-配樂都是真人演奏的錄音，取自[維基共享資源](https://commons.wikimedia.org/)。`music/` 裡的 mp3 只修剪了頭尾並調整音量，沒有改動演奏內容，授權和原本的錄音相同。
+配樂都是真人演奏的錄音，取自[維基共享資源](https://commons.wikimedia.org/)。`music/` 裡的 mp3 只修剪了頭尾、調整音量和低音，沒有改動演奏內容，授權和原本的錄音相同。
 
 <!-- 曲目開始 -->
 
 | 曲目 | 演奏 | 檔案 | 錄音來源與授權 |
 |---|---|---|---|
-| 韋瓦第：四季〈春〉第一樂章 | 小提琴 John Harrison、Wichita State University Chamber Players、指揮 Robert Turizziani | `music/viv11.mp3` | [錄音來源](https://commons.wikimedia.org/wiki/File:Vivaldi_-_Four_Seasons_1_Spring_mvt_1_Allegro_-_John_Harrison_violin.oga)・[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hant) |
+| 韋瓦第：四季〈春〉 第一樂章 | 小提琴 John Harrison、Wichita State University Chamber Players、指揮 Robert Turizziani | `music/viv11.mp3` | [錄音來源](https://commons.wikimedia.org/wiki/File:Vivaldi_-_Four_Seasons_1_Spring_mvt_1_Allegro_-_John_Harrison_violin.oga)・[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hant) |
 | 徹爾尼：協奏二重奏 輪旋曲 | 長笛 Alex Murray、鋼琴 Martha Goldstein | `music/czerny.mp3` | [錄音來源](https://commons.wikimedia.org/wiki/File:Carl_Czerny_-_Duo_Concertante_-_4._Rondo_-_Allegretto.ogg)・[CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/deed.zh-hant) |
 | 德弗札克：幽默曲 | 中提琴 Elias Goldstein、鋼琴 Monica Pavel | `music/dvhum.mp3` | [錄音來源](https://commons.wikimedia.org/wiki/File:Dvo%C5%99%C3%A1k_-_Humoresque_Op._101_No._7.ogg)・[CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/deed.zh-hant) |
+| 韋瓦第：四季〈春〉 第三樂章 | 小提琴 John Harrison、Wichita State University Chamber Players、指揮 Robert Turizziani | `music/viv13.mp3` | [錄音來源](https://commons.wikimedia.org/wiki/File:Vivaldi_-_Four_Seasons_1_Spring_mvt_3_Allegro_-_John_Harrison_violin.oga)・[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hant) |
+| 莫札特：弦樂小夜曲 第一樂章 | Advent Chamber Orchestra | `music/nacht1.mp3` | [錄音來源](https://commons.wikimedia.org/wiki/File:Mozart_-_Eine_kleine_Nachtmusik_-_1._Allegro.ogg)・[CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/deed.zh-hant) |
+| 莫札特：長笛與豎琴協奏曲 第三樂章 | 長笛 Alexander Murray、豎琴 Ann Yeung、Sinfonia da Camera、指揮 Ian Hobson | `music/fharp3.mp3` | [錄音來源](https://commons.wikimedia.org/wiki/File:Mozart_-_Concerto_for_Flute_and_Harp_-_3._Rondeau_Allegro.ogg)・[CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/deed.zh-hant) |
+| 韋瓦第：四季〈秋〉 第三樂章 | 小提琴 John Harrison、Wichita State University Chamber Players、指揮 Robert Turizziani | `music/viv33.mp3` | [錄音來源](https://commons.wikimedia.org/wiki/File:Vivaldi_-_Four_Seasons_3_Autumn_mvt_3_Allegro_-_John_Harrison_violin.oga)・[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hant) |
 | 徹爾尼：協奏二重奏 詼諧曲 | 長笛 Alex Murray、鋼琴 Martha Goldstein | `music/czerny2.mp3` | [錄音來源](https://commons.wikimedia.org/wiki/File:Carl_Czerny_-_Duo_Concertante_-_2._Scherzo_-_Allegro_Molto.ogg)・[CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/deed.zh-hant) |
 
 <!-- 曲目結束 -->

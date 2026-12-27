@@ -34,7 +34,7 @@ const ORDER = ['low', 'mid', 'high'];
 class App {
   constructor(root) {
     this.root = root; this.cv = root.querySelector('canvas'); this.win = window; this.mode = null; this.fresh = new Set(); this.news = 0; this.keys = false;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.opt = { quality: 'auto', calm, badge: true, music: 0.6, amb: 0.6, tier: 'high', ...(store.get(KEY_OPT) || {}) }; this.snd = new Sound({ music: this.opt.music, amb: this.opt.amb }, this.opt.song); this.snd.onremote = () => this.toggleSound(); this.snd.onsong = (n) => { this.opt.song = n + 1; this._saveOpt(); this.ui.drawSet(); this.ui.drawSongs(); }; // 下次來花園，從下一首開始
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.opt = { quality: 'auto', calm, badge: true, music: 0.6, amb: 0.6, tier: 'high', ...(store.get(KEY_OPT) || {}) }; this.snd = new Sound({ music: this.opt.music, amb: this.opt.amb }, this.opt.track); this.snd.onremote = () => this.toggleSound(); this.snd.onsong = (n) => { this.opt.track = n + 1; this._saveOpt(); this.ui.drawSet(); this.ui.drawSongs(); }; // 下次來花園，從下一首開始
     this.tick = this.tick.bind(this); this.lastInput = performance.now(); this.beat = 0; this.still = false; this.soilK = new Float32Array(CELLS.length).fill(-1); this.dewAt = new Float32Array(CELLS.length).fill(-99); this.claude = new Claude(this); this.hand = new Hand(this);
   }
   get level() { return this.world.rig.tr ? this.world.rig.tr.b : this.world.rig.level; }

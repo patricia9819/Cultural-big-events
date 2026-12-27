@@ -1,5 +1,5 @@
 # 把一首錄音整理成遊戲配樂：修掉頭尾的空白、把過大和過小的段落慢慢拉近、統一響度，再存成 mp3。不改動演奏內容，也不做降噪。
-# 用法：python master.py 錄音檔 輸出.mp3 [--from 秒] [--to 秒] [--fade 秒] [--q 4]
+# 用法：python master.py 錄音檔 輸出.mp3 [--from 秒] [--to 秒] [--fade 秒] [--low 低音增減幾分貝] [--q 4]
 import sys, argparse, subprocess, numpy as np
 from scipy.signal import sosfilt
 from scipy.ndimage import minimum_filter1d, uniform_filter1d
@@ -26,4 +26,4 @@ def make(src,a=None,b=None,fade=1.5,ratio=.5,eq=()):
     x=x[int(A*SR):int(B*SR)]; before=span(loud(x)); x=ride(x,ratio); x*=db(AIM-total(loud(x))); x,cut,much=limit(x); x*=db(min(1.0,AIM-total(loud(x)))) if much<2 else 1; n=int(.05*SR); x[:n]*=np.linspace(0,1,n)[:,None]; n=int(fade*SR); x[-n:]*=(np.cos(np.linspace(0,np.pi/2,n))**1.5)[:,None]; L=loud(x); return x,dict(start=round(A,2),end=round(B,2),sec=round(len(x)/SR,1),lufs=round(total(L),1),span0=round(before,1),span=round(span(L),1),peak=round(20*np.log10(np.abs(x).max()),1),limit=round(cut,1),limited=round(much,2))
 def save(x,out,q): subprocess.run(['ffmpeg','-v','error','-y','-f','f32le','-ac','2','-ar',str(SR),'-i','-','-codec:a','libmp3lame','-q:a',str(q),'-map_metadata','-1','-id3v2_version','0',out],input=x.astype(np.float32).tobytes(),check=True)
 if __name__=='__main__':
-    P=argparse.ArgumentParser(); P.add_argument('src'); P.add_argument('out'); P.add_argument('--from',dest='a',type=float); P.add_argument('--to',dest='b',type=float); P.add_argument('--fade',type=float,default=1.5); P.add_argument('--q',type=int,default=4); P.add_argument('--ratio',type=float,default=.5); o=P.parse_args(); x,i=make(o.src,o.a,o.b,o.fade,o.ratio); save(x,o.out,o.q); print(o.out.split('/')[-1],i)
+    P=argparse.ArgumentParser(); P.add_argument('src'); P.add_argument('out'); P.add_argument('--from',dest='a',type=float); P.add_argument('--to',dest='b',type=float); P.add_argument('--fade',type=float,default=1.5); P.add_argument('--q',type=int,default=4); P.add_argument('--ratio',type=float,default=.5); P.add_argument('--low',type=float,default=0); o=P.parse_args(); x,i=make(o.src,o.a,o.b,o.fade,o.ratio,[('ls',170,o.low)] if o.low else ()); save(x,o.out,o.q); print(o.out.split('/')[-1],i)
