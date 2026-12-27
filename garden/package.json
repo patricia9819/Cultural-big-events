@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "watch": "node tools/build.mjs --watch",
-    "test": "node --test test/game.test.mjs",
+    "test": "node --test test/game.test.mjs test/sound.test.mjs",
     "guide": "node tools/guide.mjs"
   },
   "devDependencies": {

@@ -34,8 +34,8 @@ const ORDER = ['low', 'mid', 'high'];
 class App {
   constructor(root) {
     this.root = root; this.cv = root.querySelector('canvas'); this.win = window; this.mode = null; this.fresh = new Set(); this.news = 0; this.keys = false;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.opt = { quality: 'auto', calm, badge: true, music: 0.6, amb: 0.6, tier: 'high', ...(store.get(KEY_OPT) || {}) }; this.snd = new Sound({ music: this.opt.music, amb: this.opt.amb }); this.snd.onremote = () => this.toggleSound();
-    this.tick = this.tick.bind(this); this.lastInput = performance.now(); this.soilK = new Float32Array(CELLS.length).fill(-1); this.dewAt = new Float32Array(CELLS.length).fill(-99); this.claude = new Claude(this); this.hand = new Hand(this);
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.opt = { quality: 'auto', calm, badge: true, music: 0.6, amb: 0.6, tier: 'high', ...(store.get(KEY_OPT) || {}) }; this.snd = new Sound({ music: this.opt.music, amb: this.opt.amb }, this.opt.song); this.snd.onremote = () => this.toggleSound(); this.snd.onsong = (n) => { this.opt.song = n + 1; this._saveOpt(); this.ui.drawSet(); }; // 下次來花園，從下一首開始
+    this.tick = this.tick.bind(this); this.lastInput = performance.now(); this.beat = 0; this.still = false; this.soilK = new Float32Array(CELLS.length).fill(-1); this.dewAt = new Float32Array(CELLS.length).fill(-99); this.claude = new Claude(this); this.hand = new Hand(this);
   }
   get level() { return this.world.rig.tr ? this.world.rig.tr.b : this.world.rig.level; }
   get busy() { return this.world.rig.busy; }
@@ -85,7 +85,7 @@ class App {
   // ---- 每一格畫面 ----
   wake(sec = 3) { this.awake = Math.max(this.awake || 0, performance.now() + sec * 1000); }
   tick(now) {
-    this.raf = this.win.requestAnimationFrame(this.tick); const q = TIER[this._tier()] || TIER.high, idle = now - this.lastInput, rig = this.world.rig, live = rig.moving || this.drag || this.hand.h || now < (this.awake || 0) || this.world.fx.cans.length, cap = live ? q.fps[0] : idle < 40000 ? q.fps[1] : q.fps[2], dt = (now - this.last) / 1000; if (cap < 60 && dt < 1 / cap - 0.004) return; this.last = now; if (this._cap === cap) this._measure(dt * 1000, cap); this._cap = cap; const d = Math.min(dt, 0.1); U.uTime.value += d;
+    this.raf = this.win.requestAnimationFrame(this.tick); this.beat++; if (this.still) { this.still = false; this._hush(); } const q = TIER[this._tier()] || TIER.high, idle = now - this.lastInput, rig = this.world.rig, live = rig.moving || this.drag || this.hand.h || now < (this.awake || 0) || this.world.fx.cans.length, cap = live ? q.fps[0] : idle < 40000 ? q.fps[1] : q.fps[2], dt = (now - this.last) / 1000; if (cap < 60 && dt < 1 / cap - 0.004) return; this.last = now; if (this._cap === cap) this._measure(dt * 1000, cap); this._cap = cap; const d = Math.min(dt, 0.1); U.uTime.value += d;
     this.secT = (this.secT || 0) + d; if (this.secT > (this.demo ? 0.2 : 1)) { this.secT = 0; this._second(); } this._soil(d); const w = this.world; this._offset(d); this.hand.tick(d); w.update(d); w.render(); this.ui.frame(); if (rig.busy !== this._bz) { this._bz = rig.busy; this.ui.draw(); }
     if (rig.moving) { const k = this.stopIndex(this.level); if (k !== this._st) { this._st = k; this.ui.draw(); } }
   }
@@ -96,8 +96,8 @@ class App {
   }
   // 每秒整理一次：時間前進、事件、天氣
   _second() { const g = this.game; g.tick(this.now()); this._listen(); this._events(g.drain()); this._sync(true); this.ui.draw(); this.snd.env({ ...g.sky(), lv: this.level, yaw: this.world.rig.yaw, mist: g.s.clim.mist }); this._title(); if (g.dirty && performance.now() - (this.saveT || 0) > 8000) this.save(); if (g.s.sky.weather === 'auto' || g.s.sky.phase === 'auto') this.ui.panel === 'sky' && this._skyKey !== JSON.stringify(g.sky()) && this.ui.drawSky(); this._skyKey = JSON.stringify(g.sky()); this.root.classList.toggle('zen', performance.now() - this.lastInput > 50000 && !this.ui.open && !this.mode); }
-  // 配樂開著的時候，記下一共聽了多久
-  _listen() { const t = performance.now(), d = (t - (this.songT || t)) / 1000; this.songT = t; if (this.snd.on && this.opt.music > 0) this.game.listen(Math.min(d, 30)); }
+  // 配樂真的在播的時候，記下一共聽了多久
+  _listen() { const t = performance.now(), d = (t - (this.songT || t)) / 1000; this.songT = t; if (this.snd.playing) this.game.listen(Math.min(d, 30)); }
   // 把遊戲狀態放進花園
   _sync(anim) {
     const g = this.game, s = g.s, w = this.world, sky = g.sky(); w.env.set(sky, !anim); w.setClimate(s.clim, !anim); s.cells.forEach((c, i) => { if (c) { const st = R.stageOf(c.g); w.plants.set(i, { id: c.id, stage: st, seed: c.k, prog: st === 4 ? 1 : (c.g - st * 0.25) * 4 }, anim); } else if (w.plants.slots[i].cur) w.plants.set(i, null, anim); w.fx.dew.want[i] = g.dewReady(i); });
@@ -222,7 +222,7 @@ class App {
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { this.world.rig.tp = [0, 0]; this._hover = null; this.ui.hover(null); hand.leave(); });
     cv.addEventListener('wheel', (e) => { e.preventDefault(); touch(); if (this.busy) return; if (hand.h) { hand.wheel(e.deltaY || e.deltaX); return; } if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { this.world.rig.turn(clamp(e.deltaX, -60, 60) * 0.0012); return; } this.world.rig.wheel(clamp(-e.deltaY, -120, 120) * 0.0016); }, { passive: false }); cv.addEventListener('contextmenu', (e) => e.preventDefault());
-    this.root.addEventListener('pointerdown', (e) => { this.finger = e.pointerType !== 'mouse'; touch(); }, true); this.root.addEventListener('pointermove', touch, true); setInterval(() => this._hoverTick(), 90); this._bind(window);
+    this.root.addEventListener('pointerdown', (e) => { this.finger = e.pointerType !== 'mouse'; touch(); this.snd.poke(); }, true); this.root.addEventListener('pointermove', touch, true); setInterval(() => this._hoverTick(), 90); this._bind(window);
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.win.cancelAnimationFrame(this.raf); this.save(); this.ui.letter({ html: '<div class="title">畫面先休息一下</div><p>顯示卡把畫面收走了，花園的進度都還在。重新整理頁面就能回來。</p>', btns: '<span></span>' }); });
   }
   _how() { const t = this.mode && this.mode.type; return { soil: t === 'plant' || t === 'move', shut: this.ui.open }; } // shut：開著卡片時點花房只會先收起卡片
@@ -237,14 +237,18 @@ class App {
   }
   // 分頁切走、關閉、再回來
   _life() {
-    const doc = document; doc.addEventListener('visibilitychange', () => { if (doc.hidden) { this.save(); this._title(); return; } this.news = 0; const s = this.demo ? null : store.get(KEY); if (s && s.sid !== this.sid && s.at > this.savedAt + 500) this._swap(s, Date.now()); this.last = performance.now(); this._second(); this.wake(1); }); window.addEventListener('pagehide', () => this.save()); new ResizeObserver(() => this._resize()).observe(this.root);
+    const doc = document; doc.addEventListener('visibilitychange', () => { this._hush(); if (doc.hidden) { this.save(); this._title(); return; } this.news = 0; const s = this.demo ? null : store.get(KEY); if (s && s.sid !== this.sid && s.at > this.savedAt + 500) this._swap(s, Date.now()); this.last = performance.now(); this._second(); this.wake(1); }); window.addEventListener('pagehide', () => { this._hush(true); this.save(); }); window.addEventListener('pageshow', () => this._hush()); doc.addEventListener('freeze', () => this._hush(true)); doc.addEventListener('resume', () => this._hush()); new ResizeObserver(() => this._resize()).observe(this.root);
     setInterval(() => { if (doc.hidden && !this.pipWin) { const g = this.game; g.tick(this.now()); this._listen(); this._events(g.drain()); this._title(); if (g.dirty) this.save(); } }, 20000); let day = new Date().toLocaleDateString('sv'); setInterval(() => { const d = new Date().toLocaleDateString('sv'); if (d !== day) { day = d; const q = !this.demo && this.game.daily(d); if (q) this.ui.toast('dew', `今天的小禮物：${q.coins} 枚露水幣和一顆${BY_ID[q.id].zh}種子`); } }, 60000);
+    // 有些 App 收起頁面時不會通知網頁：畫面停了三秒多沒有更新，就當作已經看不到了
+    let seen = -1, miss = 0; setInterval(() => { if (this.beat !== seen) { seen = this.beat; miss = 0; } else if (++miss === 3) { this.still = true; this._hush(); } }, 1100);
     let top = false; try { top = window.top === window; } catch { top = false; } if (top && 'documentPictureInPicture' in window) this.ui.canPip();
   }
+  // 看不到花園就安靜下來，回來再接著放。開著桌面小窗時，小窗還看得到，就照常播放
+  _hush(gone) { this.snd.hush(!!gone || this.still || (document.hidden && !this.pipWin)); }
   // 桌面小窗：把整座花園搬到永遠在最上層的小視窗
   async pip() {
     if (this.claude.win) return this.claude.corner(); if (this.claude.install) return this.claude.get(); if (this.pipWin) { this.pipWin.close(); return; } let w; try { w = await window.documentPictureInPicture.requestWindow({ width: 440, height: 330 }); } catch { this.ui.toast('help', '這個瀏覽器沒有同意開小窗'); return; } this.pipWin = w; const d = w.document, base = d.createElement('base'); base.href = document.baseURI; d.head.append(base); for (const l of document.querySelectorAll('link[rel=stylesheet],style')) d.head.append(l.cloneNode(true)); d.documentElement.lang = 'zh-Hant'; d.title = '紙雕小花園'; const home = this.root.parentNode, note = document.createElement('div'); note.className = 'app away'; note.innerHTML = '<div class="cover"><div class="in"><h1>花園在小窗裡</h1><p>關掉小窗，花園就會回到這裡。</p></div></div>';
-    window.cancelAnimationFrame(this.raf); this.root.replaceWith(note); d.body.append(this.root); this.win = w; this._bind(w); this._resize(); this.last = performance.now(); this.raf = w.requestAnimationFrame(this.tick); w.addEventListener('pagehide', () => { this.save(); this.win = window; this.pipWin = null; note.replaceWith(this.root); void home; this._resize(); this.last = performance.now(); this.raf = window.requestAnimationFrame(this.tick); this.ui.draw(); }); this.ui.draw();
+    window.cancelAnimationFrame(this.raf); this.root.replaceWith(note); d.body.append(this.root); this.win = w; this._bind(w); this._resize(); this.last = performance.now(); this.raf = w.requestAnimationFrame(this.tick); this._hush(); w.addEventListener('pagehide', () => { this.save(); this.win = window; this.pipWin = null; this._hush(); note.replaceWith(this.root); void home; this._resize(); this.last = performance.now(); this.raf = window.requestAnimationFrame(this.tick); this.ui.draw(); }); this.ui.draw();
   }
 }
 
