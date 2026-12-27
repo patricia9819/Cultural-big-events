@@ -112,7 +112,7 @@ export function visit(g, sky, t) {
   const open = []; for (let i = 0; i < 32; i++) if (s.cells[i] && s.cells[i].g >= 1) open.push(i); const D = open.length ? g.decors().map((d) => d.id) : [], has = (id) => D.includes(id), L = []; let sum = 0;
   if (open.length) for (const id of GUEST_IDS) { const e = q.seen[id]; if (q.cur.some((c) => c.id === id) || (e && t - e.last < REST) || !comes(id, sky, has)) continue; const love = open.filter((i) => GUESTS[id].like.includes(s.cells[i].id)), w = (love.length ? 3 : 0.5) * (!e ? 2.2 : e.n < SEED ? 1.6 : 1); L.push([id, love.length ? love : open, w]); sum += w; }
   if (!L.length) return wait(20 * MIN, 35 * MIN); let k = g.rnd() * sum, pick = L[0]; if (Object.keys(q.seen).length) for (const e of L) { pick = e; k -= e[2]; if (k <= 0) break; } // 第一位客人照順序來
-  const [id, at] = pick, i = at[Math.min(at.length - 1, Math.floor(g.rnd() * at.length))], e = (q.seen[id] ||= { n: 0, v: 0, t, last: 0 }); e.v++; q.cur.push({ id, at: t, until: t + STAY[0] + g.rnd() * (STAY[1] - STAY[0]), i, f: s.cells[i].id, hi: 0 }); wait(...GAP); g.emit('guest', { id, first: e.n === 0 });
+  const [id, at] = pick, i = at[Math.min(at.length - 1, Math.floor(g.rnd() * at.length))], e = (q.seen[id] ||= { n: 0, v: 0, t, last: 0 }); e.v++; q.cur.push({ id, at: t, until: t + (STAY[0] + g.rnd() * (STAY[1] - STAY[0])) * (g.stay || 1), i, f: s.cells[i].id, hi: 0 }); wait(...GAP); g.emit('guest', { id, first: e.n === 0 });
 }
 // 多一顆心；每四顆心帶來一顆牠自己的種子
 function heart(g, id) { const s = g.s, e = s.guest.seen[id]; e.n++; const sp = GUESTS[id].seed; if (e.n % SEED) return { n: e.n, seed: null }; const first = !s.got[sp]; g.give(sp, 1); return { n: e.n, seed: sp, first }; }

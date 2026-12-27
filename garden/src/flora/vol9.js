@@ -230,7 +230,7 @@ export const VOL9 = [
   },
   {
     id: 'fourseasons', zh: '四季花', en: 'Four Seasons', la: 'Quattuor temporum', lang: '春夏秋冬，都想和你一起過', hours: 14, secret: { found: 120 }, tone: '#ece8dc',
-    letter: '「你把花園走成了一整年。這棵樹上，四個季節終於能坐在一起吃早餐了。」',
+    how: '圖鑑收集滿 120 種花', letter: '「你把花園走成了一整年。這棵樹上，四個季節終於能坐在一起吃早餐了。」',
     desc: '一棵樹上同時住著春天、夏天、秋天和冬天。它們從來不吵架，只是輪流先說早安。',
     seed: { type: 'four', c: '#e9a9b5', n: 4, s: 1, draw: (b, k, i) => b.at(T(0, k * 0.1, 0), () => { if (i === 0) Y.plum(b, k * 0.75, '#e9a9b5', calm, { lite: 1 }); else if (i === 1) leaf(b, { phi: 0, L: k * 1.4, W: k * 0.42, r0: -k * 0.7, tilt: PI / 2 - 0.1, g: G.sage }); else if (i === 2) b.ring(5, { L: k * 0.95, W: k * 0.3, prof: P.oak, tilt: PI / 2 - 0.1, c0: '#d98a5a', c1: '#efbd7f', nu: 11, nv: 4, pat: PAT.vein, each: (q, j) => { q.phi = (j - 2) * 0.62; } }); else Z.snowCrystal(b, k * 0.75, { v: 1 }); }) }, sprout: { type: 'dicot', g: G.sage, prof: P.egg, s: 1.1 },
     build(b, st, r) {

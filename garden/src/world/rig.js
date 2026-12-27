@@ -40,7 +40,7 @@ export class Rig {
   wheel(d) { this.tz = clamp(this.tz + d, 0, 1); }
   look(i, hgt = 0.3) { if (i === null || i === undefined) { this.focus = null; return; } const c = CELLS[i]; this.focus = { p: v3(c.x, c.y + hgt * 0.55, c.z), h: hgt }; this.last = this.focus; }
   // 走近看花園裡的客人：鏡頭停在牠面前、比牠略高的地方
-  visit(p, h, y, want = 1.5) { this.focus = { p: v3(...p), h, y, want }; this.last = this.focus; }
+  visit(p, h, y, want = 1.5, dir) { this.focus = { p: v3(...p), h, y, want, dir }; this.last = this.focus; }
   fkT() { return this.focus ? 1 : 0; }
   // 看著草地上的某一件造景：焦點跟著它走，up 是稍微抬頭多少
   aim(s, up = 0) { this.at = s ? { s, up } : null; if (s) this.atL = s; }
@@ -60,7 +60,7 @@ export class Rig {
     const br = amp * Math.sin(this.t * 0.37) * 0.0028, lv = this.level, px = { garden: 0.028, beds: 0.05, house: 0.035, sky: 0.016 }[lv], mm = lim(lv) + 0.04, q = this.pose(lv, clamp(this.yaw + sx * px, -mm, mm), this.zoom); q.pitch += -sy * px * 0.42 + br;
     this.ak += ((this.at ? 1 : 0) - this.ak) * (1 - Math.exp(-dt * 4)); if (this.ak < 0.0005) this.ak = 0; this.up += ((this.at ? this.at.up : 0) - this.up) * (1 - Math.exp(-dt * 4.4)); q.pitch += this.up;
     if (this.ak > 0) { const s = this.atL; q.f = lerp(q.f, Math.hypot(s.x - q.p.x, s.y + s.h * 0.45 - q.p.y, s.z - q.p.z), this.ak); q.ap = lerp(q.ap, Math.min(q.ap, 0.26), this.ak); }
-    if (this.fk > 0 && this.last) { const L = this.last, d = L.p.clone().sub(q.p), D = d.length(), want = L.want || clamp(L.h * 1.9 + 0.62, 0.95, 1.65), k = smooth(0, 1, this.fk), np = q.p.clone().add(d.clone().multiplyScalar(Math.max(0, 1 - want / D))); np.y = L.y ?? Math.max(np.y, L.p.y + 0.18 + L.h * 0.12); const dd = L.p.clone().sub(np), yw = Math.atan2(dd.x, -dd.z), sh = shift; let dy = yw - q.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); q.p.lerp(np, k); q.pitch = lerp(q.pitch, Math.atan2(dd.y, Math.hypot(dd.x, dd.z)) , k); q.yaw += (dy + sh) * k; q.f = lerp(q.f, dd.length(), k); q.ap = lerp(q.ap, 0.95, k); q.fov = lerp(q.fov, this.fov(36, 34), k); }
+    if (this.fk > 0 && this.last) { const L = this.last, d = L.p.clone().sub(q.p), D = d.length(), want = L.want || clamp(L.h * 1.9 + 0.62, 0.95, 1.65), k = smooth(0, 1, this.fk), np = L.dir === undefined ? q.p.clone().add(d.clone().multiplyScalar(Math.max(0, 1 - want / D))) : v3(L.p.x + Math.sin(L.dir - sx * 0.05) * want, 0, L.p.z + Math.cos(L.dir - sx * 0.05) * want); np.y = L.y ?? Math.max(np.y, L.p.y + 0.18 + L.h * 0.12); const dd = L.p.clone().sub(np), yw = Math.atan2(dd.x, -dd.z), sh = shift; let dy = yw - q.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); q.p.lerp(np, k); q.pitch = lerp(q.pitch, Math.atan2(dd.y, Math.hypot(dd.x, dd.z)) , k); q.yaw += (dy + sh) * k; q.f = lerp(q.f, dd.length(), k); q.ap = lerp(q.ap, 0.95, k); q.fov = lerp(q.fov, this.fov(36, 34), k); }
     this._apply(q);
   }
 }

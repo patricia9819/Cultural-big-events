@@ -18,6 +18,7 @@ import { Scatter, mesh, both, T, M, RY, rng } from './craft.js';
 import { lerp, clamp, smooth } from '../core/util.js';
 import { SPECIES } from '../flora/index.js';
 import { Sky } from './sky.js';
+const SEE = [-0.17, 0, 0.17].flatMap((u) => [[u, 0.06, 0.25], [u, 0.3, 0.45], [u, 0.6, 0.9], [u, 0.88, 1.2]]); // 客人身上要看得到的地方：左右、高低、多重要
 
 const FOCUS = { garden: [0, 0.6, -2.5, 17, 0.05], beds: [0, 0.6, -2.4, 9.5, 0.045], house: [0, 1.4, -13, 6.0, 0.02], sky: [0, 0.6, -2.5, 17, 0.05] };
 const LIGHT = { sun: [0, 0, 0], star: [0.5, 0.42, 1.15], amber: [0.96, 0.62, 0.29] }, BULB = { sun: [1.0, 0.95, 0.86], star: [0.74, 0.64, 1.25], amber: [1.3, 0.9, 0.5] };
@@ -35,6 +36,15 @@ export class World {
   buildStep() { if (this.steps.length) this.steps.shift()(); return this.steps.length; }
   // 待在花房裡時，藏起看不到的戶外近景（草坪留著）
   show(lv) { const h = lv === 'house' && !this.rig.tr; if (h === this._in) return; this._in = h; for (const g of this.ground.userData.near) g.visible = !h; this.sign.visible = this.beds.visible = !h; }
+  // 走到客人面前要站在哪個方向：從正面往左右找，挑一個不會被花、造景擋住的角度
+  clear(s, y, want) {
+    const O = [], c = this.cam.position, base = Math.atan2(c.x - s.x, c.z - s.z); for (let i = 0; i < 32; i++) { const m = this.plants.slots[i].mesh, q = CELLS[i]; if (!m || Math.hypot(q.x - s.x, q.z - s.z) > 2.6) continue; const b = m.geometry.boundingBox, k = m.scale.x; O.push([q.x, q.z, Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) * k * 0.85, q.y + b.max.y * k]); }
+    for (const d of this.decor.items.values()) O.push([d.x, d.z, Math.max(d.foot.hx, d.foot.hz), d.h]); for (const g of this.guests.items.values()) if (g !== s) O.push([g.x, g.z, g.r, g.h]);
+    let best = base, low = 1e9; for (let j = 0; j < 25; j++) {
+      const d = (j % 2 ? -1 : 1) * ((j + 1) >> 1) * 0.085, a = base + d, cx = s.x + Math.sin(a) * want, cz = s.z + Math.cos(a) * want; let cost = Math.abs(d) * 1.1; for (const [x, z, r, top] of O) if (y < top + 0.12 && Math.hypot(x - cx, z - cz) < r + 0.14) cost += 5; // 鏡頭不要貼在花裡
+      for (const [u, v, w] of SEE) { const tx = s.x + Math.cos(a) * u, tz = s.z - Math.sin(a) * u, ty = lerp(0.32, s.h, v), dx = tx - cx, dz = tz - cz, L = dx * dx + dz * dz; if (O.some(([x, z, r, top]) => { const t = clamp(((x - cx) * dx + (z - cz) * dz) / L); return t < 0.97 && lerp(y, ty, t) < top && Math.hypot(x - cx - dx * t, z - cz - dz * t) < r; })) cost += w; } if (cost < low) { low = cost; best = a; }
+    } return best;
+  }
   setFocus(lv) { this.focusLv = lv; this.env.setHouse(lv === 'house'); this.dirty(0); }
   focusFor(lv) { this.focusLv = lv; this.env.setHouse(lv === 'house'); this._shadows(); }
   dirty(hold = 0) { this.sh = Math.max(this.sh, hold + 0.001); }
