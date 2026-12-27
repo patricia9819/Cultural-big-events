@@ -75,6 +75,7 @@ export class Engine {
     return t;
   }
   setSize(cssW, cssH, dpr) {
+    this.cssH = cssH;
     const w = Math.max(2, Math.round(cssW * dpr)), h = Math.max(2, Math.round(cssH * dpr));
     if (w === this.w && h === this.h) return;
     this.w = w; this.h = h; this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false);

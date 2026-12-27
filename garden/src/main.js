@@ -198,7 +198,8 @@ class App {
   // 游標旁的小字（空的泥土不提示，只換游標）
   hint(h) {
     if (!h) return null; const g = this.game; if (h.type === 'cell') { const c = g.s.cells[h.i]; if (this.mode && this.mode.type === 'water' && c) { const s = g.status(h.i); return `${nameOf(g, c.id)}・${s.thirsty ? '土乾了' : s.canWater ? '可以澆水' : '還很濕潤'}`; } return c ? `${nameOf(g, c.id)}・${R.STAGE_DESC[R.stageOf(c.g)]}` : null; } if (h.type === 'decor') return R.DECOR[h.id].name + (this.mode || g.s.tips.moved > 2 ? '' : '・拖曳可以換位置');
-    return { door: '推門走進玻璃花房', sign: '走近花圃', bed: `走近${R.BED_NAME[h.b]}`, cat: '睡著的貓', pod: '種子莢，點一下採收', dew: null, fountain: null }[h.type] || null;
+    if (h.type === 'pod') { const p = g.s.pods.find((q) => q.key === h.key); if (p && g.s.found[p.id]) return `${BY_ID[p.id].zh}的種子莢，點一下收下`; }
+    return { door: '推門走進玻璃花房', sign: '走近花圃', bed: `走近${R.BED_NAME[h.b]}`, cat: '睡著的貓', pod: '種子莢，點一下收下', dew: null, fountain: null }[h.type] || null;
   }
 
   // ---- 輸入 ----
