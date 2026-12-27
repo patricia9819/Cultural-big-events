@@ -1,31 +1,51 @@
-// 聲音：配樂是用真實樂器取樣演奏的音檔，提示音是豎琴、鐵琴與撥弦的取樣；風雨、鳥鳴等環境音由 Web Audio 即時合成
+// 聲音：配樂是音檔（曲目在 songs.js），提示音是豎琴、鐵琴與撥弦的取樣；風雨、鳥鳴等環境音由 Web Audio 即時合成
+import { SONGS } from './songs.js';
 const N = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const rand = (a, b) => a + Math.random() * (b - a);
-export const SONG = { src: 'music/morning.mp3', title: '花園的早晨', rest: 9 }; // rest：播完一輪後，留幾秒只聽鳥鳴
+const REST = 6; // 兩首曲子之間，留幾秒只聽鳥鳴
 const STING = 'music/sounds.js';
 
 export class Sound {
-  constructor(vol = {}) { this.on = false; this.ctx = null; this.vol = { music: 0.6, amb: 0.6, ...vol }; this.st = {}; this.smp = {}; this.lvl = 0; this.onremote = null; }
+  // on：使用者打開了聲音；away：現在看不到花園（切走、收起、滑掉），所以先安靜
+  constructor(vol = {}, n = 0) { this.on = false; this.away = false; this.ctx = null; this.vol = { music: 0.6, amb: 0.6, ...vol }; this.st = {}; this.smp = {}; this.lvl = 0; this.n = ((Math.floor(n) || 0) % SONGS.length + SONGS.length) % SONGS.length; this.onremote = this.onsong = null; }
+  get song() { return SONGS[this.n]; }
+  get playing() { return this.on && !this.away && this.vol.music > 0 && !!this.au && !this.au.paused; }
   // 只能由點擊觸發（瀏覽器規定）
-  toggle(force) {
-    const on = force === undefined ? !this.on : force; if (on === this.on) return on; this.on = on; if (on) { try { if (!this.ctx) this._init(); this.ctx.resume(); } catch { this.on = false; return false; } this.master.gain.cancelScheduledValues(0); this.master.gain.setTargetAtTime(0.9, this.ctx.currentTime, 0.5); this.timer = setInterval(() => this._tick(), 400); this._tick(); this.env(this.st); this._play(1.6); }
-    else { clearInterval(this.timer); clearTimeout(this.rest); this._fade(0, 0.5); if (this.ctx) { this.master.gain.cancelScheduledValues(0); this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12); const c = this.ctx; setTimeout(() => { if (!this.on) c.suspend(); }, 900); } } return on;
-  }
-  setVol(k, v) { this.vol[k] = v; if (k === 'music') { if (!this.on) return; if (v > 0 && this.au && this.au.paused) this._play(0.6); else { this._level(); if (v <= 0 && this.au) this.au.pause(); } return; } if (this.ctx) this.amb.gain.setTargetAtTime(v, this.ctx.currentTime, 0.2); }
+  toggle(force) { const on = force === undefined ? !this.on : force; if (on === this.on) return on; if (on) try { if (!this.ctx) this._init(); } catch { return false; } this.on = on; if (on) this._wake(1.6); else this._sleep(0.5); return on; }
+  // 看不到花園的時候，音樂、鳥鳴和提示音全部停下；回來再從停下的地方接著放
+  hush(away) { if (away === this.away) return; this.away = away; if (!this.ctx) return; if (away) this._sleep(0); else if (this.on) this._wake(1.2); }
+  // 有些手機在切回來之後，要再碰一下畫面才准出聲：每次點擊都順便確認
+  poke() { if (!this.on || this.away) return; if (this.ctx.state !== 'running') this._wake(0.8); else if (!this.playing && !this.due) this._play(0.8); }
+  setVol(k, v) { this.vol[k] = v; if (k === 'music') { if (!this.on) return; if (v > 0 && (!this.au || this.au.paused)) this._play(0.6); else { this._level(); if (v <= 0 && this.au) { this.lvl = 0; this.au.pause(); } } return; } if (this.ctx) this.amb.gain.setTargetAtTime(v, this.ctx.currentTime, 0.2); }
+  _master(v, k) { const t = this.ctx.currentTime, g = this.master.gain; g.cancelScheduledValues(0); g.setTargetAtTime(v, t, k); }
+  _wake(sec) { clearTimeout(this.offT); const r = this.ctx.resume(); if (r) r.catch(() => {}); this._master(0.9, 0.5); clearInterval(this.timer); this.timer = setInterval(() => this._tick(), 400); this._tick(); this.env({}); this._play(sec); }
+  // sec 是 0 就立刻停：切到背景之後計時器會變慢，來不及慢慢淡出
+  _sleep(sec) { clearInterval(this.timer); clearTimeout(this.restT); clearTimeout(this.offT); const c = this.ctx, off = () => { if (this.on && !this.away) return; const r = c.suspend(); if (r) r.catch(() => {}); }; this._master(0, 0.12); if (sec) { this._fade(0, sec); this.offT = setTimeout(off, 900); return; } clearInterval(this.fT); this.lvl = 0; this._level(); if (this.au) this.au.pause(); off(); }
 
   // ---- 配樂 ----
   _song() {
-    const a = this.au = new Audio(); a.preload = 'auto'; a.src = SONG.src; a.volume = 0.5; this.fixed = Math.abs(a.volume - 0.5) > 0.01; a.volume = 0;
-    a.addEventListener('ended', () => { clearTimeout(this.rest); this.rest = setTimeout(() => { if (this.on) { a.currentTime = 0; this._play(0.1); } }, SONG.rest * 1000); });
-    // 有些檢視環境不讓 <audio> 直接讀檔，改成先抓下來再放
-    a.addEventListener('error', async () => { if (this.blob !== undefined) return; this.blob = null; try { const r = await fetch(SONG.src); if (!r.ok) return; this.blob = URL.createObjectURL(await r.blob()); a.src = this.blob; if (this.on) this._play(1); } catch { /* 沒有配樂也還有環境音 */ } });
+    const a = this.au = new Audio(); a.preload = 'auto'; a.volume = 0.5; this.fixed = Math.abs(a.volume - 0.5) > 0.01; a.volume = 0; this.bad = 0;
+    a.addEventListener('ended', () => { this.due = true; clearTimeout(this.restT); if (this.on && !this.away) this.restT = setTimeout(() => this._turn(), REST * 1000); }); a.addEventListener('playing', () => { this.bad = 0; });
+    // 有些檢視環境不讓 <audio> 直接讀檔，改成先抓下來再放；真的放不了就換下一首
+    a.addEventListener('error', () => { if (!a.getAttribute('src')) return; if (this.fetched) this._miss(); else { this.byFetch = true; this._load(); } });
     // iPhone 不讓網頁改音量，改由 Web Audio 控制
     if (this.fixed && location.protocol !== 'file:') try { this.mg = this.ctx.createGain(); this.mg.gain.value = 0; this.ctx.createMediaElementSource(a).connect(this.mg); this.mg.connect(this.ctx.destination); a.volume = 1; } catch { this.mg = null; }
-    const ms = navigator.mediaSession; if (ms && window.MediaMetadata) try { ms.metadata = new MediaMetadata({ title: SONG.title, artist: '紙雕小花園', artwork: /^http/.test(location.protocol) ? [{ src: new URL('img/icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }] : [] }); ms.setActionHandler('play', () => { if (!this.on && this.onremote) this.onremote(); }); ms.setActionHandler('pause', () => { if (this.on && this.onremote) this.onremote(); }); } catch { /* 不支援就算了 */ }
+    const ms = navigator.mediaSession; if (ms) try { ms.setActionHandler('play', () => { if (!this.away && !this.on && this.onremote) this.onremote(); }); ms.setActionHandler('pause', () => { if (this.on && this.onremote) this.onremote(); }); ms.setActionHandler('nexttrack', () => this.skip()); } catch { /* 不支援就算了 */ }
+    this._load();
   }
-  _play(sec) { if (!this.on || this.vol.music <= 0) return; if (!this.au) this._song(); clearTimeout(this.rest); const p = this.au.play(); if (p) p.catch(() => {}); this._fade(1, sec); }
+  async _load() {
+    const n = this.n, s = SONGS[n], a = this.au; this.due = false; this.fetched = !!this.byFetch; this._meta(s); if (this.onsong) this.onsong(n); if (!this.byFetch) { a.src = s.src; return; }
+    a.removeAttribute('src'); a.load();
+    try { const r = await fetch(s.src); if (!r.ok) throw new Error(r.status); const b = await r.blob(); if (this.n !== n) return; if (this.blob) URL.revokeObjectURL(this.blob); a.src = this.blob = URL.createObjectURL(b); this._play(1); } catch { if (this.n === n) this._miss(); }
+  }
+  _miss() { if (++this.bad < SONGS.length) this._turn(); } // 全部都放不了就算了，還有環境音
+  _meta(s) { const ms = navigator.mediaSession; if (!ms || !window.MediaMetadata) return; try { ms.metadata = new MediaMetadata({ title: s.name, artist: s.by, album: '紙雕小花園', artwork: /^http/.test(location.protocol) ? [{ src: new URL('img/icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }] : [] }); } catch { /* 不支援就算了 */ } }
+  // 換下一首
+  _turn() { clearTimeout(this.restT); this.n = (this.n + 1) % SONGS.length; this.lvl = 0; this._level(); this._load(); this._play(0.25); }
+  skip() { if (!this.on || this.away || !this.au) return; if (this.au.paused) this._turn(); else this._fade(0, 0.45, () => this._turn()); }
+  _play(sec) { if (!this.on || this.away || this.vol.music <= 0) return; if (!this.au) this._song(); clearTimeout(this.restT); if (this.due) { this.restT = setTimeout(() => this._turn(), 1500); return; } if (!this.au.getAttribute('src')) return; const p = this.au.play(); if (p) p.catch(() => {}); this._fade(1, sec); }
   _level() { const v = Math.max(0, Math.min(1, this.lvl * this.vol.music)); if (this.mg) this.mg.gain.value = v; else if (this.au) this.au.volume = v; }
-  _fade(to, sec) { clearInterval(this.fT); if (!this.au) return; const from = this.lvl, t0 = performance.now(); this.fT = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / (sec * 1000 + 1)); this.lvl = from + (to - from) * k * k * (3 - 2 * k); this._level(); if (k >= 1) { clearInterval(this.fT); if (to === 0 && !this.on) this.au.pause(); } }, 40); }
+  _fade(to, sec, then) { clearInterval(this.fT); if (!this.au) return; const from = this.lvl, t0 = performance.now(); this.fT = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / (sec * 1000 + 1)); this.lvl = from + (to - from) * k * k * (3 - 2 * k); this._level(); if (k < 1) return; clearInterval(this.fT); if (then) then(); else if (to === 0) this.au.pause(); }, 40); }
 
   // ---- 樂器提示音 ----
   _samples() { const go = () => { for (const [k, v] of Object.entries(window.gardenSounds || {})) { const b = Uint8Array.from(atob(v), (c) => c.charCodeAt(0)); this.ctx.decodeAudioData(b.buffer, (d) => { this.smp[k] = d; }, () => {}); } }; if (window.gardenSounds) return go(); const s = document.createElement('script'); s.src = STING; s.onload = go; document.head.append(s); }
@@ -44,7 +64,7 @@ export class Sound {
   }
   // 依天候、時段、鏡頭位置調整環境音
   env(s) {
-    this.st = { ...this.st, ...s }; if (!this.ctx || !this.on) return; const q = this.st, t = this.ctx.currentTime, set = (n, v, k = 1.2) => n.gain.setTargetAtTime(v, t, k), inn = q.lv === 'house'; const gust = 0.75 + 0.5 * Math.random();
+    this.st = { ...this.st, ...s }; if (!this.ctx || !this.on || this.away) return; const q = this.st, t = this.ctx.currentTime, set = (n, v, k = 1.2) => n.gain.setTargetAtTime(v, t, k), inn = q.lv === 'house'; const gust = 0.75 + 0.5 * Math.random();
     set(this.wind, ({ wind: 0.55, snow: 0.2, fog: 0.12, rain: 0.18 }[q.weather] || 0.11) * gust * (inn ? 0.3 : 1), 2.2); set(this.rain, q.weather === 'rain' ? (inn ? 0.05 : 0.32) : 0); set(this.rainIn, q.weather === 'rain' && inn ? 0.5 : 0); set(this.brook, inn ? 0 : 0.05 + 0.24 * Math.max(0, Math.sin(q.yaw || 0)) ** 2 * (q.lv === 'beds' ? 0.8 : 1)); set(this.hiss, inn ? { dry: 0, moist: 0.025, fog: 0.075 }[q.mist] || 0 : 0);
   }
   _tick() {
@@ -60,7 +80,7 @@ export class Sound {
   _plip(t, k = 1) { const p = this._pan(rand(-0.5, 0.6)); p.connect(this.amb); const f = rand(620, 1500), o = this._osc('sine', f, t, 0.09, 0.028 * k, p, 0.004); o.frequency.exponentialRampToValueAtTime(f * 1.7, t + 0.07); }
   _shh(t, d, g, f0, f1, q = 0.8, type = 'bandpass') { const A = this.ctx, s = A.createBufferSource(), b = A.createBiquadFilter(), v = A.createGain(); s.buffer = this.noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + d); v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(g, t + d * 0.25); v.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b); b.connect(v); v.connect(this.fx); s.start(t, rand(0, 4), d + 0.1); }
   sfx(name) {
-    if (!this.on || !this.ctx || name === 'none') return; const t = this.ctx.currentTime + 0.01, F = this.fx, up = (L, dt, g = 0.16, d = 1.8) => L.forEach((m, i) => this._bell(N(m), t + i * dt, g, d, F));
+    if (!this.on || this.away || !this.ctx || name === 'none') return; const t = this.ctx.currentTime + 0.01, F = this.fx, up = (L, dt, g = 0.16, d = 1.8) => L.forEach((m, i) => this._bell(N(m), t + i * dt, g, d, F));
     switch (name) {
       case 'tap': this._shh(t, 0.05, 0.45, 2600, 1500, 1.2); this._osc('sine', 880, t, 0.06, 0.06, F); break;
       case 'paper': this._shh(t, 0.24, 0.5, 1500, 4200, 0.7); break;
