@@ -8,7 +8,6 @@ import { CANS, canGeo } from './cans.js';
 import { FOUNTAIN } from './ground.js';
 import { CELLS } from './plants.js';
 import { LAMPS } from './house.js';
-import { bead } from '../flora/kit.js';
 import { Pods } from './pods.js';
 
 const COMMON = `${LIGHT_GLSL}

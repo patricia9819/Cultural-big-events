@@ -148,6 +148,11 @@ void paperPattern(int id, vec2 q, inout float h, inout vec3 alb, inout float gl,
     alb = mix(alb, r > .62 ? vec3(.86, .5, .56) : r > .3 ? vec3(.5, .56, .8) : vec3(.88, .66, .38), k * .82); alb = mix(alb, vec3(.97, .88, .6), smoothstep(.055 + aa, .055 - aa, d)); alb *= 1. - .16 * smoothstep(.03, .0, abs(d - .1)) * k;
   } else if (id == 23) { // 格紋布
     vec2 c = gQ / .03, f = abs(fract(c) - .5), aa = fwidth(c) + .02; float a = smoothstep(.25 - aa.x, .25 + aa.x, f.x), b = smoothstep(.25 - aa.y, .25 + aa.y, f.y); alb = mix(alb, vec3(.97, .94, .91), (a + b) * .42); h += (sin(gQ.x * 2600.) + sin(gQ.y * 2600.)) * .00004 * smoothstep(.0016, .0006, fwidth(gQ.x));
+  } else if (id == 24) { // 鬆餅格：斜斜的凸稜（v 繞一圈）
+    vec2 c = vec2(v * 6. + t * 4.2, v * 6. - t * 4.2), f = abs(fract(c) - .5); float aa = fwidth(c.x) + fwidth(c.y), d = .5 - max(f.x, f.y), k = smoothstep(.13 + aa * .5, .05, d) * smoothstep(1.3, .5, aa); alb *= mix(.8, 1.18, k); h += k * .0009;
+  } else if (id == 25) { // 網紗：細細的六角網眼，靠近邊緣留一道滾邊
+    vec2 s = vec2(1., 1.7320508), p = vec2(v * 9., t * 16.); vec4 hc = floor(vec4(p, p - vec2(.5, 1.)) / s.xyxy) + .5; vec4 hh = vec4(p - hc.xy * s, p - (hc.zw + .5) * s); vec2 e = abs(dot(hh.xy, hh.xy) < dot(hh.zw, hh.zw) ? hh.xy : hh.zw); float d = max(dot(e, s * .5), e.x), fw = fwidth(p.x) + fwidth(p.y);
+    if (fw < .9 && d < .36 && t < .95 && t > .03) discard; alb = mix(alb, vec3(1.), .12);
   }
 }
 `;

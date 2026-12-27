@@ -1,7 +1,7 @@
 // 種子莢：掛在一頂蒲公英小傘下，飄在花的上方。高度會跟著花和鏡頭調整，不會被前面的花擋住
 import * as THREE from 'three';
 import { Batch, P, PAT } from '../core/batch.js';
-import { C, rng, clamp, lerp, TAU, PI, GOLDEN, T, RX, RZ, M, easeOutBack, easeOut } from '../core/util.js';
+import { rng, clamp, lerp, TAU, PI, GOLDEN, T, RX, RZ, M, easeOutBack, easeOut } from '../core/util.js';
 import { mat } from './craft.js';
 import { CELLS } from './plants.js';
 import { thread } from '../flora/kit.js';
