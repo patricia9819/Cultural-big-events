@@ -7,10 +7,12 @@ import { CELLS } from './plants.js';
 import { SIGN } from './world.js';
 import { POD } from './pods.js';
 import { SHELF } from './shelf.js';
+import { BENCH } from './bench.js';
 import { clamp } from '../core/util.js';
 
 const POT = { table: 0.27, shelf: 0.2, basket: 0.15, nursery: 0.05 };
 const CASE = { x: SHELF.x, y: 0, z: SHELF.z, rot: SHELF.rot, h: SHELF.h, box: { min: { x: -1.04, z: SHELF.d0 }, max: { x: 1.04, z: SHELF.d1 } } }; // 展示架的外框
+const DESK = { x: BENCH.x, y: 0, z: BENCH.z, rot: BENCH.rot, h: 1.3, box: { min: { x: -0.74, z: -0.36 }, max: { x: 0.74, z: 0.38 } } }; // 花束工作桌的外框
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4();
 
 export class Picker {
@@ -52,13 +54,19 @@ export class Picker {
     const S = this.w.shelf, L = []; if (!S.flipping) S.front.at.forEach((p, i) => { const a = S.at(i), s = S.front.slots[i], h = this._cyl(a.x, a.z, a.y - 0.05, a.y + (s.mesh ? s.top : 0.13) + 0.02, p.w * 0.46 + (o.touch ? 0.02 : 0)); if (h) L.push({ t: h.t + h.e * 0.3, type: 'vase', i }); });
     for (const s of this.w.guests.items.values()) if (s.k > 0.6) { const h = this._cyl(s.x, s.z, 0.02, s.h + 0.04, s.r * 0.85); if (h) L.push({ t: h.t, type: 'guest', id: s.id }); } return L.sort((a, b) => a.t - b.t)[0] || null;
   }
+  // 工作桌前：把桌上每樣東西投影到畫面上，看游標離哪一樣最近
+  _desk(px, py, W, H, o) {
+    const B = this.w.bench, cam = this.w.cam, tan = Math.tan((cam.fov * Math.PI) / 360); let best = null; for (const [type, v, a, b, r] of B.spots()) {
+      const p = B.at(...a), q = B.at(...b), D = p.distanceTo(cam.position), R = (r / D / tan) * (H / 2) + (o.touch ? 10 : 2); p.project(cam); q.project(cam); if (p.z > 1) continue; const ax = (p.x * 0.5 + 0.5) * W, ay = (0.5 - p.y * 0.5) * H, bx = (q.x * 0.5 + 0.5) * W - ax, by = (0.5 - q.y * 0.5) * H - ay, t = clamp(((px - ax) * bx + (py - ay) * by) / (bx * bx + by * by || 1)), e = Math.hypot(px - ax - bx * t, py - ay - by * t) / R; if (e < 1 && (!best || e < best.e)) best = { type, v, e };
+    } return best;
+  }
   // 游標落在展示架正面的哪裡：[離中線多遠, 多高]，單位公尺
   pan(px, py, W, H) { this._ray(px, py, W, H); const h = this._box({ ...CASE, box: { min: { x: -9, z: 0.1 }, max: { x: 9, z: 0.12 } }, h: 9 }, 0, 1); return h ? [h.O[0] + h.D[0] * h.t, h.O[1] + h.D[1] * h.t] : null; }
   // px, py 是畫面座標。touch：放寬範圍；soil：只看泥土（播種、移植時）；shut：先不理會遠處的花房
   at(px, py, W, H, o = {}) {
     const w = this.w, lv = w.rig.level, inn = lv === 'house', L = [];
     if (lv === 'sky') return w.sky.pick(px, py, W, H, o.touch); // 抬頭的時候只看得到星星
-    this._ray(px, py, W, H); if (lv === 'shelf') return this._vase(o); const add = (h, v, near = 0) => { if (h) L.push({ t: h.t + (h.e || 0) * 0.22 - near, ...v }); };
+    this._ray(px, py, W, H); if (lv === 'shelf') return this._vase(o); if (lv === 'table') return this._desk(px, py, W, H, o); const add = (h, v, near = 0) => { if (h) L.push({ t: h.t + (h.e || 0) * 0.22 - near, ...v }); };
     // 種子莢飄在花的上方：指到它就一定算它，不會被前後的花搶走。只有剛好擦過邊緣時，才讓給旁邊的金色露珠
     const pod = lv === 'beds' && !o.plain ? this._pod(o.touch ? 0.045 : 0.012) : null; if (pod && pod.e < 0.75) return { type: 'pod', key: pod.key };
     if (lv !== 'garden' && !o.plain) { const i = this.dew(px, py, W, H, o.touch ? 40 : 26); if (i >= 0) return { type: 'dew', i }; }
@@ -80,7 +88,7 @@ export class Picker {
         if (!by && !o.shut && !o.plain && this._house()) L.push({ t: 1e5, type: 'door' }); // 漫步時也能直接點花房，花和造景都排在它前面
       }
     }
-    if (!inn && !o.soil && !o.plain) add(this._box(CASE), { type: 'shelf' });
+    if (!inn && !o.soil && !o.plain) { add(this._box(CASE), { type: 'shelf' }); add(this._box(DESK), { type: 'table' }); }
     // 擺好的造景：先看真的指到哪一件，再看擦過的，都沒有才看外框（從拱門的洞裡點也算點到拱門）。花圃上方只是空氣的時候，讓給後面的造景
     if (!inn && !o.soil && !o.plain) { const n = L.length, D = [...w.decor.items.values()].filter((s) => !s.gone); const T = D.map((s) => this._solid(s)), m = T.reduce((q, h) => (h && h.v > q ? h.v : q), 0); if (m) D.forEach((s, i) => T[i] && T[i].v === m && add({ t: T[i].t }, { type: 'decor', id: s.id })); else for (const s of D) add(this._box(s, o.touch ? 0.06 : 0), { type: 'decor', id: s.id }); if (L.length > n) for (const h of L) if (h.air) h.t = 1e6; }
     // 來作客的小動物

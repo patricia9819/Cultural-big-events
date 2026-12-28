@@ -3,6 +3,7 @@ import { BY_ID } from '../flora/index.js';
 import * as R from '../game/rules.js';
 import { GUESTS, GUEST_IDS, SEED, TELL } from '../game/guests.js';
 import { orderOf } from '../game/orders.js';
+import { canGift, nameOf as bqName } from '../game/bouquets.js';
 import { ICON, FLOURISH } from './icons.js';
 import { el, img, btn, tip, X, hearts, pic, strip, dpic, gpic } from './kit.js';
 
@@ -11,8 +12,9 @@ export const GUESTBOOK = {
   // ---- 站在客人面前 ----
   openGuest(id, i = 0, words) { if (this.tagG !== id) { this.gEnd = null; this.closeCard(true); this.closePanel(); this.closeTag(); this.tagG = id; this.tag = el('<div class="tag gst paper" role="dialog"></div>'); this.el.append(this.tag); this.root.classList.add('has-guest'); } this.sayI = i; this.words = words; this._tg = ''; this.drawGuest(); this.frame(); this.app.ui.hover(null); },
   drawGuest() {
-    const id = this.tagG, g = this.g, G = GUESTS[id], c = g.s.guest.cur.find((q) => q.id === id), e = g.s.guest.seen[id]; if (!c) return this.closeTag(); const v = `data-v="${id}"`, o = orderOf(g, id), end = !o && this.gEnd && this.gEnd.id === id && this.gEnd, say = (this.words || G.say[this.sayI % G.say.length]).replace('{f}', BY_ID[c.f] ? BY_ID[c.f].zh : '花');
-    const h = `<h3>${G.name}${hearts(e.n)}</h3><p class="talk">「${say}」</p>${o ? this.wants(o, true) + this.dueLine(o) : end ? this.reward(end) : c.gift ? `<div class="note">牠手上拿著你送的${BY_ID[c.gift].zh}。</div>` : ''}<div class="acts">${o ? this.orderActs(o) + btn('order', '', '看花架', 'quiet', v) : btn('guest', '', '客人簿', 'quiet', v)}${btn('bye', '', '下次見', 'quiet')}</div>`; if (this._tg !== h) { this._tg = h; this.tag.innerHTML = h; }
+    const id = this.tagG, g = this.g, G = GUESTS[id], c = g.s.guest.cur.find((q) => q.id === id), e = g.s.guest.seen[id]; if (!c) return this.closeTag(); const v = `data-v="${id}"`, o = orderOf(g, id), end = this.gEnd && this.gEnd.id === id && (!o || this.gEnd.bq) && this.gEnd, say = (this.words || G.say[this.sayI % G.say.length]).replace('{f}', BY_ID[c.f] ? BY_ID[c.f].zh : '花');
+    const L = [...g.s.bqt.list].reverse(), can = canGift(g).includes(id), pick = can && this.gPick && L.length;
+    const h = `<h3>${G.name}${hearts(e.n)}</h3><p class="talk">「${say}」</p>${pick ? `<div class="gives">${L.map((b) => `<button data-a="bq-give" data-v="${b.k}:${id}" data-s="none" title="${bqName(b)}">${this.shot(b, '')}<small>${bqName(b)}</small></button>`).join('')}</div>` : o && !end ? this.wants(o, true) + this.dueLine(o) : end ? this.reward(end) : c.bq && c.bq.f ? `<div class="note">牠抱著你送的${bqName(c.bq)}。</div>` : c.gift ? `<div class="note">牠手上拿著你送的${BY_ID[c.gift].zh}。</div>` : ''}<div class="acts">${pick ? btn('bq-gift', '', '先不送', 'quiet') : `${o && !end ? this.orderActs(o) : ''}${can ? btn('bq-gift', 'bouquet', '送花束', '', 'data-s="paper"') : ''}${o ? btn('order', '', '看花架', 'quiet', v) : btn('guest', '', '客人簿', 'quiet', v)}`}${btn('bye', '', '下次見', 'quiet')}</div>`; if (this._tg !== h) { this._tg = h; this.tag.innerHTML = h; } if (pick) this._photos();
   },
   // 花湊齊了，得到什麼
   reward(r) { return `<div class="reward"><span>${ICON.dew}＋${r.coins}</span><span>${ICON.heart}＋${r.hearts}</span></div>`; },

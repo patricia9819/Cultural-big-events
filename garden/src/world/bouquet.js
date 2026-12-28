@@ -39,9 +39,10 @@ const front = (a) => (1 + Math.sin(a)) / 2; // 1 正前方、0 正後方
 const LOW = (a) => lerp(0.265, 0.185, smooth(0.1, 1, front(a))), wide = (N) => 0.128 + 0.0068 * N; // 紙往上包多高、開口多寬
 // 花和葉子不能從紙的側面穿出來：在紙的範圍裡、又比紙還外面的就剪掉
 const pokes = (x, y, z, R) => { const a = Math.atan2(z, x), h = LOW(a) + 0.012, t = (y - WY) / h; const q = Math.hypot(x, z); return t < 1 ? t < 0.05 || q > lerp(0.034, R, Math.pow(t, 0.62)) * 0.93 : t < 1.45 && q > R * (0.98 + (t - 1) * 0.75); }; // 紙邊外面、又比紙高不了多少的，花莖已經剪斷了，也一起拿掉
+let far = false; // 擺在草地上、抱在客人手裡的，紙的格數少一點
 function sheet(b, R, o) {
   const { c, e, pat = 0, k = 1, up = 0, ph = 0, peaks = 7, peak = 0.026, hi = 1, uv = (a, y) => [a * 0.11, y] } = o, K = C(c), E = C(e), rim = (a) => { const t = ((((a / TAU) * peaks + ph) % 1) + 1) % 1; return WY + (LOW(a) + up + peak * (1 - Math.abs(t * 2 - 1)) - peak * 0.5) * hi; };
-  b.set({ pat, trans: o.trans ?? 0.12, glow: 0 }, () => b.surf(15, 96, (u, v) => {
+  b.set({ pat, trans: o.trans ?? 0.12, glow: 0 }, () => b.surf(far ? 9 : 15, far ? 66 : 96, (u, v) => {
     const s = 1 - Math.pow(1 - u, 1.7), a = v * TAU, r = (lerp(0.034, R, Math.pow(s * hi, 0.74)) * (1 + (0.055 * Math.cos(a * 11 + ph * 9) + 0.03 * Math.cos(a * 5 + ph * 5)) * s) + 0.016 * smooth(0.78, 1, s) * (hi === 1 ? 1 : 0)) * k, y = lerp(WY, rim(a), s) - 0.01 * smooth(0.85, 1, s), [x, z] = uv(a, s * 0.32); return [Math.cos(a) * r, y, Math.sin(a) * r, u > 0.97 ? E : mix(darken(K, 0.1), K, smooth(0, 0.35, s)), x, z];
   }, true));
 }
@@ -49,12 +50,12 @@ function paper(b, w, R) {
   const p = PAPER[w], tri = (a, n) => 1 - 2 * Math.abs(((((a / TAU) * n) % 1) + 1) % 1 * 2 - 1), UV = { [PAT.dots]: (a, y) => [(a / TAU) * 26, y * 38], [PAT.stripe]: (a) => [((a / TAU) * 27) / 1.5, 0], [PAT.print]: (a, y) => [tri(a, 4), 0.12 + y * 7.6], [PAT.stars]: (a, y) => [a * 0.62, y * 3] }[p.pat];
   sheet(b, R * 0.96, { c: p.t, e: '#ffffff', up: 0.034, ph: 0.37, peaks: 9, peak: 0.032, trans: 0.4 }); sheet(b, R * 0.985, { c: p.l, e: p.e, up: -0.004 }); sheet(b, R, { c: p.c, e: p.e, pat: p.pat, uv: UV }); if (p.lace) sheet(b, R * 1.02, { c: '#fffdf9', e: '#ffffff', pat: PAT.lace, hi: 0.74, peaks: 15, peak: 0.02, trans: 0.2, uv: (a, y) => [tri(a, 6) * 0.8, y / 0.32] });
   // 緞帶下面張開的裙襬
-  b.set({ pat: p.pat === PAT.print ? 0 : p.pat, trans: 0.1 }, () => b.surf(6, 72, (u, v) => { const a = v * TAU, t = ((((v * 9) % 1) + 1) % 1) * 2 - 1, r = lerp(0.034, 0.078, Math.pow(u, 0.8)) * (1 + 0.1 * u * Math.cos(a * 9)), y = WY - u * (0.084 + 0.014 * Math.abs(t)), [x, z] = UV ? UV(a, u * 0.09) : [a * 0.05, u * 0.09]; return [Math.cos(a) * r, y, Math.sin(a) * r, u > 0.97 ? C(p.e) : mix(darken(C(p.c), 0.1), C(p.c), u), x, z]; }, true));
+  b.set({ pat: p.pat === PAT.print ? 0 : p.pat, trans: 0.1 }, () => b.surf(far ? 4 : 6, far ? 54 : 72, (u, v) => { const a = v * TAU, t = ((((v * 9) % 1) + 1) % 1) * 2 - 1, r = lerp(0.034, 0.078, Math.pow(u, 0.8)) * (1 + 0.1 * u * Math.cos(a * 9)), y = WY - u * (0.084 + 0.014 * Math.abs(t)), [x, z] = UV ? UV(a, u * 0.09) : [a * 0.05, u * 0.09]; return [Math.cos(a) * r, y, Math.sin(a) * r, u > 0.97 ? C(p.e) : mix(darken(C(p.c), 0.1), C(p.c), u), x, z]; }, true));
 }
 // 襯在花之間的葉枝，和一點一點的小白花
 function greens(b, r, n, R) {
   const dir = (phi, tilt) => M(T(0, WY, 0), RY(-phi), RZ(-tilt)); for (let i = 0; i < 11; i++) {
-    const phi = (i / 11) * TAU + r.s(0.15), f = front(phi), c = r.pick(GREEN), L = lerp(0.34, 0.27, f) + r.s(0.02); b.at(dir(phi, 0.43 + r.s(0.05)), () => { b.set({ sway: 0.12, trans: 0.3 }, () => { b.tube([[0, 0.1, 0], [0.004, L * 0.6, 0], [0, L, 0]], 0.0018, darken(C(c), 0.1), 3); for (let k = 0; k < 6; k++) { const t = 1 - k * 0.095; b.at(M(T(0, L * t, 0), RY(k * 2.4 + i)), () => b.petal({ L: 0.044 - Math.abs(k - 2) * 0.003, W: 0.0145, prof: P.leaf, tilt: k ? 0.95 : 0.1, bend: 0.4, fold: 0.25, c0: darken(C(c), 0.06), c1: lighten(C(c), 0.12), nu: 4, nv: 2, pat: PAT.vein })); } }); });
+    const phi = (i / 11) * TAU + r.s(0.15), f = front(phi), c = r.pick(GREEN), L = lerp(0.34, 0.27, f) + r.s(0.02); b.at(dir(phi, 0.43 + r.s(0.05)), () => { b.set({ sway: 0.12, trans: 0.3 }, () => { b.tube([[0, 0.1, 0], [0.004, L * 0.6, 0], [0, L, 0]], 0.0018, darken(C(c), 0.1), 3); for (let k = 0; k < 6; k++) { const t = 1 - k * 0.095; b.at(M(T(0, L * t, 0), RY(k * 2.4 + i)), () => b.petal({ L: 0.044 - Math.abs(k - 2) * 0.003, W: 0.0145, prof: P.leaf, tilt: k ? 0.95 : 0.1, bend: 0.4, fold: 0.25, c0: darken(C(c), 0.06), c1: lighten(C(c), 0.12), nu: far ? 3 : 4, nv: 2, pat: PAT.vein })); } }); });
   }
   for (let i = 0; i < 7; i++) { const phi = ((i + 0.5) / 7) * TAU + r.s(0.2), L = lerp(0.39, 0.3, front(phi)); b.at(dir(phi, 0.33 + r.s(0.06)), () => b.set({ sway: 0.14 }, () => { b.tube([[0, 0.12, 0], [0.002, L * 0.7, 0.002], [0, L, 0]], 0.0011, '#b7c9a6', 3); for (let k = 0; k < 8; k++) { const a = k * 2.4, q = 0.007 + 0.0026 * k; b.ball(Math.cos(a) * q, L + 0.012 - k * 0.0055 + r.s(0.004), Math.sin(a) * q, r.r(0.0038, 0.0062), k % 3 ? '#fffdf6' : '#fdeef0', { nu: 3, nv: 5 }); } })); }
 }
@@ -68,7 +69,7 @@ function bow(b, s, c) {
 
 /* 一束花。q = { f: [花…], w 包裝紙, r 緞帶, name }；n 花的精細程度（格數）。還沒選花的時候只有紙和緞帶 */
 export function bouquetGeo(q, n = 60) {
-  const b = new Batch(24000), N = q.f.length, r = rng('bq' + q.f.join('') + q.w), R = wide(N), D = (N ? q.f : []).map((id, i) => ({ id, i, g: flower(id, n) })), slim = (d) => d.g.boundingBox.max.y / d.g.userData.r; D.sort((a, c) => slim(c) - slim(a) || (a.id < c.id ? -1 : a.id > c.id ? 1 : a.i - c.i)); // 瘦高的花放後面和中間，圓圓的放前面
+  far = n < 50;   const b = new Batch(24000), N = q.f.length, r = rng('bq' + q.f.join('') + q.w), R = wide(N), D = (N ? q.f : []).map((id, i) => ({ id, i, g: flower(id, n) })), slim = (d) => d.g.boundingBox.max.y / d.g.userData.r; D.sort((a, c) => slim(c) - slim(a) || (a.id < c.id ? -1 : a.id > c.id ? 1 : a.i - c.i)); // 瘦高的花放後面和中間，圓圓的放前面
   const F = FAN[N] || [], [kh, kw] = SIZE[N] || [0, 0]; D.forEach(({ g }, i) => {
     const [deg, tilt, up] = F[i], phi = (deg * PI) / 180, { cut, r: gr } = g.userData, H = g.boundingBox.max.y, s = Math.min((kh + up * 0.4) / (H - cut), kw / (gr * 2), 1.9), m = M(T(0, WY, 0), RY(-phi), RZ(-tilt), T(0, REACH + up - cut * s, 0), RY(phi), S(s)); snip(b, g, m, cut, 0.3 * s, R);
     const c = r.pick(GREEN), x = Math.cos(phi), z = Math.sin(phi), e = 0.026 + tilt * 0.06; b.set({ pat: PAT.vein }, () => b.tube([[-x * e, r.r(0.002, 0.018), -z * e], [0.004 * r.s(1), WY, 0.004 * r.s(1)], [x * Math.sin(tilt) * (REACH + up + 0.02), WY + Math.cos(tilt) * (REACH + up + 0.02), z * Math.sin(tilt) * (REACH + up + 0.02)]], 0.0044, darken(C(c), 0.08), 5));
@@ -91,4 +92,4 @@ export function plinth(b, sc, r) {
   for (let i = 0; i < 12; i++) { const a = r() * TAU, q = r.r(0.12, 0.24); sc.put('grass', M(T(Math.cos(a) * q, 0, Math.sin(a) * q), RY(r() * 6), S(r.r(0.06, 0.11))), vary('#adc197', r, 0.08)); } for (let i = 0; i < 5; i++) { const a = r() * TAU; sc.put('blossom', M(T(Math.cos(a) * 0.22, 0.02, Math.sin(a) * 0.22), S(0.022)), r.pick(['#fbe3e2', '#fdf3dc', '#e4daf4'])); }
 }
 // 草地上的那一件：小圓桌＋金圈座＋花束。給造景用的定義
-export const bouquetDef = (q) => ({ build(b, sc, r) { plinth(b, sc, r); b.at(T(0, PLINTH + 0.006, 0), () => ringStand(b)); }, extra: () => { const g = bouquetGeo(q, 60); g.translate(0, PLINTH + 0.012, 0); g.computeBoundingBox(); g.computeBoundingSphere(); return g; } });
+export const bouquetDef = (q) => ({ build(b, sc, r) { plinth(b, sc, r); b.at(T(0, PLINTH + 0.006, 0), () => ringStand(b)); }, extra: () => { const g = bouquetGeo(q, 40); g.translate(0, PLINTH + 0.012, 0); g.computeBoundingBox(); g.computeBoundingSphere(); return g; } });

@@ -83,6 +83,14 @@ function beyond(b, sc, r) {
   hedge(b, sc, ring(10.7, -181, -141.4, 13), 1.05, 0.62, r, { face: 1, s: 0.095, den: 62, fs: 0.07, flowers: [[['#f8d9dc', '#fdf0ec', '#f3bdc6'], 7]] }); at(-153, 12.2, () => cypress(b, sc, { H: 3.8, n: 360 }, r)); at(-166, 12.4, () => roundTree(b, sc, { H: 3.7, cols: ['#c3d3a9', '#d5dfb8', '#b2c79c'], core: '#94aa82' }, r)); at(-179, 12.4, () => blossomTree(b, sc, { H: 3.9 }, r));
 }
 
+// 緞帶架上的六捲、紙箱裡的八捲、押花書，在桌上的哪裡（和上面畫的位置一致）
+const spin = (x, y, z, ox, oz, a) => [ox + x * Math.cos(a) + z * Math.sin(a), H + y, oz - x * Math.sin(a) + z * Math.cos(a)];
+const FIXED = [
+  ...Object.keys(BOW).map((k, i) => { const p = spin(((i % 3) - 1) * 0.1, i < 3 ? 0.07 : 0.178, 0.02, -0.44, -0.1, 0.26); return ['ribbon', k, p, [p[0], p[1] - (i < 3 ? 0.03 : 0), p[2]], 0.052]; }),
+  ...Object.keys(PAPER).map((k, i) => { const x = lerp(-0.112, 0.112, (i % 4) / 3) + (i > 3 ? 0.008 : 0), z = i < 4 ? -0.034 : 0.03, L = 0.3 + (0.045 * ((i * 5) % 4)) / 3 + (i < 4 ? 0.05 : 0), up = x * 0.75; return ['paper', k, spin(x + up * 0.17, 0.17, z, 0.45, -0.12, -0.2), spin(x + up * L, L, z + (i < 4 ? -0.12 : 0.05) * L, 0.45, -0.12, -0.2), i < 4 ? 0.026 : 0.03]; }),
+  ['press', 0, spin(-0.05, 0.03, 0, 0.41, 0.13, -0.24), spin(0.05, 0.03, 0, 0.41, 0.13, -0.24), 0.1],
+];
+
 export class BenchSet {
   constructor(world) {
     this.w = world; this.root = new THREE.Group(); this.root.position.set(BENCH.x, 0, BENCH.z); this.root.rotation.y = BENCH.rot; world.scene.add(this.root);
@@ -101,10 +109,12 @@ export class BenchSet {
     const key = q ? q.f.join() + q.w + q.r + (q.name || '') : ''; if (key === this.key) return; this.key = key; if (!q) { if (this.bq) { this.holder.remove(this.bq); this.bq.geometry.dispose(); this.bq = null; this.w.dirty(0.05); } return; }
     const g = bouquetGeo(q, 84); if (this.bq) { this.bq.geometry.dispose(); this.bq.geometry = g; } else { this.bq = new THREE.Mesh(g, mat().fine); this.bq.layers.enable(LAYER.shadow); this.bq.layers.enable(LAYER.height); this.holder.add(this.bq); } this.top = g.boundingBox.max.y; this.k = anim ? 0 : 1; this.w.dirty(anim ? 0.6 : 0.05);
   }
-  // 綁好的時候轉一圈
-  twirl() { this.tspin += TAU; } hop() { if (this.bk <= 0) this.bk = 1; }
+  // 綁好的時候轉一圈；拖曳時跟著手轉（quick：跟得緊一點）
+  twirl() { this.tspin += TAU; } turn(a) { this.tspin += a; this.quick = 0.25; } hop() { if (this.bk <= 0) this.bk = 1; }
+  // 桌上可以點的東西：[種類, 哪一個, 下端, 上端, 半徑]（桌面座標）
+  spots() { const h = this.top || 0.5; return [['bouquet', 0, [TOP[0], TOP[1] + 0.1, TOP[2]], [TOP[0], TOP[1] + h - 0.12, TOP[2]], 0.17], ...FIXED]; }
   update(dt) {
-    if (this.k < 1) { this.k = Math.min(1, this.k + dt / 0.5); } const e = lerp(0.9, 1, easeOutBack(this.k)); this.holder.scale.set(e, lerp(0.94, 1, easeOutBack(this.k)), e); if (Math.abs(this.tspin - this.spin) > 0.001) { this.spin += (this.tspin - this.spin) * (1 - Math.exp(-dt * 3.4)); this.w.dirty(0.05); } else if (this.spin > TAU) { this.spin -= TAU; this.tspin -= TAU; } this.holder.rotation.y = this.spin;
+    if (this.k < 1) { this.k = Math.min(1, this.k + dt / 0.5); } const e = lerp(0.9, 1, easeOutBack(this.k)); this.holder.scale.set(e, lerp(0.94, 1, easeOutBack(this.k)), e); this.quick = Math.max(0, (this.quick || 0) - dt); if (Math.abs(this.tspin - this.spin) > 0.001) { this.spin += (this.tspin - this.spin) * (1 - Math.exp(-dt * (this.quick ? 16 : 3.4))); this.w.dirty(0.05); } else if (Math.abs(this.spin) > TAU) { const n = Math.trunc(this.spin / TAU) * TAU; this.spin -= n; this.tspin -= n; } this.holder.rotation.y = this.spin;
     if (this.bk > 0) { this.bk = Math.max(0, this.bk - dt / 0.5); this.book.position.y = H + 0.005 + 0.025 * Math.sin(this.bk * PI); }
   }
   // 桌上的一點在世界的哪裡

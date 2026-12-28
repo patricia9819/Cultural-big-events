@@ -2,6 +2,7 @@
 // 兩種拿法：drag 按住它直接拖（觸控是長按）；carry 從吊牌或造景小物裡拿起來，跟著游標走，點一下放好
 import * as THREE from 'three';
 import { DECOR, BED_NAME } from '../game/rules.js';
+import { bouquet } from '../game/bouquets.js';
 import { RIN, ROUT, circles, facing, fit } from '../game/lawn.js';
 import { BED_ANG } from '../world/beds.js';
 import { clamp } from '../core/util.js';
@@ -17,10 +18,10 @@ export class Hand {
   // 地面上的一點在畫面的哪裡
   px(x, z) { const p = this.app.project(_v.set(x, 0, z)); return [p.x, p.y]; }
   // 其他造景的占地
-  others(id) { const D = this.app.world.decor; return this.app.game.decors().filter((d) => d.id !== id).flatMap((d) => circles(d.x, d.z, facing(d.x, d.z, d.turn), D.foot(d.id))); }
+  others(id) { const D = this.app.world.decor; return this.app.game.things().filter((d) => d.id !== id).flatMap((d) => circles(d.x, d.z, facing(d.x, d.z, d.turn), D.foot(d.id))); }
   // 拿起來。x, y 是按住它的位置（carry 不用給）
   lift(id, how, x, y) {
-    const { app } = this, g = app.game, rig = app.world.rig, D = app.world.decor, i = g.s.decor.indexOf(id), was = i < 0 ? null : g.decorAt(i), a = clamp(rig.ty, -1.1, 1.1), h = (this.h = { id, how, was, turn: was ? was.turn : 0, foot: D.foot(id), others: this.others(id), x: was ? was.x : Math.sin(a) * 8.4, z: was ? was.z : -Math.cos(a) * 8.4, bed: was ? was.bed : 0, free: true, run: 0, dwell: 0, acc: 0 }); h.wx = h.x; h.wz = h.z;
+    const { app } = this, g = app.game, rig = app.world.rig, D = app.world.decor, was = g.thing(id), a = clamp(rig.ty, -1.1, 1.1), h = (this.h = { id, how, was, turn: was ? was.turn : 0, foot: D.foot(id), others: this.others(id), x: was ? was.x : Math.sin(a) * 8.4, z: was ? was.z : -Math.cos(a) * 8.4, bed: was ? was.bed : 0, free: true, run: 0, dwell: 0, acc: 0 }); h.wx = h.x; h.wz = h.z;
     if (!was) { this._fit(); D.put(id, h.x, h.z, facing(h.x, h.z, h.turn)); } const s = D.get(id); D.hold(id, h.x, h.z, facing(h.x, h.z, h.turn));
     if (how === 'drag') { const p = this.px(h.x, h.z); h.off = [p[0] - x, p[1] - y]; h.m = h.m0 = [x, y]; h.p = p; h.free = false; rig.aim(s, rig.up); } else { rig.tz = 0; rig.aim(s, rig.level === 'beds' ? rig.tilt(s.h + 0.34, 4.7) : 0); }
     app.snd.sfx('lift'); app.root.classList.add('holding'); app.ui.closeTag(); app.ui.hover(null); app.wake(2);
@@ -58,12 +59,12 @@ export class Hand {
   }
   // 放下
   put() {
-    const h = this.h; if (!h) return; const { app } = this, g = app.game, D = DECOR[h.id], w = h.was, moved = !w || Math.hypot(h.x - w.x, h.z - w.z) > 0.01 || Math.abs(h.turn - w.turn) > 0.01, t = g.s.tips; this._end(true); app.quiet = h.id; if (moved && !g.placeDecor(h.id, h.x, h.z, h.turn)) return app.setMode(null);
-    if (!w || w.bed !== h.bed) { const tip = !w && !t.move; t.move = 1; app.ui.toast(`img/d/${h.id}.webp`, w ? `${D.name}搬到${BED_NAME[h.bed]}後方了：${D.eff}` : `${D.name}擺好了：${D.eff}${tip ? '。想換位置，隨時可以再拖曳它' : ''}`, 4600); } if (moved && w) t.moved = (t.moved || 0) + 1; if (h.how === 'carry') app.setMode(null); app.refresh();
+    const h = this.h; if (!h) return; const { app } = this, g = app.game, b = bouquet(g, h.id), eff = b ? '喜歡這些花的客人會更常來' : DECOR[h.id].eff, name = app.thingName(h.id), w = h.was, moved = !w || Math.hypot(h.x - w.x, h.z - w.z) > 0.01 || Math.abs(h.turn - w.turn) > 0.01, t = g.s.tips; this._end(true); app.quiet = h.id; if (moved && !g.putThing(h.id, h.x, h.z, h.turn)) return app.setMode(null);
+    if (!w || w.bed !== h.bed) { const tip = !w && !t.move; t.move = 1; app.ui.toast(app.thingPic(h.id), w ? `${name}搬到${BED_NAME[h.bed]}後方了：${eff}` : `${name}擺好了：${eff}${tip ? '。想換位置，隨時可以再拖曳它' : ''}`, 4600); } if (moved && w) t.moved = (t.moved || 0) + 1; if (h.how === 'carry') app.setMode(null); app.refresh();
   }
   // 不放了：回到原來的地方（新買的先收起來）
   cancel() { if (!this.h) return; this._end(); this.app._sync(true); }
   // look：放好以後，焦點在它身上多留一會兒
   _end(look) { const { app } = this, rig = app.world.rig, id = this.h.id, s = app.world.decor.get(id); this.h = null; app.world.decor.release(id); if (look) { rig.aim(s, rig.up); setTimeout(() => { if (rig.at && rig.at.s === s && !this.h && !app.ui.tagD) rig.aim(null); }, 1900); } else rig.aim(null); rig.snap(); app.root.classList.remove('holding'); app.ui.hold(null); app.wake(4); }
-  bedYaw(id) { const g = this.app.game, i = g.s.decor.indexOf(id); return i < 0 ? undefined : BED_ANG[g.decorAt(i).bed]; }
+  bedYaw(id) { const d = this.app.game.thing(id); return d ? BED_ANG[d.bed] : undefined; }
 }
