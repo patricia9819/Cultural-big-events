@@ -8,7 +8,7 @@ export const corners = ['a', 'b', 'c', 'd'].map((k) => `<i class="corner ${k}">$
 export const tip = `<i class="corner a">${CORNER}</i>`;
 export const X = `<button class="x" data-a="close" aria-label="關閉">${ICON.close}</button>`;
 // 圖片：f 花朵、s 五個階段、d 造景、c 澆水壺、g 客人
-export const pic = (id) => `img/f/${id}.webp`, strip = (id) => `img/s/${id}.webp`, dpic = (id) => `img/d/${id}.webp`, cpic = (id) => `img/c/${id}.webp`, gpic = (id) => `img/g/${id}.webp`;
+export const pic = (id) => `img/f/${id}.webp`, strip = (id) => `img/s/${id}.webp`, dpic = (id) => `img/d/${id}.webp`, cpic = (id) => `img/c/${id}.webp`, gpic = (id) => `img/g/${id}.webp`, ppic = (id) => `img/p/${id}.webp`;
 export const img = (src, alt = '') => `<img src="${src}" alt="${alt}" loading="lazy" draggable="false">`;
 // 這一輪的四顆心：滿了就會帶來一顆種子
 export const hearts = (n) => { const k = n && n % SEED === 0 ? SEED : n % SEED; return `<span class="hearts" role="img" aria-label="${k} 顆心">${[...Array(SEED)].map((_, i) => `<i class="${i < k ? 'on' : ''}">${HEART}</i>`).join('')}</span>`; };

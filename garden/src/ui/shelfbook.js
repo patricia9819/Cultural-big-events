@@ -1,7 +1,7 @@
 // 花朵展示架的介面：下方的分輯標籤、瓶子下的數量小牌、花朵小卡、客人的訂單卡（混進 UI 類別裡使用）
 import { SPECIES, BY_ID } from '../flora/index.js';
 import * as R from '../game/rules.js';
-import { PRESS, stock, sumOf, inStock, pressOf } from '../game/shelf.js';
+import { stock, sumOf, inStock, pressOf } from '../game/shelf.js';
 import { SOON, orderOf, ready, short, left } from '../game/orders.js';
 import { GUESTS, GUEST_IDS } from '../game/guests.js';
 import { ICON } from './icons.js';
@@ -51,10 +51,9 @@ export const SHELFBOOK = {
   openVase(id) { if (this.vId === id) return this.closeVase(); const old = !!this.vc; this.closeTag(); this.closePanel(); if (!old) { this.vc = el('<aside class="vcard paper" role="dialog"></aside>'); this.el.append(this.vc); } this.vId = id; this._vc = ''; this.drawVase(); this._drawLabs(); this.app.snd.sfx('paper'); this.app.wake(1); },
   closeVase() { if (!this.vc) return; this.vc.remove(); this.vc = null; this.vId = null; if (this.sh) this._drawLabs(); this.app.wake(1); },
   drawVase() {
-    const id = this.vId, g = this.g, s = g.s, sp = BY_ID[id], n = stock(s, id), k = sumOf(s, id), lv = pressOf(k), sec = this.sec(sp), v = `data-v="${id}"`; this.vc.setAttribute('aria-label', sec ? '？？？' : sp.zh);
+    const id = this.vId, g = this.g, s = g.s, sp = BY_ID[id], n = stock(s, id), k = sumOf(s, id), sec = this.sec(sp), v = `data-v="${id}"`; this.vc.setAttribute('aria-label', sec ? '？？？' : sp.zh);
     const want = g.orders().filter((o) => need(o, id) > 0), love = GUEST_IDS.filter((q) => GUESTS[q].like.includes(id) && (s.guest.seen[q] || {}).n > 0), pin = s.shelf.pin.includes(id), way = n || sec ? null : this.app.wayTo(id);
-    const press = `<button class="pmark" data-a="press" ${v}>${PRESS.map((m, i) => `<i class="${i < lv ? 'on' : ''}">${ICON[['press', 'star', 'leaf'][i]]}</i>`).join('')}<span>${lv > 2 ? '押花書收齊了，長得快一點' : `再採 ${PRESS[lv] - k} 朵，${['就有押花書籤', '小牌換上金邊', '以後長得快一點'][lv]}`}</span></button>`;
-    const h = `${X}<h3>${sec ? '？？？' : sp.zh}<span class="vol v${sp.vol}">${R.VOL[sp.vol].t}</span></h3>${sec ? `<p class="say">${sp.riddle}</p>` : `<p class="say">${sp.lang}</p><div class="nums"><div class="${n ? '' : 'z'}"><b>${n}</b><small>架上現有</small></div><div><b>${k}</b><small>一共採過</small></div></div>${want.map((o) => `<button class="note by" data-a="order" data-v="${o.id}">${img(gpic(o.id))}<span>${GUESTS[o.id].name}想要 ${need(o, id)} 朵</span></button>`).join('')}${press}`}
+    const h = `${X}<h3>${sec ? '？？？' : sp.zh}<span class="vol v${sp.vol}">${R.VOL[sp.vol].t}</span></h3>${sec ? `<p class="say">${sp.riddle}</p>` : `<p class="say">${sp.lang}</p><div class="nums"><div class="${n ? '' : 'z'}"><b>${n}</b><small>架上現有</small></div><div><b>${k}</b><small>一共採過</small></div></div>${want.map((o) => `<button class="note by" data-a="order" data-v="${o.id}">${img(gpic(o.id))}<span>${GUESTS[o.id].name}想要 ${need(o, id)} 朵</span></button>`).join('')}${this.pmark(id)}`}
       ${love.length && !sec ? `<div class="love"><small>喜歡它的客人</small>${love.map((q) => `<button data-a="guest" data-v="${q}" title="${GUESTS[q].name}">${img(gpic(q), GUESTS[q].name)}</button>`).join('')}</div>` : ''}
       <div class="acts">${n ? btn('pick', 'bouquet', '做花束', 'main', v) : way ? btn('way', way.icon, way.text, 'main', v) : ''}${n || pin ? btn('spin', 'pin', pin ? '已釘選' : '釘選', pin ? 'on' : '', `${v} data-s="click" aria-pressed="${pin}" title="${pin ? '拿掉圖釘' : '一直擺在精選'}"`) : ''}${way && way.k === 'book' ? '' : btn('flower', 'book', '圖鑑', '', v)}</div>`; if (this._vc !== h) { this._vc = h; this.vc.innerHTML = h; }
   },

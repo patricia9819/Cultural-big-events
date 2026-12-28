@@ -195,7 +195,7 @@ class App {
     r.cells.forEach((k, n) => setTimeout(() => w.fx.pour(k, false, skin), n * 110)); this.snd.sfx('water'); this.wake(3.5); if (r.om.length) setTimeout(() => { for (const o of r.om) { const c = CELLS[o.i]; w.fx.burst(c.x, c.y + w.plants.height(o.i), c.z, 'magic'); } const c0 = this.game.s.cells[r.om[0].i]; if (c0) this.ui.toast('star', `${BY_ID[c0.id].zh}${r.om[0].sp.vol === 6 ? '好像想起了什麼祕密' : '對現在的天色有了反應'}，再等等看`, 4600); }, 1500); this.refresh(); return true;
   }
   wipe(i) { const r = this.game.wipe(i); if (!r.ok) { this.snd.sfx('no'); this.ui.toast('wipe', r.why === 'shiny' ? `葉片還亮晶晶的，${R.fmtHours(r.in)}後再擦` : '還太小了，等長出葉子再擦'); return; } this.world.fx.wipe(i); this.snd.sfx('wipe'); this.wake(3); this.ui.toast('wipe', '葉片亮晶晶，接下來三小時會長得快一點'); this.refresh(); }
-  cut(i) { const c = CELLS[i], id = this.game.s.cells[i].id, h = this.world.plants.height(i), r = this.game.cut(i); if (!r) return; this.world.fx.burst(c.x, c.y + h * 0.85, c.z, 'petal', [BY_ID[id].tone || '#f7c6cf', '#fbe3e4', '#fff3d6']); this.snd.sfx('cut'); this.snd.sfx('coin'); const o = this.game.orders().find((q) => q.want.some((w) => w[0] === id && w[2] < w[1])); this.ui.toast(o ? gpic(o.id) : pic(id), `採收了${BY_ID[id].zh}：${r.coins} 枚露水幣、${r.seeds} 顆種子。${o ? `${GUESTS[o.id].name}正在等這種花` : `架上有 ${r.stock} 朵了`}`, o ? 5200 : 0, o ? ['order', o.id] : undefined); this.wake(2); this.refresh(); }
+  cut(i) { const c = CELLS[i], id = this.game.s.cells[i].id, h = this.world.plants.height(i), r = this.game.cut(i); if (!r) return; this.world.fx.burst(c.x, c.y + h * 0.85, c.z, 'petal', [BY_ID[id].tone || '#f7c6cf', '#fbe3e4', '#fff3d6']); this.snd.sfx('cut'); this.snd.sfx('coin'); const o = this.game.orders().find((q) => q.want.some((w) => w[0] === id && w[2] < w[1])); this.ui.toast(o ? gpic(o.id) : pic(id), `採收了${BY_ID[id].zh}：${r.coins} 枚露水幣、${r.seeds} 顆種子。${o ? `${GUESTS[o.id].name}正在等這種花` : `架上有 ${r.stock} 朵了`}`, o ? 5200 : 0, o ? ['order', o.id] : undefined); if (r.press) this.ui.pressNews(id, r.press); this.wake(2); this.refresh(); }
   // 訂單裡的一種花：架上有就交給牠，沒有就去準備
   want(id, f) { if (stock(this.game.s, f)) this.serve(id, f); else { this.snd.sfx('tap'); this.way(f); } }
   remove(i) { const c = CELLS[i]; this.ui.ask = null; if (!this.game.remove(i)) return; this.world.fx.burst(c.x, c.y + 0.05, c.z, 'soil'); this.snd.sfx('dig'); this.ui.closeTag(); if (this.ui.cardI !== null) this.ui.closeCard(); this.refresh(); }
@@ -257,7 +257,7 @@ class App {
     return a ? { k: 'see', i: a.i, icon: 'eye', text: `去看${zh}`, note } : { k: 'book', icon: 'book', text: '怎麼遇見', note: '' };
   }
   way(f) {
-    const o = this.ui.oc && orderOf(this.game, this.ui.oc.id), q = o && o.want.find((w) => w[0] === f), w = this.wayTo(f, q ? q[1] - q[2] - stock(this.game.s, f) : 1); if (this.busy) return; if (w.k === 'book') return this.ui.openBook(f); if (w.k === 'see') return this.visit(w.i); if (this._freeBed() === null) return this.ui.toast('bed', '花圃都種滿了，先空出一格泥土', 4200);
+    const o = this.ui.oc && orderOf(this.game, this.ui.oc.id), q = o && o.want.find((w) => w[0] === f), w = this.wayTo(f, q ? q[1] - q[2] - stock(this.game.s, f) : 1); if (this.busy) return; if (w.k === 'book') return this.ui.openBook(f); this.ui.closePanel(); if (w.k === 'see') return this.visit(w.i); if (this._freeBed() === null) return this.ui.toast('bed', '花圃都種滿了，先空出一格泥土', 4200);
     if (w.k === 'buy') { if (!this.game.buySeed(f)) return; this.snd.sfx('coin'); } this.setMode({ type: 'plant', id: f });
   }
   // 還有空位的花圃在哪個方向，都種滿了就是 null
@@ -282,7 +282,7 @@ class App {
   // 點工作桌上的東西：紙和緞帶直接換上，花束轉一圈，押花書翻開來看
   _desk(h) { const u = this.ui, B = this.world.bench; if (!h) return u.panel && u.closePanel(); if (h.type === 'paper') return u.act('bq-wrap', h.v); if (h.type === 'ribbon') return u.act('bq-rib', h.v); if (h.type === 'press') { B.hop(); this.wake(1); return u.act('press'); } B.twirl(); this.snd.sfx('grow'); this.wake(3); }
   // 從花架上挑一種花，走到工作桌前
-  toBench(f) { if (this.busy) return; this.ui.benchPick(f); if (this.level !== 'table') this.go('table'); }
+  toBench(f) { if (this.busy) return; this.ui.closePanel(); this.ui.benchPick(f); if (this.level !== 'table') this.go('table'); }
   // 包起來
   wrap() {
     const u = this.ui, q = u.bq, B = this.world.bench, r = this.game.wrap(q.f, q.w, q.r); if (!r) { this.snd.sfx('no'); return this._sync(true); } const c = r.b.f.map((f) => BY_ID[f].tone || '#f7c6cf'); u.wrapped(r); this._sync(true); B.twirl();
@@ -374,7 +374,7 @@ class App {
   _bind(win) {
     win.addEventListener('keydown', (e) => {
       if (e.target.closest && e.target.closest('textarea,input')) { if (e.key === 'Escape') this.ui.closeTop(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return; this.lastInput = performance.now(); this.root.classList.remove('zen'); this.keys = true; const k = e.key.toLowerCase();
-      if (k === 'escape') { if (this.hand.drag) this.hand.cancel(); else if (this.mode) this.setMode(null); else if (this.ui.open) this.ui.closeTop(); else if (this.level !== 'garden') this.go('garden'); return; } if (this.ui.lettering || ['book', 'guests', 'press'].includes(this.ui.panel)) return; const hand = this.hand, btn = e.target.closest && e.target.closest('button');
+      if (k === 'escape') { if (this.hand.drag) this.hand.cancel(); else if (this.mode) this.setMode(null); else if (this.ui.open) this.ui.closeTop(); else if (this.level !== 'garden') this.go('garden'); return; } if (this.ui.lettering) return; const own = { book: 'b', guests: 'g', press: 'p' }[this.ui.panel]; if (own) return k === own ? this.ui.closePanel() : undefined; const hand = this.hand, btn = e.target.closest && e.target.closest('button');
       if (k === 'r' && (hand.h || this.ui.tagD)) { if (hand.h) hand.turn(TURN); else this.turnDecor(this.ui.tagD); } else if (hand.h && (k === 'arrowup' || k === 'arrowdown')) hand.nudge(k === 'arrowup' ? -14 : 14); else if (hand.carry && (k === 'enter' || k === ' ') && !btn) hand.put(); else if (k === 'arrowleft' || k === 'a') this.step(-1); else if (k === 'arrowright' || k === 'd') this.step(1); else if (k === 'w') this.ui.act('water'); else if (k === 's') this.ui.act('seeds'); else if (k === 'b') this.ui.act('book'); else if (k === 'g') this.ui.act('guests'); else if (k === 'f') { if (this.level === 'shelf') this.go('garden'); else this.go('shelf'); } else if (k === 't') { if (this.level === 'table') this.go('garden'); else this.go('table'); } else if (k === 'p') this.ui.act('press'); else if (this.level === 'shelf' && /^[0-9]$/.test(k)) this.flip(0, +k); else if (k === 'n') this.ui.act('stars'); else if (k === 'arrowup' && this.level === 'garden') this.go(this.stopIndex('garden') === 1 ? 'house' : 'beds', this.stopIndex('garden') === 0 ? BED_ANG[0] : BED_ANG[3]); else if (k === 'arrowup' && this.level === 'beds') this.go('house'); else if (k === 'arrowdown' && this.level !== 'garden') this.go('garden'); else return; e.preventDefault();
     });
     win.addEventListener('resize', () => this._resize());
