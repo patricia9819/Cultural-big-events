@@ -1,5 +1,5 @@
 // 花束：從架上選的花剪成一束，包一張紙、綁一條緞帶。工作桌、草地、清單裡的小圖用的都是同一個模型。正面朝 +Z
-import { THREE, Batch, PAT, P, C, W, mix, lighten, darken, vary, TAU, PI, lerp, smooth, M, T, RX, RY, RZ, S, rng, shapeFrom, scallop, arc } from './craft.js';
+import { THREE, Batch, PAT, P, C, W, mix, lighten, darken, vary, TAU, PI, lerp, smooth, M, T, RX, RY, RZ, S, rng, shapeFrom, scallop } from './craft.js';
 import { buildPlant } from '../flora/index.js';
 import { lite } from './lite.js';
 

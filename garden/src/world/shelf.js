@@ -1,5 +1,5 @@
 // 花朵展示架：採收的花插瓶擺上去。櫃子是兩面的，一次只看得到一面；翻面時整座轉半圈，換上另一輯的花
-import { THREE, Batch, Scatter, PAT, P, W, mesh, both, mat, shapeFrom, scallop, arc, bez, cScroll, mix, lerp, smooth, clamp, rng, vary, T, M, RX, RY, RZ, S, TAU, PI, LAYER } from './craft.js';
+import { THREE, Batch, Scatter, PAT, P, W, mesh, mat, shapeFrom, scallop, arc, bez, cScroll, mix, lerp, smooth, clamp, rng, vary, T, M, RX, RY, S, TAU, PI, LAYER } from './craft.js';
 import { bead } from '../flora/kit.js';
 import { buildPlant } from '../flora/index.js';
 import { handMeshes, setHands } from './plants.js';

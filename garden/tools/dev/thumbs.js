@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { Engine, LAYER } from '../../src/core/engine.js';
 import { paperMaterial, U } from '../../src/core/paper.js';
-import { Batch, PAT } from '../../src/core/batch.js';
-import { rng, C, mix, T } from '../../src/core/util.js';
+import { Batch } from '../../src/core/batch.js';
+import { rng, mix } from '../../src/core/util.js';
 import { SPECIES, BY_ID, buildPlant } from '../../src/flora/index.js';
 import { DecorSet, DEF } from '../../src/world/decor.js';
 import { CANS, canGeo } from '../../src/world/cans.js';

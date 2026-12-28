@@ -16,7 +16,7 @@ import { facing, fit } from './game/lawn.js';
 import { UI, pic, dpic, cpic, gpic, nameOf } from './ui/ui.js';
 import { GUESTS } from './game/guests.js';
 import { stock, page as shelfPage } from './game/shelf.js';
-import { SOON, orderOf, ready as readyOf, short } from './game/orders.js';
+import { orderOf, ready as readyOf, short } from './game/orders.js';
 import { OUT_MAX, WRAP, RIBBON, bouquet, hasWrap, hasRibbon, nameOf as bqName, placed } from './game/bouquets.js';
 import { bouquetDef } from './world/bouquet.js';
 import { PAGE_N } from './ui/shelfbook.js';
@@ -29,7 +29,7 @@ import { clamp, lerp } from './core/util.js';
 
 const TAU = Math.PI * 2, POKE = { water: 'splash', animal: 'pod', house: 'grow', tea: 'bloom', sky: 'grow' };
 
-const KEY = 'paper-garden-v1', KEY_DEMO = 'paper-garden-demo-v1', KEY_OPT = 'paper-garden-opt-v1', DEMO_SPEED = 240, HOUR = R.HOUR;
+const KEY = 'paper-garden-v1', KEY_DEMO = 'paper-garden-demo-v1', KEY_OPT = 'paper-garden-opt-v1', DEMO_SPEED = 240;
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch { return false; } }, del(k) { try { localStorage.removeItem(k); } catch { /* 沒有儲存空間就算了 */ } } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), DEG = Math.PI / 180;
 // 畫質：像素上限（百萬）、最高像素比、取樣、景深、柔光、陰影、植物細節、更新率 [操作中, 靜置, 放著]
@@ -366,7 +366,9 @@ class App {
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { this.world.rig.tp = [0, 0]; this._hover = null; this.ui.hover(null); hand.leave(); });
     cv.addEventListener('wheel', (e) => { e.preventDefault(); touch(); if (this.busy) return; if (hand.h) { hand.wheel(e.deltaY || e.deltaX); return; } if (this.level === 'shelf') { const t = performance.now(); if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return this.world.rig.wheel(clamp(-e.deltaY, -120, 120) * 0.0022, this.picker.pan(...pos(e), this.W, this.H)); if (t - (this._wt || 0) > 260) this._wx = 0; this._wt = t; this._wx = (this._wx || 0) + e.deltaX; if (Math.abs(this._wx) > 70 && t > (this._wn || 0)) { this._wn = t + 800; this.flip(Math.sign(this._wx)); this._wx = 0; } return; } if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { if (this.level === 'table') { this.world.bench.turn(clamp(e.deltaX, -60, 60) * 0.006); return this.wake(1); } if (this.ui.tagG) this.ui.closeTag(); this.world.rig.turn(clamp(e.deltaX, -60, 60) * 0.0012); return; } this.world.rig.wheel(clamp(-e.deltaY, -120, 120) * 0.0016); }, { passive: false }); cv.addEventListener('contextmenu', (e) => e.preventDefault());
-    this.root.addEventListener('pointerdown', (e) => { this.finger = e.pointerType !== 'mouse'; touch(); this.snd.poke(); }, true); this.root.addEventListener('pointermove', touch, true); setInterval(() => this._hoverTick(), 90); this._bind(window);
+    // 手指點畫面時，小卡可能剛好在手指底下打開；同一下的 click 不能再算到小卡的按鈕上
+    this.root.addEventListener('click', (e) => { if (e.detail && this.from === cv && e.target !== cv) { e.preventDefault(); e.stopPropagation(); } }, true);
+    this.root.addEventListener('pointerdown', (e) => { this.from = e.target; this.finger = e.pointerType !== 'mouse'; touch(); this.snd.poke(); }, true); this.root.addEventListener('pointermove', touch, true); setInterval(() => this._hoverTick(), 90); this._bind(window);
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.win.cancelAnimationFrame(this.raf); this.save(); this.ui.letter({ html: '<div class="title">畫面先休息一下</div><p>顯示卡把畫面收走了，花園的進度都還在。重新整理頁面就能回來。</p>', btns: '<span></span>' }); });
   }
   _how() { const t = this.mode && this.mode.type; return { soil: t === 'plant' || t === 'move', shut: this.ui.open }; } // shut：開著卡片時點花房只會先收起卡片

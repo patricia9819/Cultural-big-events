@@ -4,6 +4,7 @@ import { SPECIES, BY_ID } from '../src/flora/index.js';
 import * as R from '../src/game/rules.js';
 import { GUESTS, GUEST_IDS, SEED } from '../src/game/guests.js';
 import { STARS, STAR_IDS } from '../src/game/stars.js';
+import { RECIPE, WRAP, RIBBON } from '../src/game/bouquets.js';
 
 const zh = (id) => BY_ID[id].zh, pad = (n) => String(n).padStart(2, '0'), esc = (t) => t.replace(/\|/g, '｜');
 const HOW = {
@@ -26,7 +27,10 @@ for (let v = 1; v < R.VOL.length; v++) {
   const L = SPECIES.filter((s) => s.vol === v); o += `\n## ${R.VOL[v].t}　${R.VOL[v].n}（${L.length} 種）\n\n${R.VOL[v].d}\n\n| 編號 | 五階段 | 名稱 | ${COL[v]} | 需要時間 | 花語 |\n|---|---|---|---|---|---|\n`;
   for (const s of L) o += `| ${pad(s.no)} | <img src="img/s/${s.id}.webp" width="300" alt="${s.zh}的五個階段"> | **${s.zh}**<br>${s.en}<br><i>${s.la}</i> | ${esc(HOW[v](s))} | ${TIME[v](s)} | ${esc(s.lang)} |\n`;
 }
-o += `\n## 花園客人\n\n花圃裡有花盛開時，小動物會來作客，最多同時兩位，一次待 2～3.5 小時。打招呼一顆心，送一朵牠喜歡的花再一顆心，每 ${SEED} 顆心會收到一顆種子。下雨、下雪時大多不出門。\n\n| 客人 | 名字 | 什麼時候會來 | 喜歡的花 | 伴手禮 |\n|---|---|---|---|---|\n`; for (const id of GUEST_IDS) { const G = GUESTS[id]; o += `| <img src="img/g/${id}.webp" width="84" alt="${G.name}"> | **${G.name}**<br>${G.bio} | ${when(G)} | ${G.like.map(zh).join('、')} | ${zh(G.seed)} |\n`; }
+o += `\n## 花園客人\n\n花圃裡有花盛開時，小動物會來作客，最多同時兩位，一次待 2～3.5 小時。打招呼一顆心，把牠要的花湊齊再一顆（四朵以上兩顆），送牠花束也一顆，每 ${SEED} 顆心會收到一顆種子。下雨、下雪時大多不出門。\n\n牠要的花大多是喜歡的那幾種；如果你都存夠了，也會想試試別的、你種得出來的花。\n\n| 客人 | 名字 | 什麼時候會來 | 喜歡的花 | 伴手禮 |\n|---|---|---|---|---|\n`; for (const id of GUEST_IDS) { const G = GUESTS[id]; o += `| <img src="img/g/${id}.webp" width="84" alt="${G.name}"> | **${G.name}**<br>${G.bio} | ${when(G)} | ${G.like.map(zh).join('、')} | ${zh(G.seed)} |\n`; }
+const any = (a, n) => (Array.isArray(a) ? `${a.map(zh).join('／')} 任一種` : zh(a)) + ` ×${n}`, mix = (q) => (q.same ? `同一種花 ×${q.same}` : q.kinds ? `${q.kinds} 種不一樣的花` : q.pick ? `${q.pick[0].map(zh).join('、')}，任 ${q.pick[1]} 種` : q.need.map(([a, n]) => any(a, n)).join('<br>')), free = (o, u) => Object.values(o).map((w) => (w.at ? `${w.name}（${w.at} ${u}）` : w.name)).join('、');
+o += `\n## 花束譜\n\n花束要 3～7 朵花。湊齊下面的花就會變成有名字的花束，多放別的花也可以。\n\n| 花束 | 需要的花 | 提示 |\n|---|---|---|\n`; for (const q of Object.values(RECIPE)) o += `| **${q.name}**<br>${q.line} | ${mix(q)} | ${q.hint} |\n`;
+o += `\n- 包裝紙，看押花書有幾枚書籤：${free(WRAP, '枚')}\n- 緞帶，看包過幾種有名字的花束：${free(RIBBON, '種')}\n`;
 o += `\n## 星座\n\n一開始看得到兩個。連好一個之後，大約五小時雲會再散開一片。\n\n| 星座 | 圖案的故事 | 星星 | 種子 |\n|---|---|---|---|\n`; for (const id of STAR_IDS) { const S = STARS[id]; o += `| **${S.name}**<br><i>${S.en}</i> | ${S.story} | ${S.s.length} 顆 | ${zh(S.seed)} |\n`; }
 o += `\n## 造景的效果\n\n花圃後方的草地一共能擺 16 件造景，位置隨你喜歡，效果給離它最近的那座花圃。同一座花圃的生長加成最多 60%。\n\n| 造景 | 名稱 | 分類 | 價格 | 效果 |\n|---|---|---|---|---|\n`; for (const [id, d] of Object.entries(R.DECOR)) o += `| <img src="img/d/${id}.webp" width="96" alt="${d.name}"> | **${d.name}**<br>${d.desc} | ${R.DECOR_CAT[d.cat]} | ${d.price} | ${d.eff} |\n`;
 o += `\n## 澆水壺的外觀\n\n只換樣子，不影響澆水量。買過就能隨時更換。\n\n| 外觀 | 名稱 | 價格 |\n|---|---|---|\n`; for (const [id, k] of Object.entries(R.SKIN)) o += `| <img src="img/c/${id}.webp" width="120" alt="${k.name}"> | **${k.name}**<br>${k.desc} | ${k.price || '一開始就有'} |\n`;

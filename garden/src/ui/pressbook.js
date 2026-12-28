@@ -6,7 +6,7 @@ import { WRAP } from '../game/bouquets.js';
 import { ICON, FLOURISH } from './icons.js';
 import { el, img, btn, tip, X, ppic } from './kit.js';
 
-const STEP = [['press', '押花書籤', () => '壓一朵，做成書籤'], ['star', '金邊小牌', () => '展示架上的小牌鑲一圈金邊'], ['leaf', '長得快一點', (n) => `以後種${n}，時間少一成`]];
+const STEP = [['press', '押花書籤', () => '壓一朵，做成書籤'], ['star', '金邊小牌', () => '展示架上的小牌鑲一圈金邊'], ['leaf', '長得快一點', (n) => `以後種${n}，速度快一成`]];
 
 export const PRESSBOOK = {
   // 三個階段的小圖示，加上下一階段還差幾朵

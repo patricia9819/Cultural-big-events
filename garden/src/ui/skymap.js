@@ -1,7 +1,7 @@
 // 仰望星空的介面：小星圖、畫面下方的星座卡、星星寄來的信
 import { BY_ID } from '../flora/index.js';
 import * as R from '../game/rules.js';
-import { ICON, FLOURISH } from './icons.js';
+import { FLOURISH } from './icons.js';
 import { STARS, STAR_IDS, STAR_N, ORDER, isOpen, linksOf } from '../game/stars.js';
 import { svgArt } from '../game/starart.js';
 import { el, pic, strip, img, btn } from './kit.js';

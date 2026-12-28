@@ -1,5 +1,5 @@
 // 花園客人的舞臺：木樁座位、像立體卡片一樣展開進場，平常會呼吸、眨眼、抖耳朵、四處看看，還沒打招呼時會向你揮手
-import { THREE, Batch, PAT, P, mix, lighten, darken, C, TAU, PI, lerp, smooth, clamp, M, T, RX, RY, RZ, S, rng, mesh, Scatter } from './craft.js';
+import { THREE, Batch, PAT, P, mix, lighten, C, TAU, PI, lerp, smooth, clamp, M, T, RX, RY, RZ, S, rng, mesh, Scatter } from './craft.js';
 import { easeOutBack } from '../core/util.js';
 import { buildPlant } from '../flora/index.js';
 import { tuft } from './decorkit.js';
