@@ -16,6 +16,9 @@ const SC = { waterlily: 1.05, stardust: 0.95, wisteria: 0.95, butterflyorchid: 0
 
 let hg = null;
 const handGeo = () => hg || (hg = ['h', 'm'].map((k) => { const b = new Batch(200); clockHands(b, 1, k); return b.geometry(); }));
+// 時計花的指針：每朵花兩根，跟著現在的時間走
+export const handMeshes = (hs) => { if (!hs || !hs.length) return null; const L = []; for (const h of hs) for (let k = 0; k < 2; k++) { const m = new THREE.Mesh(handGeo()[k], mat().fine); m.matrixAutoUpdate = false; m.userData = { m: h.m, R: h.R, k }; L.push(m); } return L; };
+export const setHands = (L, z) => { const d = new Date(), a = [((d.getHours() % 12) + d.getMinutes() / 60) / 12, (d.getMinutes() + d.getSeconds() / 60) / 60]; for (const h of L) { const u = h.userData; h.matrix.makeScale(z, z, z).multiply(u.m).multiply(_r.makeRotationY(-a[u.k] * TAU)).multiply(_s.makeScale(u.R, u.R, u.R)); h.matrixWorldNeedsUpdate = true; } };
 
 export class Plants {
   constructor(world) {
@@ -43,7 +46,7 @@ export class Plants {
   _mesh(i) {
     const s = this.slots[i], p = s.cur; if (!p) return; const q = this.detail[i], key = p.id + p.stage + p.seed + q; if (s.key === key && s.mesh) return; s.key = key; const g = this.geo(p.id, p.stage, p.seed, q);
     if (!s.mesh) { s.mesh = new THREE.Mesh(g, mat().fine); s.mesh.layers.enable(LAYER.shadow); s.mesh.layers.enable(LAYER.height); s.g.add(s.mesh); } else s.mesh.geometry = g;
-    if (s.hands) { s.g.remove(...s.hands); s.hands = null; } const hs = g.userData.hands; if (hs && hs.length) { s.hands = []; for (const h of hs) for (let k = 0; k < 2; k++) { const m = new THREE.Mesh(handGeo()[k], mat().fine); m.matrixAutoUpdate = false; m.userData = { m: h.m, R: h.R, k }; s.hands.push(m); s.g.add(m); } }
+    if (s.hands) s.g.remove(...s.hands); s.hands = handMeshes(g.userData.hands); if (s.hands) s.g.add(...s.hands);
   }
   // 近景換上高細節模型（每格每次只重建一株，避免卡頓）
   setDetail(fn) { this.queue.length = 0; CELLS.forEach((c, i) => { const q = fn(c, i); if (q !== this.detail[i]) this.queue.push([i, q]); }); }
@@ -54,7 +57,7 @@ export class Plants {
     for (const s of this.slots) {
       if (!s.mesh) continue; if (s.k < 1) { s.k = Math.min(1, s.k + dt / (s.leaving ? 0.45 : 1.0)); if (s.leaving && s.k >= 1) { this._clear(s); continue; } }
       const p = s.cur, base = s.c.s * (p ? SC[p.id] || 1 : 1), gr = p ? (p.stage === 4 ? 1 : lerp(0.86, 1.0, clamp(s.prog))) : 1, e = s.leaving ? 1 - smooth(0, 1, s.k) : s.k < 1 ? lerp(s.from, 1, easeOutBack(s.k)) : 1, z = Math.max(0.001, base * gr * e); s.mesh.scale.setScalar(z);
-      if (s.hands) { const d = new Date(), a = [((d.getHours() % 12) + d.getMinutes() / 60) / 12, (d.getMinutes() + d.getSeconds() / 60) / 60]; for (const h of s.hands) { const u = h.userData; h.matrix.makeScale(z, z, z).multiply(u.m).multiply(_r.makeRotationY(-a[u.k] * TAU)).multiply(_s.makeScale(u.R, u.R, u.R)); h.matrixWorldNeedsUpdate = true; } }
+      if (s.hands) setHands(s.hands, z);
     }
   }
   height(i) { const s = this.slots[i]; return s.mesh ? s.mesh.geometry.boundingBox.max.y * s.mesh.scale.x : 0.05; }
