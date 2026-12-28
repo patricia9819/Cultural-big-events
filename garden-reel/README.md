@@ -28,7 +28,7 @@ npm i --no-save playwright && npx playwright install chromium
 
 node scene/render.cjs --gpu       # 逐格算圖，存到 public/shots/；沒有顯示卡就拿掉 --gpu
 npm run dev                       # 打開 Remotion Studio 預覽
-npx remotion render GardenReel out/garden-reel.mp4 --crf 16
+npx remotion render GardenReel out/garden-reel.mp4 --crf 16 --x264-preset slow
 ```
 
 - `public/shots/` 是算出來的圖，不放進 git。算到一半中斷也沒關係，再跑一次會從缺的格子接下去；改了某一幕，加 `--shots 幕名 --force` 只重算那一幕。
