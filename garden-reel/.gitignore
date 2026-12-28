@@ -1,0 +1,38 @@
+node_modules
+dist
+.DS_Store
+.env
+
+# Ignore the output video from Git but not videos you import into src/.
+out
+
+# 逐格算出來的圖（scene/render.cjs 產生，檔案很大）
+public/shots
+
+# skills:start
+/.claude/skills/agent-wrapped
+/.claude/skills/figma
+/.claude/skills/hyperframes
+/.claude/skills/hyperframes-cli
+/.claude/skills/hyperframes-docs
+/.claude/skills/hyperframes-registry
+/.claude/skills/media-use
+/.claude/skills/remotion-best-practices
+/.claude/skills/remotion-captions
+/.claude/skills/remotion-create
+/.claude/skills/remotion-docs
+/.claude/skills/remotion-elements
+/.claude/skills/remotion-interactivity
+/.claude/skills/remotion-license
+/.claude/skills/remotion-maps
+/.claude/skills/remotion-markup
+/.claude/skills/remotion-multimedia
+/.claude/skills/remotion-render
+/.claude/skills/remotion-saas
+/.claude/skills/remotion-studio
+/.claude/skills/remotion-to-hyperframes
+/.claude/skills/remotion-upgrade
+/.claude/skills/reverse-any-video
+/.claude/skills/slideshow
+/.claude/skills/style-sampling
+# skills:end

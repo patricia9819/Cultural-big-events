@@ -1,4 +1,4 @@
-> 紙雕小花園（`garden/`）的進度另外記在 [garden/PROGRESS.md](garden/PROGRESS.md)。下面是 Reels 動畫的進度。
+> 紙雕小花園（`garden/`）的進度另外記在 [garden/PROGRESS.md](garden/PROGRESS.md)。它的直式宣傳短片在 `garden-reel/`，進度記在 [garden-reel/PROGRESS.md](garden-reel/PROGRESS.md)。下面是 Reels 動畫的進度。
 
 # PROGRESS：〈乖乖上班吧〉直式 Reels 動畫（第二版）
 
