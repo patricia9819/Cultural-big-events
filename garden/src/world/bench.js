@@ -35,7 +35,7 @@ function table(b) {
 // 緞帶架：兩層橫桿，六捲緞帶
 function ribbons(b) {
   const wd = '#f3e8d8'; b.set({ pat: PAT.wood }, () => { for (const s of [-1, 1]) { b.at(T(s * 0.165, 0, 0), () => { b.lathe([[0.012, 0], [0.012, 0.23], [0.017, 0.24], [0.012, 0.25], [0.018, 0.266], [0.0001, 0.284]], 14, wd, { hard: false }); b.at(T(0, 0.011, 0), () => b.box(0.03, 0.022, 0.13, wd, { bevel: 0.005 })); }); } });
-  Object.keys(BOW).forEach((k, i) => { const x = ((i % 3) - 1) * 0.1, y = i < 3 ? 0.075 : 0.178, c = C(BOW[k]), gold = k === 'gold' ? -0.7 : 0; b.at(M(T(x, y, 0), RZ(PI / 2)), () => {
+  Object.keys(BOW).forEach((k, i) => { const x = ((i % 3) - 1) * 0.1, y = i < 3 ? 0.075 : 0.178, c = lighten(C(BOW[k]), k === 'cream' ? 0 : 0.34), gold = k === 'gold' ? -0.7 : 0; b.at(M(T(x, y, 0), RZ(PI / 2)), () => {
     b.set({ pat: 0 }, () => { for (const s of [-1, 1]) { b.lathe([[0.008, s * 0.033 - 0.003], [0.047, s * 0.033 - 0.003], [0.047, s * 0.033 + 0.003], [0.008, s * 0.033 + 0.003]], 26, '#fdf8ee'); b.lathe([[0.014, s * 0.0365], [0.0001, s * 0.0365 + 0.0005]], 14, '#e9d6bd'); } });
     b.set({ pat: 0, glow: gold }, () => b.lathe([[0.036, -0.029], [0.039, -0.02], [0.037, -0.008], [0.0395, 0.004], [0.037, 0.016], [0.0385, 0.029]], 26, (t) => mix(darken(c, 0.07), lighten(c, 0.14), (Math.sin(t * 40) + 1) / 2), { hard: false })); });
     // 垂下來的一小段
@@ -52,7 +52,7 @@ function papers(b, r) {
 }
 // 押花書：玫瑰色的布面、金色書角，封面框著一朵壓平的花
 export function pressBook(b, r) {
-  const w = 0.2, h = 0.262, t = 0.044, cv = '#d598a4', cd = '#c4838f'; b.set({ pat: PAT.crepe }, () => { b.at(T(0, 0.004, 0), () => b.box(w, 0.007, h, cd, { bevel: 0.002 })); b.at(T(0, t, 0), () => b.box(w, 0.008, h, cv, { bevel: 0.003, edge: '#ecc3ca' })); b.at(M(T(-w / 2 + 0.001, t / 2 + 0.002, 0), RX(PI / 2)), () => b.lathe([[0.024, -h / 2], [0.024, h / 2]], 14, cv, { arc: PI, a0: PI / 2, hard: false })); });
+  const w = 0.2, h = 0.262, t = 0.044, cv = '#e4b6bd', cd = '#d59fa9'; b.set({ pat: PAT.crepe }, () => { b.at(T(0, 0.004, 0), () => b.box(w, 0.007, h, cd, { bevel: 0.002 })); b.at(T(0, t, 0), () => b.box(w, 0.008, h, cv, { bevel: 0.003, edge: '#f7dcdf' })); b.at(M(T(-w / 2 + 0.001, t / 2 + 0.002, 0), RX(PI / 2)), () => b.lathe([[0.024, -h / 2], [0.024, h / 2]], 14, cv, { arc: PI, a0: PI / 2, hard: false })); });
   b.set({ pat: 0 }, () => { for (let i = 0; i < 5; i++) b.at(T(0.004, 0.0115 + i * 0.0068, 0), () => b.box(w - 0.016 - (i % 2) * 0.003, 0.0058, h - 0.014 - (i % 3) * 0.003, i % 2 ? '#fdf6e8' : '#f3e6d0')); });
   b.at(T(0.006, t + 0.0042, 0), () => {
     b.set({ pat: 0, glow: -0.85 }, () => { for (const x of [-1, 1]) for (const z of [-1, 1]) b.at(M(T(x * (w / 2 - 0.007) - 0.006, 0, z * (h / 2 - 0.001)), RY(0)), () => b.at(RX(-PI / 2), () => b.slab(shapeFrom([[0, 0], [-x * 0.034, 0], [0, z * 0.034]]), 0.0016, W.goldL))); const p = []; for (let i = 0; i <= 40; i++) { const a = (i / 40) * TAU; p.push([Math.cos(a) * 0.063, 0.002, Math.sin(a) * 0.084]); } b.tube(p, 0.0024, W.gold, 5); });
@@ -69,7 +69,7 @@ function scissors(b) {
 function garland(b) {
   const y0 = 1.8, A = [-0.86, -0.36], B = [0.86, -0.36], q = (t, d = 0.17) => [lerp(A[0], B[0], t), y0 - 0.03 - d * 4 * t * (1 - t), lerp(A[1], B[1], t)];
   b.set({ pat: PAT.wood }, () => { for (const [x, z] of [A, B]) b.at(T(x, 0, z), () => b.lathe([[0.032, 0], [0.034, 0.05], [0.016, 0.09], [0.014, y0 - 0.02], [0.022, y0], [0.014, y0 + 0.015], [0.024, y0 + 0.04], [0.0001, y0 + 0.075]], 14, '#f6efe3', { hard: false })); });
-  b.set({ pat: 0 }, () => { b.tube([...Array(37)].map((_, i) => q(i / 36)), 0.0028, '#e9d9bd', 4); const cs = ['#f3c3cb', '#fdf3e0', '#c9b9e6', '#b9d9c8', '#f3dc9f', '#b9cfe6']; for (let i = 0; i < 11; i++) { const [x, y, z] = q((i + 0.5) / 11); b.at(M(T(x, y - 0.002, z), RZ((i - 5) * 0.012)), () => b.slab(shapeFrom([[-0.052, 0], [0.052, 0], [0, -0.1]]), 0.003, cs[i % 6], { edge: '#ffffff' })); } });
+  b.set({ pat: 0 }, () => { b.tube([...Array(37)].map((_, i) => q(i / 36)), 0.0028, '#e9d9bd', 4); const cs = ['#f8d6db', '#fdf7ea', '#ddd3f0', '#d3e8dc', '#f9eac6', '#d3e2f1']; for (let i = 0; i < 11; i++) { const [x, y, z] = q((i + 0.5) / 11); b.at(M(T(x, y - 0.002, z), RZ((i - 5) * 0.012)), () => b.slab(shapeFrom([[-0.052, 0], [0.052, 0], [0, -0.1]]), 0.003, cs[i % 6], { edge: '#ffffff' })); } });
   b.set({ pat: 0, glow: 1.5, trans: 0.4 }, () => { for (let i = 0; i < 10; i++) { const [x, y, z] = q((i + 1) / 11); b.at(M(T(x, y - 0.024, z + 0.006), S(1, 1.25, 1)), () => b.ball(0, 0, 0, 0.0155, i % 2 ? '#fdeecb' : '#fbdcd2', { nu: 6, nv: 9 })); } });
 }
 // 桌子底下的花桶與花籃
@@ -86,7 +86,7 @@ function beyond(b, sc, r) {
 export class BenchSet {
   constructor(world) {
     this.w = world; this.root = new THREE.Group(); this.root.position.set(BENCH.x, 0, BENCH.z); this.root.rotation.y = BENCH.rot; world.scene.add(this.root);
-    const b = new Batch(40000), sc = new Scatter(), r = rng('bench'); table(b); b.at(M(T(-0.44, H + 0.004, -0.1), RY(0.26)), () => ribbons(b)); b.at(M(T(0.45, H + 0.004, -0.12), RY(-0.2)), () => papers(b, r)); b.at(M(T(-0.36, H + 0.005, 0.15), RY(0.7)), () => scissors(b)); garland(b); buckets(b, sc, r);
+    const b = new Batch(40000), sc = new Scatter(), r = rng('bench'); table(b); b.at(M(T(-0.44, H + 0.004, -0.1), RY(0.26)), () => ribbons(b)); b.at(M(T(0.45, H + 0.004, -0.12), RY(-0.2)), () => papers(b, r)); b.at(M(T(-0.35, H + 0.004, 0.115), RY(0.95), S(1.6)), () => scissors(b)); garland(b); buckets(b, sc, r);
     b.at(M(T(TOP[0], H + 0.004, TOP[2]), RX(-PI / 2)), () => { b.set({ pat: 0 }, () => { b.slab(shapeFrom(scallop(0, 0, 0.155, 0.155, 20, 0.05)), 0.003, '#f7d7da'); b.at(T(0, 0, 0.003), () => b.slab(shapeFrom(scallop(0, 0, 0.135, 0.135, 20, 0.05)), 0.0025, '#fffdf8')); }); }); b.at(T(TOP[0], TOP[1] - 0.004, TOP[2]), () => ringStand(b, 0.058, 0.092));
     for (let i = 0; i < 13; i++) { const a = r() * TAU, q = r.r(0.17, 0.3); sc.on(i % 3 ? 'blossom' : 'leaf', [clamp(Math.cos(a) * q * 1.35, -0.6, 0.6), H + 0.01, clamp(Math.sin(a) * q + 0.06, -0.2, 0.26)], [0, 1, 0], i % 3 ? 0.017 : 0.032, i % 3 ? r.pick(['#f6c6ce', '#fdf3dc', '#d9cdef']) : '#b3c8a3', r, 0.12); }
     this.root.add(mesh(b, 'fine'), ...sc.build(0.04, {}));

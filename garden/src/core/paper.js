@@ -163,10 +163,10 @@ void paperPattern(int id, vec2 q, inout float h, inout vec3 alb, inout float gl,
 
 const vert = /* glsl */`
 attribute vec3 color; attribute vec2 puv; attribute vec4 aux;
-centroid varying vec3 vCol; centroid varying vec2 vQ; centroid varying vec4 vAux; varying vec3 vW, vN, vO;
+centroid varying vec3 vCol; centroid varying vec2 vQ; centroid varying vec4 vAux; varying vec3 vW, vN, vO, vM;
 uniform float uTime; uniform vec3 uWind;
 void main(){
-  mat4 m = modelMatrix; vec3 n = normal; vO = position; vCol = color;
+  mat4 m = modelMatrix; vec3 n = normal; vO = position; vM = normal; vCol = color;
   #ifdef USE_INSTANCING
     m = modelMatrix * instanceMatrix; mat3 im = mat3(m); n /= vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2])); vO = position * 1. + instanceMatrix[3].xyz * 3.7;
   #endif
@@ -181,13 +181,14 @@ void main(){
 }`;
 
 const frag = /* glsl */`
-centroid varying vec3 vCol; centroid varying vec2 vQ; centroid varying vec4 vAux; varying vec3 vW, vN, vO;
+centroid varying vec3 vCol; centroid varying vec2 vQ; centroid varying vec4 vAux; varying vec3 vW, vN, vO, vM;
 uniform float uOpacity; uniform vec2 uGS; uniform vec3 uTint; uniform float uGrainK;
 ${LIGHT_GLSL}
 ${PATTERN_GLSL}
 void main(){
   vec3 N0 = dot(vN, vN) > 1e-6 ? normalize(vN) : vec3(0., 1., 0.); if (!gl_FrontFacing) N0 = -N0;
-  vec3 alb = vCol * uTint, an = abs(N0); float tr = vAux.z, gl = max(vAux.w, 0.), foil = max(-vAux.w, 0.), h = 0.;
+  vec3 alb = vCol * uTint, an = abs(vM); // 紙紋貼在物件自己的面上，轉了角度也不會拉長
+  float tr = vAux.z, gl = max(vAux.w, 0.), foil = max(-vAux.w, 0.), h = 0.;
   vec2 gq = an.y > an.x && an.y > an.z ? vO.xz : (an.x > an.z ? vO.zy : vO.xy);
   vec4 g1 = texture2D(uGrain, gq * uGS.x), g2 = texture2D(uGrain, gq * uGS.y + .37);
   h += (g1.r - .5) * .0011 * uGrainK / uGS.x + (g2.r - .5) * .0011 * uGrainK / uGS.y;

@@ -20,6 +20,7 @@ import { SPECIES } from '../flora/index.js';
 import { Sky } from './sky.js';
 import { ShelfSet, SHELF } from './shelf.js';
 import { BenchSet, BENCH } from './bench.js';
+import { photo, photoOf } from './photo.js';
 const SEE = [-0.17, 0, 0.17].flatMap((u) => [[u, 0.06, 0.25], [u, 0.3, 0.45], [u, 0.6, 0.9], [u, 0.88, 1.2]]); // 客人身上要看得到的地方：左右、高低、多重要
 
 const FOCUS = { garden: [0, 0.6, -2.5, 17, 0.05], beds: [0, 0.6, -2.4, 9.5, 0.045], house: [0, 1.4, -13, 6.0, 0.02], sky: [0, 0.6, -2.5, 17, 0.05], shelf: [SHELF.x + 0.7, 0.8, SHELF.z - 0.3, 6.4, 0.035], table: [BENCH.x, 0.8, BENCH.z, 4.4, 0.028] };
@@ -47,6 +48,8 @@ export class World {
       for (const [u, v, w] of SEE) { const tx = s.x + Math.cos(a) * u, tz = s.z - Math.sin(a) * u, ty = lerp(0.32, s.h, v), dx = tx - cx, dz = tz - cz, L = dx * dx + dz * dz; if (O.some(([x, z, r, top]) => { const t = clamp(((x - cx) * dx + (z - cz) * dz) / L); return t < 0.97 && lerp(y, ty, t) < top && Math.hypot(x - cx - dx * t, z - cz - dz * t) < r; })) cost += w; } if (cost < low) { low = cost; best = a; }
     } return best;
   }
+  // 花束的小照片（去背的圖）：now 是 false 時，只拿已經拍好的
+  photo(q, now = true) { return now ? photo(this, q) : photoOf(q); }
   setFocus(lv) { this.focusLv = lv; this.env.setHouse(lv === 'house'); this.dirty(0); }
   focusFor(lv) { this.focusLv = lv; this.env.setHouse(lv === 'house'); this._shadows(); }
   dirty(hold = 0) { this.sh = Math.max(this.sh, hold + 0.001); }
