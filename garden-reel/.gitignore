@@ -9,6 +9,10 @@ out
 # 逐格算出來的圖（scene/render.cjs 產生，檔案很大）
 public/shots
 
+# 演奏配樂用的樂器錄音（要用時再下載，做法在 README）
+samples
+__pycache__
+
 # skills:start
 /.claude/skills/agent-wrapped
 /.claude/skills/figma
