@@ -1,10 +1,11 @@
 // 花園客人的舞臺：木樁座位、像立體卡片一樣展開進場，平常會呼吸、眨眼、抖耳朵、四處看看，還沒打招呼時會向你揮手
-import { THREE, Batch, PAT, P, mix, lighten, darken, C, TAU, PI, lerp, smooth, clamp, M, T, RX, RY, RZ, S, rng, mesh, Scatter } from './craft.js';
+import { THREE, Batch, PAT, P, mix, lighten, C, TAU, PI, lerp, smooth, clamp, M, T, RX, RY, RZ, S, rng, mesh, Scatter } from './craft.js';
 import { easeOutBack } from '../core/util.js';
 import { buildPlant } from '../flora/index.js';
 import { tuft } from './decorkit.js';
 import { daisy, goldK } from './guestkit.js';
 import { Puppet } from './puppet.js';
+import { bouquetGeo } from './bouquet.js';
 
 export const SEAT = 0.3; // 座位的高度：站在花圃後面也看得到
 const RS = 0.186, HS = 0.262, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -41,7 +42,7 @@ export class GuestSet {
     return { id, g, p, seat, x: 0, z: 0, rot: 0, k: 0, gone: false, hi: false, on: false, h: SEAT + sz.h, r: sz.r, hy: SEAT + p.head.position.y * p.D.size + 0.1, ph: r() * 9, blink: 1.6, lids: 0, ear: 2.4, ek: p.ears.map(() => 0), wait: 1.7, wk: 0, wt: 0, lt: 0, mode: 0, side: 0, hx: 0, hyw: 0, tz: 0, tzT: 0, yaw: 0, joy: 0, hop: 0, spin: 0, talk: 0, hold: null, lk: 0 };
   }
   // 來了：anim 為 false 時直接出現在那裡（剛打開花園的時候）
-  come(id, x, z, rot, o = {}) { const old = this.items.get(id); if (old) this.leave(id, o.anim); const s = this._make(id); Object.assign(s, { x, z, rot, k: o.anim === false ? 1 : 0, hi: !!o.hi, fy: o.see ? wrap(Math.atan2(o.see.x - x, o.see.z - z) - rot) : 0 }); s.g.position.set(x, 0, z); s.g.rotation.y = rot; this.items.set(id, s); if (o.gift) this.give(id, o.gift); this._pose(s, 0); if (o.anim === false) this.world.dirty(0.05); else { this.world.dirty(1.7); this.world.fx.burst(x, 0.1, z, 'leaf'); } return s; }
+  come(id, x, z, rot, o = {}) { const old = this.items.get(id); if (old) this.leave(id, o.anim); const s = this._make(id); Object.assign(s, { x, z, rot, k: o.anim === false ? 1 : 0, hi: !!o.hi, fy: o.see ? wrap(Math.atan2(o.see.x - x, o.see.z - z) - rot) : 0 }); s.g.position.set(x, 0, z); s.g.rotation.y = rot; this.items.set(id, s); if (o.gift || (o.bq && o.bq.f)) this.give(id, o.gift, o.bq); this._pose(s, 0); if (o.anim === false) this.world.dirty(0.05); else { this.world.dirty(1.7); this.world.fx.burst(x, 0.1, z, 'leaf'); } return s; }
   leave(id, anim = true) { const s = this.items.get(id); if (!s) return; this.items.delete(id); if (anim === false) { this._del(s); this.world.dirty(0.05); return; } s.gone = true; s.on = false; this.out.push(s); this.world.dirty(1.1); }
   _del(s) { this.g.remove(s.g); s.g.traverse((m) => { if (m.isInstancedMesh) m.dispose(); }); if (s.hold) s.hold.geometry.dispose(); }
   // 打招呼：瞇著眼睛笑、跳兩下
@@ -49,8 +50,11 @@ export class GuestSet {
   // 開口說話：頭輕輕點著
   say(id) { const s = this.get(id); if (s) { s.talk = 1.5; s.mode = 0; s.lt = 4; } }
   // 收到花：轉一圈，把花拿在手上
-  thank(id, f) { const s = this.get(id); if (!s) return; this.give(id, f); s.joy = 3.4; s.spin = 1; s.hop = 1; this.world.fx.burst(s.x, s.h, s.z, 'heart'); this.world.fx.burst(s.x, s.h - 0.12, s.z, 'petal'); }
-  give(id, f) { const s = this.get(id); if (!s) return; if (s.hold) { s.hold.parent.remove(s.hold); s.hold.geometry.dispose(); } let g; try { g = buildPlant(f, 4, 'gift', 0.6); } catch { return; } g.computeBoundingBox(); const m = mesh(g, 'fine'), k = 0.2 / Math.max(0.12, g.boundingBox.max.y); m.scale.setScalar(k); m.position.set(0.05, -0.108, 0.04); s.hold = m; s.p.armL.add(m); }
+  thank(id, f, bq) { const s = this.get(id); if (!s) return; this.give(id, f, bq); s.joy = 3.4; s.spin = 1; s.hop = 1; this.world.fx.burst(s.x, s.h, s.z, 'heart'); this.world.fx.burst(s.x, s.h - 0.12, s.z, 'petal'); }
+  // f 一朵花；bq 是一整束
+  give(id, f, bq) { const s = this.get(id); if (!s) return; if (s.hold) { s.hold.parent.remove(s.hold); s.hold.geometry.dispose(); s.hold = null; } if (bq && bq.f) return this._hug(s, bq); let g; try { g = buildPlant(f, 4, 'gift', 0.6); } catch { return; } g.computeBoundingBox(); const m = mesh(g, 'fine'), k = 0.2 / Math.max(0.12, g.boundingBox.max.y); m.scale.setScalar(k); m.position.set(0.05, -0.108, 0.04); s.hold = m; s.p.armL.add(m); }
+  // 抱著花束：比單朵花大一點，斜斜靠在胸前
+  _hug(s, bq) { const g = bouquetGeo(bq, 34), m = mesh(g, 'fine'), k = 0.285 / g.boundingBox.max.y; m.scale.setScalar(k); m.position.set(0.042, -0.18, 0.062); m.rotation.set(0.08, 0, -0.05); s.hold = m; s.p.armL.add(m); }
   // 走近看著牠（on）：身體轉過來，眼睛看著你
   face(id) { for (const s of this.items.values()) s.on = s.id === id; }
   _pose(s, dt) {

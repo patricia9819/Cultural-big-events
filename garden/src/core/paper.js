@@ -153,16 +153,20 @@ void paperPattern(int id, vec2 q, inout float h, inout vec3 alb, inout float gl,
   } else if (id == 25) { // 網紗：細細的六角網眼，靠近邊緣留一道滾邊
     vec2 s = vec2(1., 1.7320508), p = vec2(v * 9., t * 16.); vec4 hc = floor(vec4(p, p - vec2(.5, 1.)) / s.xyxy) + .5; vec4 hh = vec4(p - hc.xy * s, p - (hc.zw + .5) * s); vec2 e = abs(dot(hh.xy, hh.xy) < dot(hh.zw, hh.zw) ? hh.xy : hh.zw); float d = max(dot(e, s * .5), e.x), fw = fwidth(p.x) + fwidth(p.y);
     if (fw < .9 && d < .36 && t < .95 && t > .03) discard; alb = mix(alb, vec3(1.), .12);
+  } else if (id == 26) { // 圓點包裝紙
+    vec2 c = vec2(v, t); c.x += mod(floor(c.y), 2.) * .5; vec2 f = fract(c) - .5; float d = length(f), aa = fwidth(t) * 1.2 + .01; alb = mix(alb, vec3(.99, .95, .93), smoothstep(.2 + aa, .2 - aa, d) * .92);
+  } else if (id == 27) { // 大理石紋：細細的金線和淡淡的灰影
+    float a = texture2D(uGrain, op.xy * 1.9 + op.z * 1.3).g, b = texture2D(uGrain, op.zy * 1.1 + op.x * .9 + .4).g, e = abs(a - b); alb = mix(alb, vec3(.72, .66, .68), smoothstep(.13, .0, abs(a + b - 1.02)) * .28); alb = mix(alb, vec3(.86, .66, .32), smoothstep(.016 + fwidth(e), .004, e) * .85);
   }
 }
 `;
 
 const vert = /* glsl */`
 attribute vec3 color; attribute vec2 puv; attribute vec4 aux;
-centroid varying vec3 vCol; centroid varying vec2 vQ; centroid varying vec4 vAux; varying vec3 vW, vN, vO;
+centroid varying vec3 vCol; centroid varying vec2 vQ; centroid varying vec4 vAux; varying vec3 vW, vN, vO, vM;
 uniform float uTime; uniform vec3 uWind;
 void main(){
-  mat4 m = modelMatrix; vec3 n = normal; vO = position; vCol = color;
+  mat4 m = modelMatrix; vec3 n = normal; vO = position; vM = normal; vCol = color;
   #ifdef USE_INSTANCING
     m = modelMatrix * instanceMatrix; mat3 im = mat3(m); n /= vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2])); vO = position * 1. + instanceMatrix[3].xyz * 3.7;
   #endif
@@ -177,13 +181,14 @@ void main(){
 }`;
 
 const frag = /* glsl */`
-centroid varying vec3 vCol; centroid varying vec2 vQ; centroid varying vec4 vAux; varying vec3 vW, vN, vO;
+centroid varying vec3 vCol; centroid varying vec2 vQ; centroid varying vec4 vAux; varying vec3 vW, vN, vO, vM;
 uniform float uOpacity; uniform vec2 uGS; uniform vec3 uTint; uniform float uGrainK;
 ${LIGHT_GLSL}
 ${PATTERN_GLSL}
 void main(){
   vec3 N0 = dot(vN, vN) > 1e-6 ? normalize(vN) : vec3(0., 1., 0.); if (!gl_FrontFacing) N0 = -N0;
-  vec3 alb = vCol * uTint, an = abs(N0); float tr = vAux.z, gl = max(vAux.w, 0.), foil = max(-vAux.w, 0.), h = 0.;
+  vec3 alb = vCol * uTint, an = abs(vM); // 紙紋貼在物件自己的面上，轉了角度也不會拉長
+  float tr = vAux.z, gl = max(vAux.w, 0.), foil = max(-vAux.w, 0.), h = 0.;
   vec2 gq = an.y > an.x && an.y > an.z ? vO.xz : (an.x > an.z ? vO.zy : vO.xy);
   vec4 g1 = texture2D(uGrain, gq * uGS.x), g2 = texture2D(uGrain, gq * uGS.y + .37);
   h += (g1.r - .5) * .0011 * uGrainK / uGS.x + (g2.r - .5) * .0011 * uGrainK / uGS.y;

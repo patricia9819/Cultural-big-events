@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { Engine, LAYER } from '../../src/core/engine.js';
 import { paperMaterial, U } from '../../src/core/paper.js';
-import { Batch, PAT } from '../../src/core/batch.js';
-import { rng, C, mix, T } from '../../src/core/util.js';
+import { Batch } from '../../src/core/batch.js';
+import { rng, mix } from '../../src/core/util.js';
 import { SPECIES, BY_ID, buildPlant } from '../../src/flora/index.js';
 import { DecorSet, DEF } from '../../src/world/decor.js';
 import { CANS, canGeo } from '../../src/world/cans.js';
@@ -40,3 +40,17 @@ window.guest = (id, W = 360, H = 440, q = 0.86, o = {}) => {
 };
 window.GUESTS = Object.keys(CAST);
 window.TRI = (id) => [1, 2, 3, 4].map((s) => buildPlant(id, s, "a", 1).index.count / 3).join("/"); window.LIST = SPECIES.map((s) => s.id); window.DECO = Object.keys(DEF); window.CANL = Object.keys(CANS).map((k) => 'can-' + k); window.done = true;
+// 押花：把花壓平、從正面看，底下用一小段紙膠帶貼住。種在水缽裡的只留水面上的部分，缽緣也拿掉
+const DRY = { waterlily: 0.445, lotus: 0.3 }, TOP = { waterlily: 1.05 }; // 浮在水面的從上面看
+function flat(g, k, top) {
+  const p = g.attributes.position, n = g.attributes.normal, H = g.boundingBox.max.y, y = H * k, P = p.array, N = n.array; if (k) { const ix = g.index.array, L = []; for (let i = 0; i < ix.length; i += 3) if ((P[ix[i] * 3 + 1] + P[ix[i + 1] * 3 + 1] + P[ix[i + 2] * 3 + 1]) / 3 > y && (!top || Math.hypot(P[ix[i] * 3], P[ix[i] * 3 + 2]) < g.boundingBox.max.x * 0.8)) L.push(ix[i], ix[i + 1], ix[i + 2]); g.setIndex(L); } if (top) { const s = Math.sin(top), e = Math.cos(top); for (const A of [P, N]) for (let i = 0; i < A.length; i += 3) { const v = A[i + 1], z = A[i + 2]; A[i + 1] = v * e - z * s; A[i + 2] = v * s + z * e; } }
+  let a = 9, b = -9, c = 9, d = -9; for (const i of g.index.array) { const x = P[i * 3], v = P[i * 3 + 1]; a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, v); d = Math.max(d, v); }
+  for (let i = 0; i < P.length; i += 3) { P[i + 2] *= 0.16; const x = N[i] * 0.5, v = N[i + 1] * 0.5, z = Math.abs(N[i + 2]) * 0.6 + 0.62, l = Math.hypot(x, v, z); N[i] = x / l; N[i + 1] = v / l; N[i + 2] = z / l; } p.needsUpdate = n.needsUpdate = true; c = top ? c : Math.max(0, c); let l = 9, r = -9; for (const i of g.index.array) if (P[i * 3 + 1] < c + (d - c) * 0.07) { l = Math.min(l, P[i * 3]); r = Math.max(r, P[i * 3]); } return [a, b, c, d, l, r];
+}
+window.press = (id, W = 300, H = 420) => {
+  const g = buildPlant(id, 4, 'a', 1.2, { hands: true }), [a, b, c, d, l0, r0] = flat(g, DRY[id] || 0, TOP[id]), w = W * SS, h = H * SS, F = Math.max((d - c) / 0.93, ((b - a) / 0.95) * (H / W)), cx = (a + b) / 2, gap = 0.96 - (d - c) / F, base = 0.02 + gap * 0.42, cy = c + F * (0.5 - base), D = F / 2 / Math.tan((17 / 2) * Math.PI / 180); eng.setSize(w, h, 1); scene.clear(); M.geometry = g; M.position.set(0, 0, 0); scene.add(M);
+  cam.aspect = W / H; cam.position.set(cx, cy, D); cam.lookAt(cx, cy, 0); cam.near = D * 0.2; cam.far = D * 4; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); eng.renderShadow(scene, new THREE.Vector3(cx, cy, 0), F * 0.75, undefined, 0.02); eng.renderHeight(scene, cx, 0, F * 1.5, 0.75); eng.render(scene, cam, { alpha: true, exposure: 0.98 });
+  const f = out(w, h, W, H), o2 = document.createElement('canvas'); o2.width = W; o2.height = H; const x = o2.getContext('2d'); x.filter = 'sepia(.2) saturate(.9) contrast(.95)'; x.shadowColor = 'rgba(104, 74, 58, .5)'; x.shadowBlur = 2.2; x.drawImage(f, 0, 0); x.shadowColor = 'transparent'; x.filter = 'none';
+  const r = rng('tape' + id), tone = BY_ID[id].tone || '#f3cdd2', k = H / F, px = ((l0 + r0) / 2 - cx) * k + W / 2, py = H * (1 - base) - 9; x.save(); x.translate(Math.min(W - 60, Math.max(60, px)), py); x.rotate((r() - 0.5) * (r0 - l0 > 0.3 * (b - a) ? 0.07 : 0.16)); const tw = Math.min(178, Math.max(76, (r0 - l0) * k + 14)), th = 24; x.beginPath(); x.moveTo(-tw / 2, -th / 2); x.lineTo(tw / 2, -th / 2); for (let i = 0; i < 5; i++) { x.lineTo(tw / 2 + (i % 2 ? 0 : 3.5), -th / 2 + (i + 0.5) * th / 5); } x.lineTo(tw / 2, th / 2); x.lineTo(-tw / 2, th / 2); for (let i = 4; i >= 0; i--) x.lineTo(-tw / 2 - (i % 2 ? 0 : 3.5), -th / 2 + (i + 0.5) * th / 5); x.closePath(); x.shadowColor = 'rgba(104, 74, 58, .35)'; x.shadowBlur = 3; x.shadowOffsetY = 1.5; x.globalAlpha = 0.95; x.fillStyle = '#fff6ea'; x.fill(); x.shadowColor = 'transparent'; x.clip(); x.globalAlpha = 0.62; x.fillStyle = tone; x.fillRect(-100, -20, 200, 40); x.globalAlpha = 0.5; x.fillStyle = '#fffaf2'; for (let i = -9; i < 9; i++) { x.beginPath(); x.moveTo(i * 13, 20); x.lineTo(i * 13 + 5.5, 20); x.lineTo(i * 13 + 21, -20); x.lineTo(i * 13 + 15.5, -20); x.fill(); } x.restore(); return o2.toDataURL('image/png');
+};
+window.done = true;

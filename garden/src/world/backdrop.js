@@ -19,7 +19,7 @@ function sky() {
 
 // ---- 一層紙山 ----
 function hill(b, R, base, hf, c0, c1, o = {}) {
-  const n = o.n || 200, a0 = -150 * D2R, a1 = 150 * D2R, th = o.th || 0.3, ce = C(o.edge || lighten(C(c1), 0.5)); c0 = C(c0); c1 = C(c1);
+  const n = o.n || 236, a0 = -177 * D2R, a1 = 177 * D2R, th = o.th || 0.3, ce = C(o.edge || lighten(C(c1), 0.5)); c0 = C(c0); c1 = C(c1);
   const at = (v) => lerp(a0, a1, v), rowsF = [0, 0.25, 0.55, 0.8, 0.94, 1];
   b.set({ pat: 0 }, () => { const fr = o.front, FB = [-0.6, -0.2, 0.05, 0.35, 0.8, 1.6]; b.surf(fr ? 9 : 5, n, (u, v, i) => { const a = at(v), h = hf(a), yp = fr ? 2.4 + (fr[1](a) - 2.4) * (R + 3.6) / (fr[0] + 3.6) : base, y = fr ? (i < 6 ? Math.min(h - 0.05, yp + FB[i]) : lerp(Math.min(h - 0.05, yp + 1.6), h, (i - 5) / 4)) : lerp(base, h, rowsF[i]), [x, z] = polar(R, a), sh = fr ? 1 - (o.shade || 0.42) * Math.exp(-Math.max(0, y - yp) / (o.soft || 0.5)) : 1; const c = mix(c0, c1, smooth(0, 1, fr ? clamp((y - yp) / Math.max(0.3, h - yp)) : rowsF[i])); return [x, y, z, [c[0] * sh, c[1] * sh, c[2] * sh], v * 2 - 1, u]; }); b.surf(1, n, (u, v) => { const a = at(v), h = hf(a), [x, z] = polar(R + u * th, a); return [x, h, z, ce]; }); });
 }
