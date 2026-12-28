@@ -13,9 +13,16 @@ export const GardenReel: React.FC = () => {
         const fade = c.fadeIn ? Math.round(c.fadeIn * fps) : 0;
         const start = frameOf(c.from, fps) - Math.round(fade * 0.27);
         const nextFade = next?.fadeIn ? Math.round(next.fadeIn * fps) : 0;
-        const end = next ? frameOf(next.from, fps) + Math.round(nextFade * 0.73) : durationInFrames;
+        const end = next
+          ? frameOf(next.from, fps) + Math.round(nextFade * 0.73)
+          : durationInFrames;
         return (
-          <Sequence key={c.id} name={c.name} from={start} durationInFrames={end - start}>
+          <Sequence
+            key={c.id}
+            name={c.name}
+            from={start}
+            durationInFrames={end - start}
+          >
             <Shot id={c.id} start={start} fade={fade} grade={c.grade} />
           </Sequence>
         );

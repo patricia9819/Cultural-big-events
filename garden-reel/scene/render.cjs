@@ -18,7 +18,7 @@ const SEED = `(()=>{let s=20261228;Math.random=()=>{s=(s+0x6D2B79F5)|0;let t=Mat
   const p = await b.newPage({ viewport: { width: W, height: H } }); const bad = []; p.on('console', (m) => { const t = m.text(); if (!/GPU stall|GL Driver|UniformsUtils/.test(t)) { bad.push(t.slice(0, 400)); console.log('!', t.slice(0, 400)); } }); p.on('pageerror', (e) => { console.log('ERR', (e.stack || e.message).slice(0, 800)); process.exitCode = 1; });
   await p.goto('file://' + path.join(dir, 'index.html')); await p.waitForFunction('window.done', null, { timeout: 180000 });
   const T0 = Date.now(); let n = 0; const S = await p.evaluate(`Object.entries(SHOTS).map(([id,s])=>({id,a:s.from??0,b:(s.from??0)+s.dur,head:s.head||0,tail:s.tail||0,blur:s.blur||[]}))`);
-  { const src = TIMING, end = +src.match(/SECONDS = ([\d.]+)/)[1]; for (const s of S) { const m = src.match(new RegExp(`id: "${s.id}"[^}]*?from: ([\\d.]+), to: ([\\w.]+)`)); if (!m || Math.abs(+m[1] - s.a) > 1e-6 || Math.abs((m[2] === 'SECONDS' ? end : +m[2]) - s.b) > 1e-6) throw new Error(`「${s.id}」的時間和 src/timing.ts 不一致`); } }
+  { const src = TIMING, end = +src.match(/SECONDS = ([\d.]+)/)[1]; for (const s of S) { const m = src.match(new RegExp(`id: "${s.id}"[^}]*?from: ([\\d.]+),\\s*to: ([\\w.]+)`)); if (!m || Math.abs(+m[1] - s.a) > 1e-6 || Math.abs((m[2] === 'SECONDS' ? end : +m[2]) - s.b) > 1e-6) throw new Error(`「${s.id}」的時間和 src/timing.ts 不一致`); } }
   for (const s of S) {
     if (only && !only.includes(s.id)) continue; const d = path.join(out, s.id); fs.mkdirSync(d, { recursive: true });
     // 這一幕要算哪些格：開頭、結尾可以多算幾格給溶接用

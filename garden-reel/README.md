@@ -40,7 +40,7 @@ npx remotion render GardenReel out/garden-reel.mp4 --crf 16
 
 | 位置 | 內容 |
 |---|---|
-| `src/` | Remotion 專案：`timing.ts` 時間表、`GardenReel.tsx` 把各幕接起來並放上配樂、`Shot.tsx` 播放一幕 |
+| `src/` | Remotion 專案：`timing.ts` 時間表與調色、`GardenReel.tsx` 把各幕接起來並放上配樂、`Shot.tsx` 播放一幕 |
 | `scene/shots/` | 七幕的佈景、運鏡和動作，一幕一個檔 |
 | `scene/film.js` | 用遊戲的 3D 花園拍片：固定時間步、換幕、陰影、鏡頭 |
 | `scene/kit.js`、`bits.js` | 平滑運鏡、長大的植物、草地、燈籠；花瓣、愛心、摺紙星星、水滴 |
