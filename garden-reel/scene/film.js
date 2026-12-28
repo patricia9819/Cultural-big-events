@@ -3,6 +3,7 @@ import { Engine } from '../../garden/src/core/engine.js';
 import { World } from '../../garden/src/world/world.js';
 import { CELLS } from '../../garden/src/world/plants.js';
 import { POP, installPop } from './popup.js';
+import { installShade } from './shade.js';
 import { Butterfly } from './butterfly.js';
 import { THREE, V, D2R, U, LAYER, clamp, lerp, smooth, track, span, inOut, inOutSine, outCubic, outBack, spring, plant, patch, grass, fly, rng, TAU, PI, mat } from './kit.js';
 import { SHOTS } from './shots.js';
@@ -16,7 +17,7 @@ export class Film {
   // 換一幕：整個花園重新蓋一次，前一幕的東西才不會留下來
   load(id) {
     const S = SHOTS[id]; if (!S) throw new Error('沒有這一幕：' + id); if (this.w) this.dispose(); this.id = id; this.shot = S; this.t = (S.from ?? 0) - (S.pre || 0); seed(id); const w = (this.w = new World(this.eng)); w.cam.aspect = this.eng.w / this.eng.h; w.cam.updateProjectionMatrix(); w.cam.near = 0.03; this.calm(w); this.sh = null; this.aoK = 0.92; this.sun = null; this.sunM = null; this.look = null; this.expoK = 0.94; this.live = false; Object.assign(this.eng.dof, { max: 0.016, near: 1 });
-    this.pops = installPop(w.scene); POP.uPop.value.set(99, 0, 0, 0); this.cam = { p: [0, 1.5, 4], at: [0, 1.4, -6], fov: 50, roll: 0, f: 0, ap: 0.3 }; w.rig.update = (dt) => { w.rig.t += dt; this.applyCam(); };
+    this.pops = installPop(w.scene); this.shades = installShade(w.scene); POP.uPop.value.set(99, 0, 0, 0); this.cam = { p: [0, 1.5, 4], at: [0, 1.4, -6], fov: 50, roll: 0, f: 0, ap: 0.3 }; w.rig.update = (dt) => { w.rig.t += dt; this.applyCam(); };
     this.s = S.setup(this) || {}; this.tick(0); this.shadows(); return this;
   }
   dispose() { const seen = new Set(); this.w.scene.traverse((m) => { if (m.geometry && !seen.has(m.geometry)) { seen.add(m.geometry); m.geometry.dispose(); } }); this.w = null; }

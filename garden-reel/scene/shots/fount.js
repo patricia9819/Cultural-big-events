@@ -3,7 +3,7 @@ import { Butterfly } from '../butterfly.js';
 import { smooth, spring, track, patch, drift, fly } from '../kit.js';
 import { lush, cam, near, wingWipe, WING } from './common.js';
 
-const C = track([[4.1, 5.0, 1.15, 2.7, 8.6, 1.25, -0.05, 57], [5.8, 4.72, 1.62, 2.5, 8.5, 1.62, 0, 54]], { start: 'free', end: 'free' });
+const C = track([[4.1, 5.0, 1.15, 2.7, 8.6, 1.25, -0.05, 57], [5.8, 4.94, 1.6, 2.66, 8.55, 1.6, -0.02, 54]], { start: 'free', end: 'free' });
 const P = near(C, track([[4.2, 0.62, 0.05, 2.3], [4.7, 0.3, 0.2, 1.8], [5.05, -0.14, 0.06, 1.25], [5.32, -0.36, -0.03, 0.62], [5.62, -0.3, -0.05, 0.25], [5.8, -0.2, -0.05, 0.1]], { start: 'free', end: 'free' }));
 export const fount = {
   from: 4.47, dur: 1.27, pre: 0.3, blur: [[5.56, 5.75, 6]],
