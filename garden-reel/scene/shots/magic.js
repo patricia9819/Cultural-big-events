@@ -12,7 +12,7 @@ const PAN = track([[10.6, -36.5], [11.72, -35.2], [12.22, -25.4], [13.2, -23.6],
 const FOC = track([[10.8, 1.62], [11.4, 1.66], [11.75, 1.86], [12.2, 1.72], [12.7, 1.86], [13.5, 1.95]]); // 對焦在前排、後排之間慢慢移動
 const camOf = (t) => { const a = PAN(t)[0], [x, z] = pol(3.92, a), [u, v] = pol(5.9, a + 0.2); return [x, 0.9, z, u, lerp(0.66, 0.7, smooth(10.8, 13.4, t)), v, 41]; };
 export const magic = {
-  from: 10.84, dur: 2.57, blur: [[11.7, 12.27, 4], [13.15, 13.42, 5]],
+  from: 10.84, dur: 2.57,
   setup(f) {
     const w = f.w, r = rng('magic'); w.env.set({ phase: 'day', weather: 'sunny' }, true); lush(f, 0.5, (a, row) => a > A0 - 13 && a < A0 + 13 && (row === 0 || K.some(([, q]) => Math.abs(q - a) < 2.6))); const L = K.map(([id, a, R, y, s, t0, d]) => { const m = new Moving(id, { q: 1.5 }), [x, z] = pol(R, a); m.mesh.position.set(x, y - 0.01, z); m.mesh.rotation.y = -a * D2R; w.scene.add(m.mesh); return { m, t0, d, s }; });
     // 花台上其他的小花：矮的在前面，不擋主角

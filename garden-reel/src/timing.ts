@@ -1,5 +1,5 @@
 // 全片時間表（秒）。剪接點都落在音樂的拍子上；要和 scene/shots/ 裡每一幕的 from、dur 一致（scene/render.cjs 會檢查）
-export const FPS = 30;
+export const FPS = 60;
 export const SECONDS = 29.5;
 export type Cut = { id: string; name: string; from: number; to: number; fadeIn?: number };
 export const CUTS: Cut[] = [

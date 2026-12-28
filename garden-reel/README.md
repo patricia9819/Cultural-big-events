@@ -1,6 +1,6 @@
 # 紙雕小花園・宣傳短片
 
-《紙雕小花園》（`../garden/`）的直式宣傳短片：1080×1920（9:16）、30 fps、29.5 秒。
+《紙雕小花園》（`../garden/`）的直式宣傳短片：1080×1920（9:16）、60 fps、29.5 秒。
 畫面全部是遊戲裡的 3D 紙雕花園，換上自己的運鏡重新拍；整支影片只有片尾的標題有字。
 
 ## 分鏡
@@ -32,6 +32,7 @@ npx remotion render GardenReel out/garden-reel.mp4 --crf 16
 ```
 
 - `public/shots/` 是算出來的圖，不放進 git。算到一半中斷也沒關係，再跑一次會從缺的格子接下去；改了某一幕，加 `--shots 幕名 --force` 只重算那一幕。
+- 沒有顯示卡時一支程式只用得到一顆核心，可以同時開好幾個各算不同的幕，例如 `--shots open,fount`、`--shots night --to 24.4`、`--shots night --from 24.4`。
 - 想先看小圖：`node scene/render.cjs --size 270 --every 2 --out /tmp/prev`。
 - 每一格都只跟時間有關：同一秒永遠畫出同樣的畫面，所以可以分段算、單獨重算。
 
@@ -45,6 +46,7 @@ npx remotion render GardenReel out/garden-reel.mp4 --crf 16
 | `scene/kit.js`、`bits.js` | 平滑運鏡、長大的植物、草地、燈籠；花瓣、愛心、摺紙星星、水滴 |
 | `scene/hero.js`、`bloom.js`、`parts.js` | 特寫用的花、花瓣一片片打開、孔雀開屏等零件動作 |
 | `scene/popup.js`、`butterfly.js`、`title.js` | 立體書立起來的效果、蝴蝶、片尾的紙雕字 |
+| `scene/shade.js`、`smear.js` | 影片專用的乾淨陰影與壓紋（只在執行時換掉，遊戲不受影響）、動態模糊 |
 | `scene/render.cjs` | 逐格算圖 |
 | `scene/music.py`、`public/music.m4a` | 把〈春〉剪成短片長度 |
 | `scene/lab.cjs`、`strip.sh` | 試拍用：開著一個頁面，隨時拍幾張小圖 |

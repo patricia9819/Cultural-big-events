@@ -7,12 +7,12 @@ import { U, D2R, lerp, smooth, track, patch, grass, fly, rng, lanterns } from '.
 import { Bits } from '../bits.js';
 import { lush, cam, aisle } from './common.js';
 
-const GUESTS = [['rabbit', -0.42, -1.5, 'rose'], ['hedgehog', 0.02, -1.05, 'daisy'], ['fox', 0.44, -1.55, 'tulip'], ['bear', -0.1, -2.15, 'sunflower'], ['fawn', -0.86, -2.2, 'cosmos'], ['owl', 0.86, -2.2, 'lavender']];
+const GUESTS = [['rabbit', -0.42, -1.5, 'rose'], ['hedgehog', 0.02, -1.05, null], ['fox', 0.46, -1.55, 'tulip'], ['bear', -0.1, -2.15, 'sunflower'], ['fawn', -0.86, -2.2, 'cosmos'], ['owl', 0.86, -2.2, 'lavender']];
 // 最後兩個數字：對焦距離、景深強弱
-const CAM = track([[18.6, 0.42, 0.78, 1.0, 0.05, 0.54, -1.6, 44, 2.9, 0.42], [20.9, 0.02, 0.76, 1.15, 0.0, 0.56, -1.6, 44, 2.8, 0.42], [21.6, -0.04, 0.82, 1.4, 0.0, 0.66, -1.6, 45, 3.0, 0.36], [23.0, 0, 1.38, 4.9, 0, 2.05, -5.4, 57, 7.5, 0.08], [24.3, 0, 1.13, 7.0, 0, 3.98, -5.4, 62, 9, 0.02], [29.8, 0, 1.13, 6.86, 0, 3.96, -5.4, 61.4, 9, 0.02]], { still: [24.3] });
+const CAM = track([[18.6, 0.2, 0.79, 1.3, 0.0, 0.55, -1.6, 44.5, 3.05, 0.42], [20.9, -0.03, 0.77, 1.12, 0.0, 0.57, -1.6, 44, 2.8, 0.42], [21.6, -0.03, 0.82, 1.4, 0.0, 0.66, -1.6, 45, 3.0, 0.36], [23.0, 0, 1.38, 4.9, 0, 2.05, -5.4, 57, 7.5, 0.08], [24.3, 0, 1.13, 7.0, 0, 3.98, -5.4, 62, 9, 0.02], [29.8, 0, 1.13, 6.86, 0, 3.96, -5.4, 61.4, 9, 0.02]], { still: [24.3] });
 const LAND = [25.1, 25.26, 25.42, 25.58, 25.96];
 export const night = {
-  from: 19.83, dur: 9.67, pre: 1.2, head: 0.1, blur: [[21.9, 23.1, 3]],
+  from: 19.83, dur: 9.67, pre: 1.2, head: 0.1,
   setup(f) {
     const w = f.w; w.env.set({ phase: 'dusk', weather: 'sunny' }, true); lush(f, 0.8); aisle(f, { w: 1.3, z0: 3.6, z1: -4.2, n: 26, flare: 0.12, q: 0.7 }); w.setClimate({ light: 'amber', mist: 'dry' }, true); for (const [id, x, z, gift] of GUESTS) w.guests.come(id, x, z, Math.atan2(0.1 - x, 1.2 - z), { anim: false, hi: true, gift });
     patch(w.scene, 0, [['peony', -0.5, -0.3, 1.1, 0], ['rose', 0.52, -0.25, 1.1, 1], ['lavender', -0.34, -0.45, 1.0, 1], ['ranunculus', 0.36, -0.5, 1.0, 1], ['hydrangea', -0.7, -0.6, 1.1, 1], ['cosmos', 0.72, -0.6, 1.1, 1]], { q: 1 });

@@ -15,7 +15,7 @@ const FLY = track([[13.3, -0.42, 0.62, 7.3], [13.65, -0.2, 0.6, 7.3], [14.2, 0.0
 const HOUSE = ['queennight', 'galaxyrose', 'stainedglass', 'crescent', 'butterflyorchid', 'moonosmanthus', 'glasslily', 'lotus', 'saturn', 'peony', 'whale', 'teacup', 'melodybell', 'rainbowrose', 'swanpeony', 'lacefan', 'dreamcatcher', 'unicorn', 'birthdaycake', 'ballerina'];
 const STAR = [0.39, 1.62, -14.27]; // 花房裡在補光燈下打開的星河玫瑰
 export const breed = {
-  from: 13.41, dur: 6.42, tail: 0.3, blur: [[15.85, 17.35, 4]],
+  from: 13.41, dur: 6.42, tail: 0.3,
   setup(f) {
     const w = f.w; w.env.set({ phase: 'dusk', weather: 'sunny' }, true); lush(f, 0.6); aisle(f, { w: 0.95, z0: 4.4, z1: -4.3, n: 28, flare: 0.36 }); w.plants.setDetail(() => 1); for (let i = 32, k = 0; i < 52; i++, k++) if (i !== 34) w.plants.set(i, { id: HOUSE[k % HOUSE.length], stage: 4, seed: 'h' + i, prog: 1 }, false); if (w.plants.flush) w.plants.flush();
     meadow(f, 0, Z, 1.5, 1.05, { n: 380, m: 34, fs: 0.8, skip: (x, z) => z > Z + 0.62 || (Math.abs(x) < 0.17 && z > Z - 0.05 && z < Z + 0.45) }); patch(w.scene, 0, [['lavender', -0.46, Z + 0.12, 1.0, 0], ['ranunculus', -0.36, Z + 0.34, 0.85, 1], ['anemone', 0.38, Z + 0.32, 0.9, 2], ['daisy', 0.24, Z + 0.46, 0.75, 0], ['daisy', -0.22, Z + 0.5, 0.7, 1], ['hydrangea', -0.5, Z - 0.3, 1.1, 0], ['cosmos', 0.52, Z - 0.26, 1.15, 1], ['gypsophila', 0.02, Z - 0.34, 1.1, 1], ['delphinium', -0.66, Z - 0.5, 1.1, 0], ['foxglove', 0.7, Z - 0.5, 1.1, 0]], { q: 0.9 });
