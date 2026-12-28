@@ -160,7 +160,7 @@ export class UI {
   // ---- 圖鑑 ----
   // 從別的花的小圖點進來時，記住原本在哪裡：花朵卡片留在圖鑑底下，圖鑑的頁面一頁一頁疊進 trail，關掉就回到上一個地方的原位
   openBook(id) {
-    const B = this.bk, on = this.panel === 'book', y = on ? this.pn.querySelector('.grid,.page').scrollTop : 0, hops = on ? this.hops : this.panel === 'guests' && id ? [...this.hops, this._guestPlace()] : this.panel === 'press' && id ? [...this.hops, this._pressPlace()] : [];
+    const B = this.bk, on = this.panel === 'book', y = on ? this.pn.querySelector('.grid,.page').scrollTop : 0, hops = on ? this.hops : id && this.panel === 'guests' && this.gk ? [...this.hops, this._guestPlace()] : id && this.panel === 'press' && this.pb.id ? [...this.hops, this._pressPlace()] : []; // 只有翻在某一頁的時候才回得去，清單開著時（例如信上的按鈕）就直接換一本
     if (id) { if (on && !B.id) { B.gv = B.vol; B.gy = y; } else if (on && B.id !== id) B.trail.push([B.id, y]); B.id = id; B.vol = BY_ID[id].vol; }
     if (!on) { this._panel('book', el(`<section class="book paper" role="dialog" aria-label="花卉圖鑑">${tip}${X}<div class="head"></div><div class="vols"></div><div class="body" style="display:contents"></div></section>`), !!id); this.vl = el('<div class="veil" data-a="close"></div>'); this.pn.before(this.vl); B.card = !!this.card; if (this.card) this.card.classList.add('under'); }
     this.hops = hops; this.drawBook(0);

@@ -80,9 +80,9 @@ export const BENCHBOOK = {
   // ---- 小照片 ----
   // 先留一個位置，照片一張一張慢慢拍，畫面才不會卡住
   shot(q, alt = '') { const k = photoKey(q); (this._sq ||= new Map()).set(k, { f: q.f, w: q.w, r: q.r, name: q.name }); return `<i class="shot" data-ph="${k}" role="img" aria-label="${alt}"></i>`; },
-  // 把已經拍好的貼上去；回傳還有沒有沒拍的
-  _photos(take) {
-    const W = this.app.world, L = [...this.el.querySelectorAll('.shot:not(.ok)')]; let n = 0; for (const e of L) { const k = e.dataset.ph, q = this._sq.get(k); if (!q) continue; const u = W.photo(q, take && !n && this._near(e)); if (!u) continue; if (take) n++; e.style.backgroundImage = `url(${u})`; e.classList.add('ok'); } this._shoot = L.some((e) => !e.classList.contains('ok')); return n;
+  // 把已經拍好的貼上去；take＝順便拍一張新的（一次只拍一張，回傳拍了幾張）
+  _photos(take = false) {
+    const W = this.app.world, L = [...this.el.querySelectorAll('.shot:not(.ok)')]; let n = 0; for (const e of L) { const k = e.dataset.ph, q = this._sq.get(k); if (!q) continue; const u = W.photo(q, !!take && !n && this._near(e)); if (!u) continue; if (take) n++; e.style.backgroundImage = `url(${u})`; e.classList.add('ok'); } this._shoot = L.some((e) => !e.classList.contains('ok')); return n;
   },
   // 捲到附近才拍
   _near(e) { const r = e.getBoundingClientRect(), b = this.root.getBoundingClientRect(); return r.bottom > b.top - 80 && r.top < b.bottom + 80 && r.width > 0; },
