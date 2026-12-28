@@ -1,6 +1,6 @@
 // 全片時間表（秒）。剪接點都落在音樂的拍子上；要和 scene/shots/ 裡每一幕的 from、dur 一致（scene/render.cjs 會檢查）
 export const FPS = 60;
-export const SECONDS = 29.5;
+export const SECONDS = 29.9;
 // grade：白天的遠景和花房裡顏色偏淡，稍微加一點對比和彩度；from～to 秒之間慢慢加上去
 export type Grade = {
   from: number;
@@ -40,13 +40,13 @@ export const CUTS: Cut[] = [
     id: "breed",
     name: "配種，再一路飛進玻璃花房",
     from: 13.41,
-    to: 19.83,
-    grade: { from: 17.2, to: 18, ...GLASSHOUSE },
+    to: 21.26,
+    grade: { from: 18.7, to: 19.6, ...GLASSHOUSE },
   },
   {
     id: "night",
     name: "小動物客人、入夜、飛馬星座、標題",
-    from: 19.83,
+    from: 21.26,
     to: SECONDS,
     fadeIn: 0.36,
   },
