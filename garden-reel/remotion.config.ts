@@ -4,6 +4,7 @@ import { Config } from "@remotion/cli/config";
 Config.setRspack(true);
 Config.setVideoImageFormat("jpeg");
 Config.setJpegQuality(96);
+Config.setColorSpace("bt709"); // 手機和電視都照這個標準顯示顏色，粉色才不會偏
 Config.setOverwriteOutput(true);
 Config.setDefaultPremountInSeconds(1);
 

@@ -3,7 +3,7 @@
 import { Butterfly } from '../butterfly.js';
 import { Bits, PASTEL, GOLDS, HEARTS } from '../bits.js';
 import { Moving } from '../parts.js';
-import { U, THREE, V, C, PI, TAU, clamp, lerp, smooth, span, outBack, track, plant, patch, meadow, drift, fly, heartGeo, rng, mat, LAYER } from '../kit.js';
+import { U, THREE, V, C, PI, TAU, clamp, lerp, smooth, span, outBack, track, plant, patch, meadow, carpet, drift, fly, heartGeo, rng, mat, LAYER } from '../kit.js';
 import { heroGeo, stemGeo } from '../hero.js';
 import { garlands } from '../kit.js';
 import { lush, cam, aisle } from './common.js';
@@ -19,6 +19,8 @@ export const breed = {
   setup(f) {
     const w = f.w; w.env.set({ phase: 'dusk', weather: 'sunny' }, true); lush(f, 0.6); aisle(f, { w: 0.95, z0: 4.4, z1: -4.3, n: 28, flare: 0.36 }); w.plants.setDetail(() => 1); for (let i = 32, k = 0; i < 52; i++, k++) if (i !== 34) w.plants.set(i, { id: HOUSE[k % HOUSE.length], stage: 4, seed: 'h' + i, prog: 1 }, false); if (w.plants.flush) w.plants.flush();
     meadow(f, 0, Z, 1.5, 1.05, { n: 380, m: 34, fs: 0.8, skip: (x, z) => z > Z + 0.62 || (Math.abs(x) < 0.17 && z > Z - 0.05 && z < Z + 0.45) }); patch(w.scene, 0, [['lavender', -0.46, Z + 0.12, 1.0, 0], ['ranunculus', -0.36, Z + 0.34, 0.85, 1], ['anemone', 0.38, Z + 0.32, 0.9, 2], ['daisy', 0.24, Z + 0.46, 0.75, 0], ['daisy', -0.22, Z + 0.5, 0.7, 1], ['hydrangea', -0.5, Z - 0.3, 1.1, 0], ['cosmos', 0.52, Z - 0.26, 1.15, 1], ['gypsophila', 0.02, Z - 0.34, 1.1, 1], ['delphinium', -0.66, Z - 0.5, 1.1, 0], ['foxglove', 0.7, Z - 0.5, 1.1, 0]], { q: 0.9 });
+    for (const g of w.scene.children) for (const m of [...g.children]) if (m.isMesh && Math.hypot(m.position.x + 0.16, m.position.z - 7.8) < 0.02) g.remove(m); // 離鏡頭太近、只看得到側面的那朵拿掉
+    carpet(w.scene, 0, Z + 0.36, 0.72, 0.7, { n: 520, m: 320, under: ['#d6e8cf', 1.02], bare: (x, z) => Math.hypot(x, z - Z - 0.2) < 0.13 });
     const A = plant('bookrose', -0.225, 0, Z - 0.03, 1.12, { q: 1.6, rot: 0.1 }), B = plant('glasslily', 0.235, 0, Z - 0.03, 1.0, { q: 1.6, rot: -0.2 }); w.scene.add(A, B); const M = new Moving('clocherose', { q: 1.7 }); M.mesh.position.set(0, 0, Z + 0.2); M.mesh.rotation.y = -0.4; w.scene.add(M.mesh);
     // 虛線：一小段一小段的粉金紙條
     const cap = new THREE.CapsuleGeometry(0.0046, 0.0125, 4, 10); cap.rotateZ(PI / 2); { const n = cap.attributes.position.count, k = new Float32Array(n * 3), a = new Float32Array(n * 4), p = C('#f6b9a4'); for (let i = 0; i < n; i++) { k.set(p, i * 3); a.set([0, 0, 0.2, 0.5], i * 4); } cap.setAttribute('color', new THREE.BufferAttribute(k, 3)); cap.setAttribute('aux', new THREE.BufferAttribute(a, 4)); cap.setAttribute('puv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); }
