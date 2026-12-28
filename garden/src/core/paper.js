@@ -153,6 +153,10 @@ void paperPattern(int id, vec2 q, inout float h, inout vec3 alb, inout float gl,
   } else if (id == 25) { // 網紗：細細的六角網眼，靠近邊緣留一道滾邊
     vec2 s = vec2(1., 1.7320508), p = vec2(v * 9., t * 16.); vec4 hc = floor(vec4(p, p - vec2(.5, 1.)) / s.xyxy) + .5; vec4 hh = vec4(p - hc.xy * s, p - (hc.zw + .5) * s); vec2 e = abs(dot(hh.xy, hh.xy) < dot(hh.zw, hh.zw) ? hh.xy : hh.zw); float d = max(dot(e, s * .5), e.x), fw = fwidth(p.x) + fwidth(p.y);
     if (fw < .9 && d < .36 && t < .95 && t > .03) discard; alb = mix(alb, vec3(1.), .12);
+  } else if (id == 26) { // 圓點包裝紙
+    vec2 c = vec2(v, t); c.x += mod(floor(c.y), 2.) * .5; vec2 f = fract(c) - .5; float d = length(f), aa = fwidth(t) * 1.2 + .01; alb = mix(alb, vec3(.99, .95, .93), smoothstep(.2 + aa, .2 - aa, d) * .92);
+  } else if (id == 27) { // 大理石紋：細細的金線和淡淡的灰影
+    float a = texture2D(uGrain, op.xy * 1.9 + op.z * 1.3).g, b = texture2D(uGrain, op.zy * 1.1 + op.x * .9 + .4).g, e = abs(a - b); alb = mix(alb, vec3(.72, .66, .68), smoothstep(.13, .0, abs(a + b - 1.02)) * .28); alb = mix(alb, vec3(.86, .66, .32), smoothstep(.016 + fwidth(e), .004, e) * .85);
   }
 }
 `;
