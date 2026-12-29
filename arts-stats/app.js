@@ -7,7 +7,7 @@
   var GROUP_ORDER = ['culture', 'library', 'agency', 'district', 'reporter', 'other'];
 
   // ── 狀態 ───────────────────────────────────────────────
-  var CALC_VERSION = 4;      // 算法改版時加 1，舊的計算結果就會作廢
+  var CALC_VERSION = 5;      // 算法改版時加 1，舊的計算結果就會作廢
   var state = loadState();
   // 原始資料存在本機瀏覽器（見 saveRaw），不會上傳
   var rawCurrent = null;     // 今年
@@ -61,11 +61,11 @@
   var RAW_KEY = 'artsStats.raw.v1';
   function packRaw(r) {
     return r && { fileName: r.fileName, year: r.year, years: r.years, statusValues: r.statusValues, hasStatus: r.hasStatus,
-      recs: r.recs.map(function (x) { return [x.rep, x.code, x.name, x.declare ? +x.declare : null, x.year, x.status]; }) };
+      recs: r.recs.map(function (x) { return [x.rep, x.code, x.name, x.declare ? +x.declare : null, x.year, x.status, x.start]; }) };
   }
   function unpackRaw(o) {
     if (!o) return null;
-    o.recs = o.recs.map(function (a, i) { return { rep: a[0], code: a[1], name: a[2], declare: a[3] == null ? null : new Date(a[3]), year: a[4], status: a[5], order: i }; });
+    o.recs = o.recs.map(function (a, i) { return { rep: a[0], code: a[1], name: a[2], declare: a[3] == null ? null : new Date(a[3]), year: a[4], status: a[5], start: a[6] == null ? null : a[6], order: i }; });
     return o;
   }
   function saveRaw() {
@@ -1162,8 +1162,16 @@
   function parseDate(v) {
     if (v instanceof Date) return v;
     if (typeof v === 'number') { var d = XLSX.SSF.parse_date_code(v); return d ? new Date(d.y, d.m - 1, d.d, d.H || 0, d.M || 0) : null; }
-    var m = /(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/.exec(String(v || ''));
-    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+    var str = String(v || ''), m = /(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/.exec(str);
+    if (!m) return null;
+    // 時間：「2025/1/3 上午 10:31:00」「2025-01-15 09:30」
+    var rest = str.slice(m.index + m[0].length), t = /(\d{1,2}):(\d{2})/.exec(rest), H = 0, M = 0;
+    if (t) {
+      H = +t[1]; M = +t[2];
+      if (/下午|PM|pm/.test(rest) && H < 12) H += 12;
+      if (/上午|AM|am/.test(rest) && H === 12) H = 0;
+    }
+    return new Date(+m[1], +m[2] - 1, +m[3], H, M);
   }
 
   // ── 原始資料 ───────────────────────────────────────────
@@ -1193,6 +1201,7 @@
         code: r['活動代號'] == null ? '' : String(r['活動代號']).trim(),
         name: r['活動名稱'] == null ? '' : String(r['活動名稱']).trim(),
         declare: parseDate(r['申報日期']),
+        start: start ? start.getTime() : null,
         year: y,
         order: i,
         status: hasStatus ? statusOf(r['資料狀態']) : 'pass'
@@ -1216,9 +1225,10 @@
     var P = periodRange();
     if (!P) return;
     var ps = P.ps, pe = P.pe, jan1 = new Date(Y, 0, 1);
-    var info = { folded: 0, otherYear: {}, afterCutoff: 0, used: 0, multi: 0, retAdded: 0, locked: 0, next: 0 };
-    var recs = [], nextPass = {};
+    var info = { folded: 0, otherYear: {}, afterCutoff: 0, used: 0, multi: 0, retAdded: 0, locked: 0, next: 0, dups: 0 };
+    var recs = [], nextPass = {}, drop = duplicateSet(raw.recs);
     raw.recs.forEach(function (rec) {
+      if (drop[rec.order]) { if (rec.year === Y) info.dups++; return; }   // 重複申報只算一次
       // 明年度活動：截止日前已通過的，列入「明年度預報通過數」（累計）
       if (rec.year === Y + 1 && rec.status === 'pass' && (!rec.declare || rec.declare <= pe)) {
         var nu = unitOf(rec.rep); nextPass[nu] = (nextPass[nu] || 0) + 1; info.next++;
@@ -1282,11 +1292,35 @@
 
   /** 以前年度原始資料 → 每個申報人員、每個申報日序的通過筆數（只存統計，不存活動明細）
    *  日序：前一年申報（或沒有申報日期）＝0，當年 1/1＝1 …，隔年才補申報＝999 */
+  /** 重複申報：活動名稱相同、開始時間（到分鐘）相同的「通過」案件只算一次，保留最早申報的那筆。
+   *  不同圖書館分館辦的同名活動（例如各館的「2月主題書展」）仍各算一次。回傳要略過的 order */
+  function duplicateSet(recs) {
+    var groups = {}, drop = {};
+    recs.forEach(function (r) {
+      if (r.status !== 'pass' || r.start == null || !r.name) return;
+      var k = String(r.name).replace(/\s+/g, '') + '|' + Math.floor(r.start / 6e4);
+      (groups[k] = groups[k] || []).push(r);
+    });
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k];
+      if (g.length < 2) return;
+      g.sort(function (a, b) { return ((a.declare ? +a.declare : 0) - (b.declare ? +b.declare : 0)) || (a.order - b.order); });
+      var kept = [];
+      g.forEach(function (r) {
+        var u = unitOf(r.rep), lib = C.groupOf(u) === 'library';
+        var dup = kept.some(function (x) { return x.u === u || !(lib && x.lib); });
+        if (dup) drop[r.order] = 1; else kept.push({ u: u, lib: lib });
+      });
+    });
+    return drop;
+  }
   function histFromRaw(raw) {
-    var Y = raw.year, jan1 = new Date(Y, 0, 1), byRep = {}, used = 0, folded = 0, late = 0, other = 0;
+    var Y = raw.year, jan1 = new Date(Y, 0, 1), byRep = {}, used = 0, folded = 0, late = 0, other = 0, dups = 0;
+    var drop = duplicateSet(raw.recs);
     raw.recs.forEach(function (rec) {
       if (rec.year !== Y) { other++; return; }
       if (rec.status !== 'pass') return;
+      if (drop[rec.order]) { dups++; return; }
       used++;
       var d = rec.declare, k;
       if (!d || d < jan1) { k = 0; if (d) folded++; }
@@ -1295,7 +1329,7 @@
       var m = byRep[rec.rep] = byRep[rec.rep] || {};
       m[k] = (m[k] || 0) + 1;
     });
-    return { year: Y, fileName: raw.fileName, used: used, folded: folded, late: late, otherYear: other, byRep: byRep };
+    return { year: Y, fileName: raw.fileName, used: used, folded: folded, late: late, otherYear: other, dups: dups, byRep: byRep };
   }
   /** 某一年度的全年／同期（截止日序以內）各單位通過數 */
   function histTotals(h, cutDoy) {
@@ -1320,7 +1354,7 @@
       var cutDoy = cut ? Math.floor((cut - new Date(AD, 0, 1)) / 864e5) + 1 : null;
       var t = histTotals(h, cutDoy);
       state.baseline = { prevYear: prev, sameLabel: cut ? '申報日期累計至' + rocOf(cut) : '', same: t.same, total: t.total, fromRaw: true,
-        source: h.fileName + '（' + prev + '年活動全年通過 ' + h.used.toLocaleString() + ' 筆）' };
+        source: h.fileName + '（' + prev + '年活動全年通過 ' + h.used.toLocaleString() + ' 筆' + (h.dups ? '，已去除重複申報 ' + h.dups + ' 筆' : '') + '）' };
     } else if (preset.prevYear === prev) {
       state.baseline = clone(preset);
     } else {
@@ -1382,7 +1416,7 @@
     $('yearsTable').innerHTML = '<tr><th>年度</th><th class="num">全年通過</th><th></th></tr>' +
       list.map(function (e) {
         return '<tr' + (e.ad === prevAD ? ' class="current"' : '') + '><td><b>' + e.roc + '年</b>' +
-          (e.ad === prevAD ? ' <span class="tag">比較基準</span>' : '') + '<small>' + esc(e.src) + '</small></td>' +
+          (e.ad === prevAD ? ' <span class="tag">比較基準</span>' : '') + '<small>' + esc(e.src) + (e.h && e.h.dups ? '｜去除重複 ' + e.h.dups : '') + '</small></td>' +
           '<td class="num"><b>' + fmt(e.sum) + '</b></td>' +
           '<td class="acts"><button class="link" data-view="' + e.ad + '">檢視</button>' +
           (e.preset ? '' : '<button class="link danger" data-del="' + e.ad + '">刪除</button>') + '</td></tr>';
@@ -1458,7 +1492,7 @@
     }
     var t = c.total;
     var onlyPass = !c.hasStatus || Object.keys(c.statusValues).length <= 1;
-    setBox('statusCurrent', fileRow(c.fileName, state.settings.year + '年活動 ' + c.info.used.toLocaleString() + ' 筆') +
+    setBox('statusCurrent', fileRow(c.fileName, state.settings.year + '年活動 ' + c.info.used.toLocaleString() + ' 筆' + (c.info.dups ? '（已去除重複申報 ' + c.info.dups + ' 筆）' : '')) +
       tiles([['本期申報', t.apply, 'blue'], ['退回', t.ret, 'peach'], ['待審核', t.pend, 'amber'], ['通過', t.pass, 'green'], ['累計通過', t.cum, 'blue']]) +
       (onlyPass && !state.returns ? note('warn', '資料裡只有「通過」的活動，退回和待審核會是 0。') : ''));
   }
