@@ -17,6 +17,31 @@
   const b64enc = (str) => { const b = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
   const b64dec = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
 
+  // 必買清單的照片另外放在 shop-img.json（{代號: data URL}），每台裝置只在檔案有變時下載一次；項目裡只記代號 img: 'k:代號'
+  const IMG_FILE = 'shop-img.json', IK = 'tabi-shop-img';
+  let imgs = {}, imgSha = null, imgNew = false, imgBusy = false;
+  try { const c = JSON.parse(ls.get(IK)); if (c && c.map) { imgs = c.map; imgSha = c.sha; } } catch (e) {}
+  async function loadImgs(s) {
+    if (!s || s === imgSha || imgBusy) return;
+    imgBusy = true;
+    try {
+      const r = await fetch(`${api(`/contents/${IMG_FILE}`)}?ref=${BRANCH}&t=${Date.now()}`, { headers: Object.assign(headers(), { Accept: 'application/vnd.github.raw' }), cache: 'no-store' });
+      if (!r.ok) return;
+      imgs = await r.json(); imgSha = s; ls.set(IK, JSON.stringify({ sha: s, map: imgs })); imgNew = true; showImgs();
+      if (status === 'ok') setStatus('ok'); // 照片到了 → 讓旅伴分享頁也更新
+    } catch (e) { /* 沒網路就下次再抓 */ } finally { imgBusy = false; }
+  }
+  function showImgs() { if (imgNew && canApply()) { imgNew = false; onApplied(); } }
+
+  // 先看檔案清單的 sha（很小），行程檔沒變就用記住的內容，不必每次重抓整份
+  let cache = null; // { sha, text }
+  async function fileShas() {
+    try {
+      const r = await fetch(`${api('/contents/')}?ref=${BRANCH}&t=${Date.now()}`, { headers: headers(), cache: 'no-store' });
+      const j = r.ok ? await r.json() : null; if (!Array.isArray(j)) return {};
+      return Object.fromEntries(j.map((f) => [f.name, f.sha]));
+    } catch (e) { return {}; }
+  }
   let sha = null, timer = null, busy = false, pending = false;
   let status = token() ? 'idle' : 'off', message = '';
   const statusFns = [];
@@ -34,9 +59,11 @@
       const raw = await fetch(`${api(`/contents/${FILE}`)}?ref=${BRANCH}&t=${Date.now()}`, { headers: Object.assign(headers(t), { Accept: 'application/vnd.github.raw' }), cache: 'no-store' });
       text = await raw.text();
     }
+    cache = text ? { sha, text } : null;
     return text ? JSON.parse(text) : null;
   }
   async function putRemote(data) {
+    const text = JSON.stringify(data);
     const body = { message: `旅帖：同步行程 ${new Date().toISOString().slice(0, 16)}`, content: b64enc(JSON.stringify(Object.assign({ app: 'tabi-note', version: 1, updated: new Date().toISOString() }, data)) + '\n'), branch: BRANCH };
     if (sha) body.sha = sha;
     const r = await fetch(api(`/contents/${FILE}`), { method: 'PUT', headers: Object.assign(headers(), { 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
@@ -44,7 +71,7 @@
     if (r.status === 401) throw new Error('同步密碼無效或已過期');
     if (r.status === 403 || r.status === 404) throw new Error('同步密碼沒有 travel-data 的寫入權限');
     if (!r.ok) throw new Error(`GitHub 回應 ${r.status}`);
-    sha = (await r.json()).content.sha;
+    sha = (await r.json()).content.sha; cache = { sha, text };
     return true;
   }
 
@@ -55,7 +82,10 @@
     busy = true; setStatus('busy');
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
-        const remote = await getRemote();
+        const shas = await fileShas();
+        let remote;
+        if (cache && shas[FILE] === cache.sha) { sha = cache.sha; remote = JSON.parse(cache.text); } else remote = await getRemote();
+        loadImgs(shas[IMG_FILE]);
         const local = Store.payload();
         const merged = remote ? Store.merge(local, remote, opts.mode) : local;
         if (Store.canon(merged) !== Store.canon(local)) {
@@ -66,7 +96,7 @@
         break;
       }
       setMeta({ last: Date.now() });
-      setStatus('ok');
+      setStatus('ok'); showImgs();
     } catch (e) {
       setStatus('err', e.message || '同步失敗');
     } finally {
@@ -90,7 +120,7 @@
     await syncNow({ mode });
     return status === 'ok';
   }
-  function disconnect() { clearTimeout(timer); ls.set(TK, null); ls.set(META, null); sha = null; setStatus('off'); }
+  function disconnect() { clearTimeout(timer); ls.set(TK, null); ls.set(META, null); ls.set(IK, null); imgs = {}; imgSha = null; sha = null; cache = null; setStatus('off'); }
 
   function init(o = {}) {
     onApplied = o.onApplied || onApplied; canApply = o.canApply || canApply;
@@ -141,6 +171,7 @@
 
   window.Sync = {
     ledger, ledgerCached, saveLedger,
+    img: (k) => imgs[k] || '', imgSha: () => imgSha || '',
     init, check, connect, disconnect, syncNow, changed: () => schedule(),
     flush: () => { if (pending || status === 'busy') { clearTimeout(timer); syncNow(); } },
     get enabled() { return !!token(); }, get status() { return status; }, get message() { return message; },

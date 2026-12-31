@@ -789,20 +789,24 @@
   // 標示 tag：ok 配料相符、check 現場確認、avoid 避開；tagText 是補充說明
   const SHOP_TAG = { ok: '配料相符', check: '現場確認', avoid: '避開' };
   function areaStops(t, area) {
-    const hit = (key) => { const out = []; t.days.forEach((d, di) => d.items.forEach((it, ii) => { if ((it[key] || '').includes(area)) out.push([di, ii]); })); return out; };
-    const h = hit('title'); return h.length ? h : hit('place');
+    // 只在飯店進出不算到那個城市；areaKey 可以指定要找的地名（例如 東京 → 地址裡的「東京都」）
+    const hit = (key, w) => { const out = []; t.days.forEach((d, di) => d.items.forEach((it, ii) => { if ((it[key] || '').includes(w)) out.push([di, ii]); })); const v = out.filter(([di, ii]) => itemCat(t.days[di].items[ii]) !== 'c_hotel'); return v.length ? v : out; };
+    const kw = (t.areaKey || {})[area]; if (kw) return hit('place', kw);
+    const h = hit('title', area); return h.length ? h : hit('place', area);
   }
   const shopTag = (s) => { const g = SHOP_TAG[s.tag]; return g ? `<span class="veg-tag ${s.tag}">${g}${s.tagText ? `・${esc(s.tagText)}` : ''}</span>` : ''; };
   // 哪裡買（where）：一行一家，「店名｜地址｜補充」；ask 表示該店有沒有賣這款還沒核實
   const shopWhere = (s) => (s.where || '').split('\n').map((l) => l.split('｜').map((x) => x.trim())).filter((x) => x[0]).map(([name, addr = '', ...n]) => ({ name, addr, note: n.join('｜') }));
   const whereMap = (s, w) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([w.name, w.addr, s.area].filter(Boolean).join(' '))}`;
+  // 照片：'k:代號' 從 shop-img.json 拿；data: 或 img/ 直接用
+  const picOf = (s) => { const v = s.img || ''; return v.startsWith('k:') ? (window.Sync && Sync.img(v.slice(2))) || '' : /^(data:image\/|img\/)/.test(v) ? v : ''; };
   function shopRow(t, s) {
-    const pic = /^(data:image\/|img\/)/.test(s.img || '');
+    const pic = picOf(s);
     return `<li class="${s.done && !s.avoid ? 'done' : ''} ${pic ? 'has-pic' : ''}">
           ${s.avoid ? '' : `<button class="chk ${s.done ? 'on' : ''}" data-act="shop-toggle" data-id="${s.id}" aria-label="已買">${icon('check')}</button>`}
-          ${pic ? `<img class="shop-pic" src="${esc(s.img)}" alt="" data-act="shop-view" data-id="${s.id}">` : ''}
+          ${pic ? `<img class="shop-pic" src="${esc(pic)}" alt="" data-act="shop-view" data-id="${s.id}">` : ''}
           <div class="cl-main" data-act="shop-view" data-id="${s.id}">
-            ${s.brand || s.star ? `<span class="shop-brand">${s.star ? `<i class="shop-star">${icon('star')}優先</i>` : ''}${esc(s.brand || '')}</span>` : ''}
+            ${s.brand || s.star ? `<span class="shop-brand">${s.star ? `<i class="shop-star">${icon('star')}優先</i>` : ''}${esc([s.avoid && s.area, s.brand].filter(Boolean).join('・'))}</span>` : ''}
             <b>${esc(s.name)}</b>
             <small>${[s.qty && '數量 ' + s.qty, s.price, s.note].filter(Boolean).map(esc).join('・')}</small>
             ${shopTag(s)}
@@ -857,7 +861,7 @@
   // 必買檢視卡：大圖＋資訊（手機上下排、電腦左右排），再從這裡進編輯
   function shopViewer(t, s) {
     if (!s) return;
-    const pic = /^(data:image\/|img\/)/.test(s.img || '');
+    const pic = picOf(s);
     const peers = t.shopping.filter((x) => (s.avoid ? x.avoid : !x.avoid && (x.area || '') === (s.area || '')));
     const [shop, ...rest] = (s.brand || '').split('｜');
     const days = s.area ? [...new Set(areaStops(t, s.area).map(([di]) => di))].map((di) => U.fmtMD(t.days[di].date)).join('、') : '';
@@ -870,7 +874,7 @@
     const where = shopWhere(s), ro = window.TABI_READONLY;
     openSheet({
       title: s.name, cls: `shop-view ${pic ? '' : 'no-pic'}`,
-      body: `${pic ? `<div class="sv-pic"><img src="${esc(s.img)}" alt="${esc(s.name)}"></div>` : ''}
+      body: `${pic ? `<div class="sv-pic"><img src="${esc(pic)}" alt="${esc(s.name)}"></div>` : ''}
         <div class="sv-info">
           <p class="sv-no"><span class="num">${String(peers.indexOf(s) + 1).padStart(2, '0')}</span>${s.star ? `<span class="must-badge">${icon('star')}優先</span>` : ''}${s.done && !s.avoid ? `<span class="sv-done">${icon('check')}已買</span>` : ''}</p>
           <h2>${esc(s.name)}</h2>
@@ -1540,10 +1544,11 @@ Day 2 1/18
   }
   // ---------- 唯讀分享檔：把這趟行程和畫面程式打包成一個 HTML，旅伴用 Safari 打開就能看 ----------
   // 給旅伴看的資料：只有這趟行程和它的航班，不含金鑰、同步密碼
-  function shareData(t) {
+  function shareData(t, refs) {
     const clone = (x) => JSON.parse(JSON.stringify(x));
     const st = S();
     const trip = clone(t); delete trip.share; delete trip.t;
+    if (!refs) (trip.shopping || []).forEach((s) => { if ((s.img || '').startsWith('k:')) s.img = picOf(s); }); // 旅伴沒有同步密碼，照片直接放進去
     return {
       version: 1,
       trips: [trip],
@@ -1594,7 +1599,7 @@ Day 2 1/18
   // ---------- 分享連結：行程存成 GitHub 秘密 Gist，旅伴打開連結就能看最新內容 ----------
   const GIST_FILE = 'tabi-share.json';
   const gistBody = (t) => JSON.stringify({ app: 'tabi-note-share', version: 1, updated: new Date().toISOString(), data: shareData(t) });
-  const shareKey = (t) => JSON.stringify(shareData(t));
+  const shareKey = (t) => JSON.stringify(shareData(t, true)) + (t.shopping.some((s) => (s.img || '').startsWith('k:')) ? Sync.imgSha() : '');
   const sentKey = (id) => 'tabi-share-sent-' + id;
   function gistErr(r, creating) {
     if (r.status === 401) return Object.assign(new Error('同步密碼無效或已過期'), { auth: true });
@@ -1639,6 +1644,7 @@ Day 2 1/18
       try {
         for (const t of S().trips) {
           if (!t.share || !t.share.gist) continue;
+          if (t.shopping.some((s) => (s.img || '').startsWith('k:') && !picOf(s))) continue; // 照片還沒下載完，先不更新
           let sent = null; try { sent = localStorage.getItem(sentKey(t.share.gist)); } catch (e) {}
           if (sent === shareKey(t)) continue;
           try { await publish(t); } catch (e) { if (!e.perm) console.warn('share update failed', e); }
