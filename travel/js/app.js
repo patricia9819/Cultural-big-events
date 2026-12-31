@@ -840,6 +840,7 @@
     });
     const list = [...groups.values()].sort((a, b) => a.pos[0] - b.pos[0] || a.pos[1] - b.pos[1]);
     const note = (t.shopNote || {})[tab];
+    const cities = tab === 'buy' ? list.filter((g) => g.k.startsWith('a:')) : [];
     body.innerHTML = `
       <div class="list-head">
         <div><p class="eyebrow">SHOPPING LIST</p><h2>必買清單</h2></div>
@@ -850,14 +851,36 @@
         <button class="${tab === 'avoid' ? 'on' : ''}" data-act="shop-tab" data-v="avoid">要避開<span>${avoid.length}</span></button></div>` : ''}
       ${tab === 'buy' ? `<form class="quick-add" data-form="shop-add"><input name="name" placeholder="想買什麼？例如：合利他命、抹茶" autocomplete="off"><button class="btn primary" aria-label="新增">${icon('plus')}</button></form>` : ''}
       ${note ? `<p class="hint shop-note">${esc(note).replace(/\n/g, '<br>')}</p>` : ''}
-      ${tab === 'buy' ? list.map((g) => `<section class="group ${g.k.startsWith('a:') ? 'city' : ''}">
+      ${cities.length > 1 ? `<nav class="city-nav" id="city-nav" aria-label="跳到城市">${cities.map((g) => `<button type="button" class="chip" data-act="shop-city" data-v="${esc(g.k.slice(2))}">${esc(g.k.slice(2))}<span>${g.items.length}</span></button>`).join('')}</nav>` : ''}
+      ${tab === 'buy' ? list.map((g) => `<section class="group ${g.k.startsWith('a:') ? 'city' : ''}"${g.k.startsWith('a:') ? ` data-city="${esc(g.k.slice(2))}"` : ''}>
         <h5>${g.label}${g.sub ? `<span class="grp-sub">${g.sub}</span>` : ''}${g.k.startsWith('a:') ? `<span class="grp-n">${g.items.filter((s) => s.done).length}/${g.items.length}</span>` : ''}</h5>
         ${g.k.startsWith('a:') && (t.areaNote || {})[g.k.slice(2)] ? `<p class="hint area-note">${esc(t.areaNote[g.k.slice(2)]).replace(/\n/g, '<br>')}</p>` : ''}
         <ul class="check-list">${g.items.sort((a, b) => a.done - b.done).map((s) => shopRow(t, s)).join('')}</ul></section>`).join('')
       : `<section class="group"><ul class="check-list">${avoid.map((s) => shopRow(t, s)).join('')}</ul></section>
         ${(t.shopWords || []).length ? `<section class="group"><h5>日文配料速查</h5><dl class="word-list">${t.shopWords.map(([a, b]) => `<div><dt lang="ja">${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>` : ''}`}
       ${!t.shopping.length ? `<div class="empty small"><p>還沒有必買的東西，輸入名稱就能新增，也可以連結到某天的景點</p></div>` : ''}`;
+    setStickyTop(); markCity();
   }
+  // 城市按鈕：點了捲到那個城市；往下看時固定在分頁列下面，並標出目前看到哪個城市
+  let cityLock = null; // 剛點的城市（最後一個城市可能捲不到頂，手動捲動前都以點的為準）
+  function markCity() {
+    const nav = $('#city-nav'); if (!nav) return;
+    const line = nav.getBoundingClientRect().bottom + 40;
+    let cur = cityLock;
+    if (!cur) document.querySelectorAll('.group.city').forEach((g) => { if (g.getBoundingClientRect().top <= line) cur = g.dataset.city; });
+    nav.querySelectorAll('button').forEach((b) => {
+      const on = b.dataset.v === cur; if (on === b.classList.contains('on')) return;
+      b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+      if (on) nav.scrollTo({ left: b.offsetLeft - nav.clientWidth / 2 + b.clientWidth / 2, behavior: 'smooth' });
+    });
+  }
+  function goCity(city) {
+    const g = [...document.querySelectorAll('.group.city')].find((x) => x.dataset.city === city); if (!g) return;
+    cityLock = city; markCity();
+    g.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  window.addEventListener('scroll', () => { if ($('#city-nav')) requestAnimationFrame(markCity); }, { passive: true });
+  ['touchmove', 'wheel', 'keydown'].forEach((e) => window.addEventListener(e, () => { cityLock = null; }, { passive: true }));
   // 必買檢視卡：大圖＋資訊（手機上下排、電腦左右排），再從這裡進編輯
   function shopViewer(t, s) {
     if (!s) return;
@@ -1780,7 +1803,7 @@ Day 2 1/18
     // 只有一趟行程時，直接打開那趟
     if ((!location.hash || location.hash === '#/') && S().trips[0]) location.hash = `#/trip/${S().trips[0].id}`;
     const GUARD = '[data-act],[data-edit],[data-del],[data-save],[data-m],[data-add-cost],[data-rm-cost],[data-stay],[data-mode],[data-clear],[data-yes],[data-no],[data-lookup],[data-refresh],[data-tr],[data-import]';
-    const OK = new Set(['trip-tab', 'day', 'goto-item', 'toggle-note', 'edit-item', 'book-edit', 'todo-edit', 'flight-detail', 'pp-year', 'stats', 'share-stats', 'home-tab', 'diet-card', 'shop-tab', 'shop-view', 'toggle-theme', 'set-theme']);
+    const OK = new Set(['trip-tab', 'day', 'goto-item', 'toggle-note', 'edit-item', 'book-edit', 'todo-edit', 'flight-detail', 'pp-year', 'stats', 'share-stats', 'home-tab', 'diet-card', 'shop-tab', 'shop-city', 'shop-view', 'toggle-theme', 'set-theme']);
     document.addEventListener('click', (e) => {
       if (e.target.closest('a[href]')) return; // 外部連結照常打開
       const g = e.target.closest(GUARD); if (!g) return;
@@ -2575,7 +2598,8 @@ Day 2 1/18
         const r = findItem(t, el.dataset.id); if (r) itemViewer(t, r.day, r.item); break;
       }
       case 'sort-time': { const d = t.days[ui.dayIdx[t.id]]; d.items.sort((a, b) => (a.time || '99') < (b.time || '99') ? -1 : 1); Store.save(true); fillDay(t, ui.dayIdx[t.id]); toast('已依時間排序'); break; }
-      case 'shop-tab': ui.shopTab = el.dataset.v; renderShop(t, $('#tab-body')); break;
+      case 'shop-city': goCity(el.dataset.v); break;
+      case 'shop-tab': cityLock = null; ui.shopTab = el.dataset.v; renderShop(t, $('#tab-body')); break;
       case 'shop-toggle': { const s = t.shopping.find((x) => x.id === el.dataset.id); s.done = !s.done; Store.save(true); el.classList.add('bounce'); setTimeout(() => refreshTrip(t), 220); break; }
       case 'shop-view': if (e.target.closest('.link-chip')) return; shopViewer(t, t.shopping.find((x) => x.id === el.dataset.id)); break;
       case 'shop-del': t.shopping = t.shopping.filter((x) => x.id !== el.dataset.id); Store.save(true); refreshTrip(t); break;

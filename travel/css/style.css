@@ -345,6 +345,13 @@ sup { font-size: 10px; color: var(--accent); }
 .shop-where em, .sv-where h4 em { font-style: normal; color: var(--accent); margin-left: 6px; white-space: nowrap; }
 .area-note { margin: -4px 2px 12px; }
 .shop-seg { margin-bottom: 14px; }
+.city-nav { position: sticky; top: calc(var(--tabs-h, 60px) - 1px); z-index: 19; display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px 14px; padding: 10px 20px; background: var(--bg); box-shadow: 0 1px 0 var(--line); scrollbar-width: none; }
+.city-nav::-webkit-scrollbar { display: none; }
+.city-nav .chip { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 7px 14px; background: var(--surface); color: var(--ink2); border: 1px solid var(--line); font-size: 14.5px; transition: background .25s, color .25s; }
+.city-nav .chip span { font-size: 12px; opacity: .65; }
+.city-nav .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); transform: none; }
+.group.city { scroll-margin-top: calc(var(--tabs-h, 60px) + 76px); }
+@media (min-width: 760px) { .city-nav { margin: 0 -28px 14px; padding: 10px 28px; } .city-nav .chip { flex: none; min-width: 104px; } }
 .group.city { margin-bottom: 28px; } .group.city h5 { font-size: 17px; color: var(--ink); } .group.city h5 .ico { color: var(--accent); } .group.city h5 span { color: var(--sub); }
 .shop-note { margin: 0 4px 18px; }
 .group h5 .grp-sub { font-size: 12.5px; letter-spacing: .04em; } .group h5 .grp-n { margin-left: auto; font-size: 12.5px; letter-spacing: 0; }
