@@ -793,6 +793,9 @@
     const h = hit('title'); return h.length ? h : hit('place');
   }
   const shopTag = (s) => { const g = SHOP_TAG[s.tag]; return g ? `<span class="veg-tag ${s.tag}">${g}${s.tagText ? `・${esc(s.tagText)}` : ''}</span>` : ''; };
+  // 哪裡買（where）：一行一家，「店名｜地址｜補充」；ask 表示該店有沒有賣這款還沒核實
+  const shopWhere = (s) => (s.where || '').split('\n').map((l) => l.split('｜').map((x) => x.trim())).filter((x) => x[0]).map(([name, addr = '', ...n]) => ({ name, addr, note: n.join('｜') }));
+  const whereMap = (s, w) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([w.name, w.addr, s.area].filter(Boolean).join(' '))}`;
   function shopRow(t, s) {
     const pic = /^(data:image\/|img\/)/.test(s.img || '');
     return `<li class="${s.done && !s.avoid ? 'done' : ''} ${pic ? 'has-pic' : ''}">
@@ -803,6 +806,7 @@
             <b>${esc(s.name)}</b>
             <small>${[s.qty && '數量 ' + s.qty, s.price, s.note].filter(Boolean).map(esc).join('・')}</small>
             ${shopTag(s)}
+            ${shopWhere(s).length ? `<span class="shop-where">${icon('c_shop')}<span>${shopWhere(s).map((w) => esc(w.name)).join('、')}${s.ask ? '<em>先問門市</em>' : ''}</span></span>` : ''}
             ${s.link ? `<button class="link-chip" data-act="goto-item" data-date="${s.link.date}" data-id="${s.link.itemId || ''}">${icon('pin')}${esc(shopLinkLabel(t, s.link))}</button>` : ''}
           </div>
           ${pic ? '' : `<button class="icon-btn sm" data-act="shop-del" data-id="${s.id}" aria-label="刪除">${icon('trash')}</button>`}
@@ -844,6 +848,7 @@
       ${note ? `<p class="hint shop-note">${esc(note).replace(/\n/g, '<br>')}</p>` : ''}
       ${tab === 'buy' ? list.map((g) => `<section class="group ${g.k.startsWith('a:') ? 'city' : ''}">
         <h5>${g.label}${g.sub ? `<span class="grp-sub">${g.sub}</span>` : ''}${g.k.startsWith('a:') ? `<span class="grp-n">${g.items.filter((s) => s.done).length}/${g.items.length}</span>` : ''}</h5>
+        ${g.k.startsWith('a:') && (t.areaNote || {})[g.k.slice(2)] ? `<p class="hint area-note">${esc(t.areaNote[g.k.slice(2)]).replace(/\n/g, '<br>')}</p>` : ''}
         <ul class="check-list">${g.items.sort((a, b) => a.done - b.done).map((s) => shopRow(t, s)).join('')}</ul></section>`).join('')
       : `<section class="group"><ul class="check-list">${avoid.map((s) => shopRow(t, s)).join('')}</ul></section>
         ${(t.shopWords || []).length ? `<section class="group"><h5>日文配料速查</h5><dl class="word-list">${t.shopWords.map(([a, b]) => `<div><dt lang="ja">${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>` : ''}`}
@@ -862,7 +867,7 @@
     if (shop) cells.push(cell('c_shop', shop, rest.join('｜')));
     if (s.area) cells.push(cell('pin', s.area, days));
     if (s.qty || s.price) cells.push(cell('bag', s.qty ? `數量 ${s.qty}` : s.price, s.qty ? s.price : ''));
-    const ro = window.TABI_READONLY;
+    const where = shopWhere(s), ro = window.TABI_READONLY;
     openSheet({
       title: s.name, cls: `shop-view ${pic ? '' : 'no-pic'}`,
       body: `${pic ? `<div class="sv-pic"><img src="${esc(s.img)}" alt="${esc(s.name)}"></div>` : ''}
@@ -872,9 +877,16 @@
           ${s.note ? `<p class="sv-note">${esc(s.note).replace(/\n/g, '<br>')}</p>` : ''}
           ${s.link ? `<p class="sv-note">${icon('pin')}${esc(shopLinkLabel(t, s.link))}</p>` : ''}
           ${cells.length ? `<ul class="sv-cells">${cells.join('')}</ul>` : ''}
+          ${where.length ? `<section class="sv-where"><h4>哪裡買${s.ask ? '<em>先問門市</em>' : ''}</h4>${where.map((w) => `<a href="${esc(whereMap(s, w))}" target="_blank" rel="noopener"><span><b>${esc(w.name)}</b>${w.addr || w.note ? `<small>${[w.addr, w.note].filter(Boolean).map(esc).join('・')}</small>` : ''}</span><i>${icon('map')}地圖</i></a>`).join('')}</section>` : ''}
         </div>`,
       foot: ro ? '' : `<button class="btn ghost" data-edit>${icon('edit')}編輯</button>${s.avoid ? '' : `<button class="btn primary" data-buy>${icon('check')}${s.done ? '改回還沒買' : '買到了'}</button>`}`,
       onMount: (el, close) => {
+        // 白底商品照完整顯示（不裁切），一般照片才鋪滿
+        const im = el.querySelector('.sv-pic img');
+        if (im) im.decode().then(() => {
+          const c = document.createElement('canvas'); c.width = c.height = 20; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 20, 20);
+          if ([[0, 0], [19, 0], [0, 19], [19, 19]].every(([a, b]) => Math.min(...x.getImageData(a, b, 1, 1).data) > 244)) im.classList.add('on-white');
+        }).catch(() => {});
         if (ro) return;
         el.querySelector('[data-edit]').onclick = () => { close(); setTimeout(() => shopEditor(t, s), 300); };
         const buy = el.querySelector('[data-buy]');
@@ -895,6 +907,8 @@
         <label class="field"><span>素食標示</span><select name="tag"><option value="">不標示</option>${Object.entries(SHOP_TAG).map(([k, v]) => `<option value="${k}" ${s.tag === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
         <label class="mini-check"><input type="checkbox" name="avoid" ${s.avoid ? 'checked' : ''}> 放到「要避開」清單</label>
         <label class="field"><span>連結到行程地點</span><select name="link"><option value="">不指定</option>${opts}</select></label>
+        <label class="field"><span>哪裡買（一行一家：店名｜地址｜補充）</span><textarea name="where" rows="2" placeholder="LeTAO 本店｜堺町 7-16">${esc(s.where || '')}</textarea></label>
+        <label class="mini-check"><input type="checkbox" name="ask" ${s.ask ? 'checked' : ''}> 先問門市（還沒核實有沒有賣）</label>
         <label class="field"><span>備註</span><textarea name="note" rows="2" placeholder="幫朋友代購、哪間店比較便宜…">${esc(s.note)}</textarea></label>
       </form>`,
       foot: `${isNew ? '' : '<button class="btn ghost danger-text" data-del>刪除</button>'}<button class="btn primary" data-save>儲存</button>`,
@@ -907,7 +921,7 @@
           s.link = date ? { date, itemId: itemId || null } : null;
           const setOr = (k, v) => { if (v) s[k] = v; else delete s[k]; };
           if (f.tag.value !== (s.tag || '')) delete s.tagText;
-          setOr('area', f.area.value.trim()); setOr('tag', f.tag.value); setOr('avoid', f.avoid.checked);
+          setOr('area', f.area.value.trim()); setOr('tag', f.tag.value); setOr('avoid', f.avoid.checked); setOr('where', f.where.value.trim()); setOr('ask', f.ask.checked);
           if (isNew) t.shopping.push(s);
           Store.save(true); close(); refreshTrip(t);
         };
