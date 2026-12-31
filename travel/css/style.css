@@ -331,6 +331,22 @@ sup { font-size: 10px; color: var(--accent); }
 .chk.on .ico { color: #fff; }
 .chk.bounce { animation: chkPop .4s var(--bounce); }
 @keyframes chkPop { 50% { transform: scale(1.35); } }
+.check-list li.has-pic { align-items: flex-start; padding: 12px 14px 12px 12px; }
+.check-list li.has-pic .chk { margin-top: 22px; }
+.shop-pic { width: 72px; height: 72px; flex: none; border-radius: 14px; object-fit: cover; background: #fff; border: 1px solid var(--line); cursor: pointer; }
+[data-theme="dark"] .shop-pic { filter: brightness(.9); }
+.shop-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; line-height: 1.5; color: var(--sub); }
+.shop-star { font-style: normal; display: inline-flex; align-items: center; gap: 2px; color: var(--accent); }
+.shop-star .ico { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+.veg-tag { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 10px; font-size: 12px; line-height: 1.6; background: var(--surface); color: var(--ink); }
+.veg-tag.ok { background: var(--pista); } .veg-tag.check { background: var(--peach); } .veg-tag.avoid { background: #f2cfcb; color: #8b3c30; }
+[data-theme="dark"] .veg-tag.avoid { background: #5a3431; color: #f0c4bd; }
+.shop-seg { margin-bottom: 14px; }
+.group.city { margin-bottom: 28px; } .group.city h5 { font-size: 17px; color: var(--ink); } .group.city h5 .ico { color: var(--accent); } .group.city h5 span { color: var(--sub); }
+.shop-note { margin: 0 4px 18px; }
+.group h5 .grp-sub { font-size: 12.5px; letter-spacing: .04em; } .group h5 .grp-n { margin-left: auto; font-size: 12.5px; letter-spacing: 0; }
+.word-list { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; padding: 6px 16px; border-radius: var(--r-md); background: var(--card); border: 1.5px solid var(--line); }
+.word-list div { padding: 8px 0; } .word-list dt { font-size: 15px; } .word-list dd { margin: 0; font-size: 12.5px; color: var(--sub); }
 .cl-main { flex: 1; min-width: 0; cursor: pointer; }
 .cl-main b { display: block; font-size: 15.5px; }
 .cl-main small { display: block; font-size: 12.5px; color: var(--sub); }

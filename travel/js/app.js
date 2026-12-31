@@ -465,7 +465,7 @@
         </div>
         ${fls.length >= 2 ? `<button class="link-btn fl-more" data-act="add-flight-trip">${icon('plus')}新增航班</button>` : ''}
         <nav class="tabs" role="tablist">
-          ${[['plan', '每日行程', 'cal'], ['shop', '必買清單', 'bag'], ['todo', '待辦清單', 'list'], ['ledger', '帳本', 'ticket']].map(([k, l, ic]) => `<button class="${ui.tripTab === k ? 'on' : ''}" data-act="trip-tab" data-v="${k}">${icon(ic)}${l}${k === 'shop' ? `<span class="pill-n">${t.shopping.filter((x) => !x.done).length || ''}</span>` : ''}${k === 'todo' ? `<span class="pill-n">${todoCount(t) || ''}</span>` : ''}</button>`).join('')}
+          ${[['plan', '每日行程', 'cal'], ['shop', '必買清單', 'bag'], ['todo', '待辦清單', 'list'], ['ledger', '帳本', 'ticket']].map(([k, l, ic]) => `<button class="${ui.tripTab === k ? 'on' : ''}" data-act="trip-tab" data-v="${k}">${icon(ic)}${l}${k === 'shop' ? `<span class="pill-n">${t.shopping.filter((x) => !x.done && !x.avoid).length || ''}</span>` : ''}${k === 'todo' ? `<span class="pill-n">${todoCount(t) || ''}</span>` : ''}</button>`).join('')}
         </nav>
         <div id="tab-body"></div>
       </div>`;
@@ -785,28 +785,68 @@
     const it = link.itemId ? t.days[di].items.find((x) => x.id === link.itemId) : null;
     return `D${di + 1} ${U.fmtMD(link.date)}${it ? '・' + it.title : ''}`;
   }
+  // 必買可以標城市（area）：依行程走到的順序分組，日期從每日行程找。avoid 的項目放在另一頁「避開」，不算進已買進度。
+  // 標示 tag：ok 配料相符、check 現場確認、avoid 避開；tagText 是補充說明
+  const SHOP_TAG = { ok: '配料相符', check: '現場確認', avoid: '避開' };
+  function areaStops(t, area) {
+    const hit = (key) => { const out = []; t.days.forEach((d, di) => d.items.forEach((it, ii) => { if ((it[key] || '').includes(area)) out.push([di, ii]); })); return out; };
+    const h = hit('title'); return h.length ? h : hit('place');
+  }
+  const shopTag = (s) => { const g = SHOP_TAG[s.tag]; return g ? `<span class="veg-tag ${s.tag}">${g}${s.tagText ? `・${esc(s.tagText)}` : ''}</span>` : ''; };
+  function shopRow(t, s) {
+    const pic = /^(data:image\/|img\/)/.test(s.img || '');
+    return `<li class="${s.done && !s.avoid ? 'done' : ''} ${pic ? 'has-pic' : ''}">
+          ${s.avoid ? '' : `<button class="chk ${s.done ? 'on' : ''}" data-act="shop-toggle" data-id="${s.id}" aria-label="已買">${icon('check')}</button>`}
+          ${pic ? `<img class="shop-pic" src="${esc(s.img)}" alt="" data-act="shop-edit" data-id="${s.id}">` : ''}
+          <div class="cl-main" data-act="shop-edit" data-id="${s.id}">
+            ${s.brand || s.star ? `<span class="shop-brand">${s.star ? `<i class="shop-star">${icon('star')}優先</i>` : ''}${esc(s.brand || '')}</span>` : ''}
+            <b>${esc(s.name)}</b>
+            <small>${[s.qty && '數量 ' + s.qty, s.price, s.note].filter(Boolean).map(esc).join('・')}</small>
+            ${shopTag(s)}
+            ${s.link ? `<button class="link-chip" data-act="goto-item" data-date="${s.link.date}" data-id="${s.link.itemId || ''}">${icon('pin')}${esc(shopLinkLabel(t, s.link))}</button>` : ''}
+          </div>
+          ${pic ? '' : `<button class="icon-btn sm" data-act="shop-del" data-id="${s.id}" aria-label="刪除">${icon('trash')}</button>`}
+        </li>`;
+  }
   function renderShop(t, body) {
-    const done = t.shopping.filter((s) => s.done).length;
-    const groups = {};
-    t.shopping.forEach((s) => { const k = s.link && t.days.some((d) => d.date === s.link.date) ? s.link.date : '_'; (groups[k] = groups[k] || []).push(s); });
-    const keys = Object.keys(groups).sort();
+    const avoid = t.shopping.filter((s) => s.avoid), buy = t.shopping.filter((s) => !s.avoid);
+    const tab = avoid.length && ui.shopTab === 'avoid' ? 'avoid' : 'buy';
+    const done = buy.filter((s) => s.done).length;
+    const groups = new Map();
+    buy.forEach((s) => {
+      const linked = s.link && t.days.some((d) => d.date === s.link.date);
+      const k = s.area ? 'a:' + s.area : linked ? s.link.date : '_';
+      if (!groups.has(k)) {
+        const g = { k, items: [], pos: [999, 0], label: '未指定地點', sub: '' };
+        if (s.area) {
+          const st = areaStops(t, s.area); if (st.length) g.pos = st[0]; else g.pos = [998, 0];
+          g.label = icon('pin') + esc(s.area);
+          g.sub = [...new Set(st.map(([di]) => di))].map((di) => U.fmtMD(t.days[di].date)).join('、');
+        } else if (linked) {
+          const di = t.days.findIndex((d) => d.date === k); g.pos = [di, -1];
+          g.label = `${icon('pin')}DAY ${di + 1}・${U.fmtMD(k)}（${U.weekday(k)}）`;
+        } else if (buy.some((x) => x.area)) g.pos = [-1, 0]; // 有城市分組時，剛輸入的放最上面才看得到
+        groups.set(k, g);
+      }
+      groups.get(k).items.push(s);
+    });
+    const list = [...groups.values()].sort((a, b) => a.pos[0] - b.pos[0] || a.pos[1] - b.pos[1]);
+    const note = (t.shopNote || {})[tab];
     body.innerHTML = `
       <div class="list-head">
         <div><p class="eyebrow">SHOPPING LIST</p><h2>必買清單</h2></div>
-        <div class="progress"><span style="--p:${t.shopping.length ? done / t.shopping.length * 100 : 0}%"></span><small>已買 ${done}/${t.shopping.length}</small></div>
+        <div class="progress"><span style="--p:${buy.length ? done / buy.length * 100 : 0}%"></span><small>已買 ${done}/${buy.length}</small></div>
       </div>
-      <form class="quick-add" data-form="shop-add"><input name="name" placeholder="想買什麼？例如：合利他命、抹茶" autocomplete="off"><button class="btn primary" aria-label="新增">${icon('plus')}</button></form>
-      ${keys.map((k) => `<section class="group">
-        <h5>${k === '_' ? '未指定地點' : `${icon('pin')}DAY ${t.days.findIndex((d) => d.date === k) + 1}・${U.fmtMD(k)}（${U.weekday(k)}）`}</h5>
-        <ul class="check-list">${groups[k].sort((a, b) => a.done - b.done).map((s) => `<li class="${s.done ? 'done' : ''}">
-          <button class="chk ${s.done ? 'on' : ''}" data-act="shop-toggle" data-id="${s.id}" aria-label="已買">${icon('check')}</button>
-          <div class="cl-main" data-act="shop-edit" data-id="${s.id}">
-            <b>${esc(s.name)}</b>
-            <small>${[s.qty && '數量 ' + s.qty, s.price, s.note].filter(Boolean).map(esc).join('・')}</small>
-            ${s.link ? `<button class="link-chip" data-act="goto-item" data-date="${s.link.date}" data-id="${s.link.itemId || ''}">${icon('pin')}${esc(shopLinkLabel(t, s.link))}</button>` : ''}
-          </div>
-          <button class="icon-btn sm" data-act="shop-del" data-id="${s.id}" aria-label="刪除">${icon('trash')}</button>
-        </li>`).join('')}</ul></section>`).join('')}
+      ${avoid.length ? `<div class="seg three shop-seg">
+        <button class="${tab === 'buy' ? 'on' : ''}" data-act="shop-tab" data-v="buy">想買<span>${buy.length}</span></button>
+        <button class="${tab === 'avoid' ? 'on' : ''}" data-act="shop-tab" data-v="avoid">要避開<span>${avoid.length}</span></button></div>` : ''}
+      ${tab === 'buy' ? `<form class="quick-add" data-form="shop-add"><input name="name" placeholder="想買什麼？例如：合利他命、抹茶" autocomplete="off"><button class="btn primary" aria-label="新增">${icon('plus')}</button></form>` : ''}
+      ${note ? `<p class="hint shop-note">${esc(note).replace(/\n/g, '<br>')}</p>` : ''}
+      ${tab === 'buy' ? list.map((g) => `<section class="group ${g.k.startsWith('a:') ? 'city' : ''}">
+        <h5>${g.label}${g.sub ? `<span class="grp-sub">${g.sub}</span>` : ''}${g.k.startsWith('a:') ? `<span class="grp-n">${g.items.filter((s) => s.done).length}/${g.items.length}</span>` : ''}</h5>
+        <ul class="check-list">${g.items.sort((a, b) => a.done - b.done).map((s) => shopRow(t, s)).join('')}</ul></section>`).join('')
+      : `<section class="group"><ul class="check-list">${avoid.map((s) => shopRow(t, s)).join('')}</ul></section>
+        ${(t.shopWords || []).length ? `<section class="group"><h5>日文配料速查</h5><dl class="word-list">${t.shopWords.map(([a, b]) => `<div><dt lang="ja">${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>` : ''}`}
       ${!t.shopping.length ? `<div class="empty small"><p>還沒有必買的東西，輸入名稱就能新增，也可以連結到某天的景點</p></div>` : ''}`;
   }
   function shopEditor(t, s) {
@@ -818,6 +858,9 @@
       body: `<form class="form" id="shop-form">
         <label class="field"><span>品名</span><input name="name" required value="${esc(s.name)}" placeholder="例如：東京香蕉"></label>
         <div class="row2"><label class="field"><span>數量</span><input name="qty" value="${esc(s.qty)}" placeholder="2 盒"></label><label class="field"><span>預估價格</span><input name="price" value="${esc(s.price)}" placeholder="¥1,200"></label></div>
+        <div class="row2"><label class="field"><span>城市</span><input name="area" list="shop-areas" value="${esc(s.area || '')}" placeholder="例如：小樽" autocomplete="off"><datalist id="shop-areas">${[...new Set(t.shopping.map((x) => x.area).filter(Boolean))].map((a) => `<option value="${esc(a)}">`).join('')}</datalist></label>
+        <label class="field"><span>素食標示</span><select name="tag"><option value="">不標示</option>${Object.entries(SHOP_TAG).map(([k, v]) => `<option value="${k}" ${s.tag === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+        <label class="mini-check"><input type="checkbox" name="avoid" ${s.avoid ? 'checked' : ''}> 放到「要避開」清單</label>
         <label class="field"><span>連結到行程地點</span><select name="link"><option value="">不指定</option>${opts}</select></label>
         <label class="field"><span>備註</span><textarea name="note" rows="2" placeholder="幫朋友代購、哪間店比較便宜…">${esc(s.note)}</textarea></label>
       </form>`,
@@ -829,6 +872,9 @@
           s.name = f.name.value.trim(); s.qty = f.qty.value.trim(); s.price = f.price.value.trim(); s.note = f.note.value.trim();
           const [date, itemId] = f.link.value ? f.link.value.split('|') : [];
           s.link = date ? { date, itemId: itemId || null } : null;
+          const setOr = (k, v) => { if (v) s[k] = v; else delete s[k]; };
+          if (f.tag.value !== (s.tag || '')) delete s.tagText;
+          setOr('area', f.area.value.trim()); setOr('tag', f.tag.value); setOr('avoid', f.avoid.checked);
           if (isNew) t.shopping.push(s);
           Store.save(true); close(); refreshTrip(t);
         };
@@ -1681,7 +1727,7 @@ Day 2 1/18
     // 只有一趟行程時，直接打開那趟
     if ((!location.hash || location.hash === '#/') && S().trips[0]) location.hash = `#/trip/${S().trips[0].id}`;
     const GUARD = '[data-act],[data-edit],[data-del],[data-save],[data-m],[data-add-cost],[data-rm-cost],[data-stay],[data-mode],[data-clear],[data-yes],[data-no],[data-lookup],[data-refresh],[data-tr],[data-import]';
-    const OK = new Set(['trip-tab', 'day', 'goto-item', 'toggle-note', 'edit-item', 'book-edit', 'todo-edit', 'flight-detail', 'pp-year', 'stats', 'share-stats', 'home-tab', 'diet-card', 'toggle-theme', 'set-theme']);
+    const OK = new Set(['trip-tab', 'day', 'goto-item', 'toggle-note', 'edit-item', 'book-edit', 'todo-edit', 'flight-detail', 'pp-year', 'stats', 'share-stats', 'home-tab', 'diet-card', 'shop-tab', 'toggle-theme', 'set-theme']);
     document.addEventListener('click', (e) => {
       if (e.target.closest('a[href]')) return; // 外部連結照常打開
       const g = e.target.closest(GUARD); if (!g) return;
@@ -2476,6 +2522,7 @@ Day 2 1/18
         const r = findItem(t, el.dataset.id); if (r) itemViewer(t, r.day, r.item); break;
       }
       case 'sort-time': { const d = t.days[ui.dayIdx[t.id]]; d.items.sort((a, b) => (a.time || '99') < (b.time || '99') ? -1 : 1); Store.save(true); fillDay(t, ui.dayIdx[t.id]); toast('已依時間排序'); break; }
+      case 'shop-tab': ui.shopTab = el.dataset.v; renderShop(t, $('#tab-body')); break;
       case 'shop-toggle': { const s = t.shopping.find((x) => x.id === el.dataset.id); s.done = !s.done; Store.save(true); el.classList.add('bounce'); setTimeout(() => refreshTrip(t), 220); break; }
       case 'shop-edit': if (e.target.closest('.link-chip')) return; shopEditor(t, t.shopping.find((x) => x.id === el.dataset.id)); break;
       case 'shop-del': t.shopping = t.shopping.filter((x) => x.id !== el.dataset.id); Store.save(true); refreshTrip(t); break;
