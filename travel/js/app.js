@@ -797,8 +797,8 @@
     const pic = /^(data:image\/|img\/)/.test(s.img || '');
     return `<li class="${s.done && !s.avoid ? 'done' : ''} ${pic ? 'has-pic' : ''}">
           ${s.avoid ? '' : `<button class="chk ${s.done ? 'on' : ''}" data-act="shop-toggle" data-id="${s.id}" aria-label="已買">${icon('check')}</button>`}
-          ${pic ? `<img class="shop-pic" src="${esc(s.img)}" alt="" data-act="shop-edit" data-id="${s.id}">` : ''}
-          <div class="cl-main" data-act="shop-edit" data-id="${s.id}">
+          ${pic ? `<img class="shop-pic" src="${esc(s.img)}" alt="" data-act="shop-view" data-id="${s.id}">` : ''}
+          <div class="cl-main" data-act="shop-view" data-id="${s.id}">
             ${s.brand || s.star ? `<span class="shop-brand">${s.star ? `<i class="shop-star">${icon('star')}優先</i>` : ''}${esc(s.brand || '')}</span>` : ''}
             <b>${esc(s.name)}</b>
             <small>${[s.qty && '數量 ' + s.qty, s.price, s.note].filter(Boolean).map(esc).join('・')}</small>
@@ -848,6 +848,39 @@
       : `<section class="group"><ul class="check-list">${avoid.map((s) => shopRow(t, s)).join('')}</ul></section>
         ${(t.shopWords || []).length ? `<section class="group"><h5>日文配料速查</h5><dl class="word-list">${t.shopWords.map(([a, b]) => `<div><dt lang="ja">${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>` : ''}`}
       ${!t.shopping.length ? `<div class="empty small"><p>還沒有必買的東西，輸入名稱就能新增，也可以連結到某天的景點</p></div>` : ''}`;
+  }
+  // 必買檢視卡：大圖＋資訊（手機上下排、電腦左右排），再從這裡進編輯
+  function shopViewer(t, s) {
+    if (!s) return;
+    const pic = /^(data:image\/|img\/)/.test(s.img || '');
+    const peers = t.shopping.filter((x) => (s.avoid ? x.avoid : !x.avoid && (x.area || '') === (s.area || '')));
+    const [shop, ...rest] = (s.brand || '').split('｜');
+    const days = s.area ? [...new Set(areaStops(t, s.area).map(([di]) => di))].map((di) => U.fmtMD(t.days[di].date)).join('、') : '';
+    const cell = (ic, a, b, cls = '') => `<li class="${cls}"><span class="sv-ico">${icon(ic)}</span><b>${esc(a)}</b>${b ? `<small>${esc(b)}</small>` : ''}</li>`;
+    const cells = [];
+    if (s.tag && SHOP_TAG[s.tag]) cells.push(cell('leaf', SHOP_TAG[s.tag], s.tagText, s.tag));
+    if (shop) cells.push(cell('c_shop', shop, rest.join('｜')));
+    if (s.area) cells.push(cell('pin', s.area, days));
+    if (s.qty || s.price) cells.push(cell('bag', s.qty ? `數量 ${s.qty}` : s.price, s.qty ? s.price : ''));
+    const ro = window.TABI_READONLY;
+    openSheet({
+      title: s.name, cls: `shop-view ${pic ? '' : 'no-pic'}`,
+      body: `${pic ? `<div class="sv-pic"><img src="${esc(s.img)}" alt="${esc(s.name)}"></div>` : ''}
+        <div class="sv-info">
+          <p class="sv-no"><span class="num">${String(peers.indexOf(s) + 1).padStart(2, '0')}</span>${s.star ? `<span class="must-badge">${icon('star')}優先</span>` : ''}${s.done && !s.avoid ? `<span class="sv-done">${icon('check')}已買</span>` : ''}</p>
+          <h2>${esc(s.name)}</h2>
+          ${s.note ? `<p class="sv-note">${esc(s.note).replace(/\n/g, '<br>')}</p>` : ''}
+          ${s.link ? `<p class="sv-note">${icon('pin')}${esc(shopLinkLabel(t, s.link))}</p>` : ''}
+          ${cells.length ? `<ul class="sv-cells">${cells.join('')}</ul>` : ''}
+        </div>`,
+      foot: ro ? '' : `<button class="btn ghost" data-edit>${icon('edit')}編輯</button>${s.avoid ? '' : `<button class="btn primary" data-buy>${icon('check')}${s.done ? '改回還沒買' : '買到了'}</button>`}`,
+      onMount: (el, close) => {
+        if (ro) return;
+        el.querySelector('[data-edit]').onclick = () => { close(); setTimeout(() => shopEditor(t, s), 300); };
+        const buy = el.querySelector('[data-buy]');
+        if (buy) buy.onclick = () => { s.done = !s.done; Store.save(true); close(); refreshTrip(t); };
+      },
+    });
   }
   function shopEditor(t, s) {
     const isNew = !s; s = s || { id: U.uid(), name: '', qty: '', price: '', note: '', done: false, link: null };
@@ -1727,7 +1760,7 @@ Day 2 1/18
     // 只有一趟行程時，直接打開那趟
     if ((!location.hash || location.hash === '#/') && S().trips[0]) location.hash = `#/trip/${S().trips[0].id}`;
     const GUARD = '[data-act],[data-edit],[data-del],[data-save],[data-m],[data-add-cost],[data-rm-cost],[data-stay],[data-mode],[data-clear],[data-yes],[data-no],[data-lookup],[data-refresh],[data-tr],[data-import]';
-    const OK = new Set(['trip-tab', 'day', 'goto-item', 'toggle-note', 'edit-item', 'book-edit', 'todo-edit', 'flight-detail', 'pp-year', 'stats', 'share-stats', 'home-tab', 'diet-card', 'shop-tab', 'toggle-theme', 'set-theme']);
+    const OK = new Set(['trip-tab', 'day', 'goto-item', 'toggle-note', 'edit-item', 'book-edit', 'todo-edit', 'flight-detail', 'pp-year', 'stats', 'share-stats', 'home-tab', 'diet-card', 'shop-tab', 'shop-view', 'toggle-theme', 'set-theme']);
     document.addEventListener('click', (e) => {
       if (e.target.closest('a[href]')) return; // 外部連結照常打開
       const g = e.target.closest(GUARD); if (!g) return;
@@ -2524,7 +2557,7 @@ Day 2 1/18
       case 'sort-time': { const d = t.days[ui.dayIdx[t.id]]; d.items.sort((a, b) => (a.time || '99') < (b.time || '99') ? -1 : 1); Store.save(true); fillDay(t, ui.dayIdx[t.id]); toast('已依時間排序'); break; }
       case 'shop-tab': ui.shopTab = el.dataset.v; renderShop(t, $('#tab-body')); break;
       case 'shop-toggle': { const s = t.shopping.find((x) => x.id === el.dataset.id); s.done = !s.done; Store.save(true); el.classList.add('bounce'); setTimeout(() => refreshTrip(t), 220); break; }
-      case 'shop-edit': if (e.target.closest('.link-chip')) return; shopEditor(t, t.shopping.find((x) => x.id === el.dataset.id)); break;
+      case 'shop-view': if (e.target.closest('.link-chip')) return; shopViewer(t, t.shopping.find((x) => x.id === el.dataset.id)); break;
       case 'shop-del': t.shopping = t.shopping.filter((x) => x.id !== el.dataset.id); Store.save(true); refreshTrip(t); break;
       case 'book-edit': {
         const r = findItem(t, el.dataset.id); if (r) itemViewer(t, r.day, r.item); break;
